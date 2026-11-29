@@ -1,0 +1,192 @@
+{
+  "slug": "rag-ai-agent-platform",
+  "name": "RAG & Agentic AI Platform",
+  "category": "AI & ML",
+  "complexity": "advanced",
+  "featured": true,
+  "order": 3,
+  "useCase": "Production AI assistant with prompt guardrails, multi-step agent orchestration, hybrid vector retrieval, sandboxed tool execution, and ingestion pipeline.",
+  "description": "End-to-end Retrieval-Augmented Generation and Agentic AI stack with PII guardrails, orchestrator, LLM router, vector database, sandboxed tools, and async document ingestion.",
+  "tags": ["ai", "rag", "agents", "llm", "vector-db"],
+  "nodes": [
+    {
+      "id": "ai-client",
+      "type": "canvasNode",
+      "position": { "x": 380, "y": 0 },
+      "data": { "label": "Chat & Copilot UI", "shape": "rectangle", "color": "pink" },
+      "style": { "width": 190, "height": 64 }
+    },
+    {
+      "id": "ai-gateway",
+      "type": "canvasNode",
+      "position": { "x": 380, "y": 130 },
+      "data": { "label": "AI API Gateway", "shape": "rectangle", "color": "blue" },
+      "style": { "width": 190, "height": 64 }
+    },
+    {
+      "id": "guardrails",
+      "type": "canvasNode",
+      "position": { "x": 380, "y": 260 },
+      "data": { "label": "Prompt Guardrails", "shape": "diamond", "color": "red" },
+      "style": { "width": 190, "height": 76 }
+    },
+    {
+      "id": "orchestrator",
+      "type": "canvasNode",
+      "position": { "x": 380, "y": 400 },
+      "data": { "label": "Agent Orchestrator", "shape": "pill", "color": "purple" },
+      "style": { "width": 195, "height": 64 }
+    },
+    {
+      "id": "llm-router",
+      "type": "canvasNode",
+      "position": { "x": 60, "y": 400 },
+      "data": { "label": "LLM Model Router", "shape": "hexagon", "color": "purple" },
+      "style": { "width": 190, "height": 64 }
+    },
+    {
+      "id": "memory-store",
+      "type": "canvasNode",
+      "position": { "x": 60, "y": 540 },
+      "data": { "label": "Session Memory", "shape": "cylinder", "color": "red" },
+      "style": { "width": 180, "height": 70 }
+    },
+    {
+      "id": "tool-sandbox",
+      "type": "canvasNode",
+      "position": { "x": 700, "y": 400 },
+      "data": { "label": "Tool Sandbox", "shape": "rectangle", "color": "teal" },
+      "style": { "width": 180, "height": 64 }
+    },
+    {
+      "id": "vector-db",
+      "type": "canvasNode",
+      "position": { "x": 380, "y": 540 },
+      "data": { "label": "Vector DB (Qdrant)", "shape": "cylinder", "color": "green" },
+      "style": { "width": 195, "height": 70 }
+    },
+    {
+      "id": "eval-telemetry",
+      "type": "canvasNode",
+      "position": { "x": 700, "y": 540 },
+      "data": { "label": "Trace & Eval Store", "shape": "cylinder", "color": "orange" },
+      "style": { "width": 185, "height": 70 }
+    },
+    {
+      "id": "embed-worker",
+      "type": "canvasNode",
+      "position": { "x": 380, "y": 680 },
+      "data": { "label": "Chunk & Embed Worker", "shape": "pill", "color": "purple" },
+      "style": { "width": 200, "height": 60 }
+    },
+    {
+      "id": "doc-bucket",
+      "type": "canvasNode",
+      "position": { "x": 60, "y": 677 },
+      "data": { "label": "Source Docs (S3)", "shape": "cylinder", "color": "teal" },
+      "style": { "width": 180, "height": 70 }
+    }
+  ],
+  "edges": [
+    {
+      "id": "rag1",
+      "source": "ai-client",
+      "target": "ai-gateway",
+      "sourceHandle": "bottom-source",
+      "targetHandle": "top-target",
+      "type": "canvasEdge",
+      "markerEnd": { "type": "arrowclosed" },
+      "data": { "label": "SSE Stream" }
+    },
+    {
+      "id": "rag2",
+      "source": "ai-gateway",
+      "target": "guardrails",
+      "sourceHandle": "bottom-source",
+      "targetHandle": "top-target",
+      "type": "canvasEdge",
+      "markerEnd": { "type": "arrowclosed" },
+      "data": { "label": "PII & Policy" }
+    },
+    {
+      "id": "rag3",
+      "source": "guardrails",
+      "target": "orchestrator",
+      "sourceHandle": "bottom-source",
+      "targetHandle": "top-target",
+      "type": "canvasEdge",
+      "markerEnd": { "type": "arrowclosed" },
+      "data": { "label": "Validated" }
+    },
+    {
+      "id": "rag4",
+      "source": "orchestrator",
+      "target": "llm-router",
+      "sourceHandle": "left-source",
+      "targetHandle": "right-target",
+      "type": "canvasEdge",
+      "markerEnd": { "type": "arrowclosed" },
+      "data": { "label": "Plan & Reason" }
+    },
+    {
+      "id": "rag5",
+      "source": "orchestrator",
+      "target": "memory-store",
+      "sourceHandle": "left-source",
+      "targetHandle": "top-target",
+      "type": "canvasEdge",
+      "markerEnd": { "type": "arrowclosed" },
+      "data": { "label": "Chat Turns" }
+    },
+    {
+      "id": "rag6",
+      "source": "orchestrator",
+      "target": "vector-db",
+      "sourceHandle": "bottom-source",
+      "targetHandle": "top-target",
+      "type": "canvasEdge",
+      "markerEnd": { "type": "arrowclosed" },
+      "data": { "label": "Hybrid Search" }
+    },
+    {
+      "id": "rag7",
+      "source": "orchestrator",
+      "target": "tool-sandbox",
+      "sourceHandle": "right-source",
+      "targetHandle": "left-target",
+      "type": "canvasEdge",
+      "markerEnd": { "type": "arrowclosed" },
+      "data": { "label": "Execute Tool" }
+    },
+    {
+      "id": "rag8",
+      "source": "orchestrator",
+      "target": "eval-telemetry",
+      "sourceHandle": "right-source",
+      "targetHandle": "top-target",
+      "type": "canvasEdge",
+      "markerEnd": { "type": "arrowclosed" },
+      "data": { "label": "Span & Cost" }
+    },
+    {
+      "id": "rag9",
+      "source": "doc-bucket",
+      "target": "embed-worker",
+      "sourceHandle": "right-source",
+      "targetHandle": "left-target",
+      "type": "canvasEdge",
+      "markerEnd": { "type": "arrowclosed" },
+      "data": { "label": "Upload Event" }
+    },
+    {
+      "id": "rag10",
+      "source": "embed-worker",
+      "target": "vector-db",
+      "sourceHandle": "top-source",
+      "targetHandle": "bottom-target",
+      "type": "canvasEdge",
+      "markerEnd": { "type": "arrowclosed" },
+      "data": { "label": "Upsert Vectors" }
+    }
+  ]
+}

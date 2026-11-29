@@ -1,5 +1,5 @@
 import type { CanvasEdge, CanvasNode } from '@/types/canvas'
-import type { CanvasTemplate } from '@/components/editor/starter-templates'
+import type { CanvasTemplate } from '@/lib/templates'
 
 export type MatchRange = [number, number]
 
@@ -481,10 +481,17 @@ export function searchTemplates(
       if (!parsed.shapes.every((s) => shapes.has(s))) continue
     }
 
+    if (parsed.tags.length > 0) {
+      const tplTags = new Set((template.tags ?? []).map((t) => t.toLowerCase()))
+      if (!parsed.tags.every((t) => tplTags.has(t))) continue
+    }
+
     const fields = [
       { text: template.name, weight: 3.0, isPrimary: true },
       { text: template.category, weight: 2.0 },
+      { text: template.useCase ?? '', weight: 1.5 },
       { text: template.description, weight: 1.1 },
+      ...(template.tags ?? []).map((tag) => ({ text: tag, weight: 1.8 })),
       ...template.nodes.map((n) => ({ text: n.data.label, weight: 1.5 })),
     ]
 

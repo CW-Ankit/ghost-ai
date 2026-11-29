@@ -1,0 +1,185 @@
+{
+  "slug": "ml-feature-inference-platform",
+  "name": "ML Training & Inference",
+  "category": "AI & ML",
+  "complexity": "advanced",
+  "featured": false,
+  "order": 4,
+  "useCase": "Machine learning platform unifying offline/online feature stores, distributed model training, registry governance, canary GPU serving, and drift monitoring.",
+  "description": "End-to-end MLOps pipeline connecting feature ingestion, offline Parquet and online Redis feature stores, training clusters, model registry, canary inference, and drift alerting.",
+  "tags": ["mlops", "inference", "feature-store", "gpu", "monitoring"],
+  "nodes": [
+    {
+      "id": "data-sources",
+      "type": "canvasNode",
+      "position": { "x": 0, "y": 210 },
+      "data": { "label": "App Events", "shape": "circle", "color": "default" },
+      "style": { "width": 130, "height": 80 }
+    },
+    {
+      "id": "feature-ingest",
+      "type": "canvasNode",
+      "position": { "x": 220, "y": 218 },
+      "data": { "label": "Feature Pipeline", "shape": "pill", "color": "orange" },
+      "style": { "width": 175, "height": 64 }
+    },
+    {
+      "id": "offline-store",
+      "type": "canvasNode",
+      "position": { "x": 480, "y": 90 },
+      "data": { "label": "Offline Parquet (S3)", "shape": "cylinder", "color": "teal" },
+      "style": { "width": 195, "height": 70 }
+    },
+    {
+      "id": "online-store",
+      "type": "canvasNode",
+      "position": { "x": 480, "y": 330 },
+      "data": { "label": "Online Feature Redis", "shape": "cylinder", "color": "green" },
+      "style": { "width": 195, "height": 70 }
+    },
+    {
+      "id": "training-cluster",
+      "type": "canvasNode",
+      "position": { "x": 760, "y": 93 },
+      "data": { "label": "Training Cluster", "shape": "rectangle", "color": "purple" },
+      "style": { "width": 185, "height": 64 }
+    },
+    {
+      "id": "model-registry",
+      "type": "canvasNode",
+      "position": { "x": 1030, "y": 90 },
+      "data": { "label": "Model Registry", "shape": "cylinder", "color": "blue" },
+      "style": { "width": 180, "height": 70 }
+    },
+    {
+      "id": "canary-router",
+      "type": "canvasNode",
+      "position": { "x": 760, "y": 327 },
+      "data": { "label": "Canary Router", "shape": "diamond", "color": "blue" },
+      "style": { "width": 185, "height": 76 }
+    },
+    {
+      "id": "gpu-serving",
+      "type": "canvasNode",
+      "position": { "x": 1030, "y": 333 },
+      "data": { "label": "GPU Inference Pool", "shape": "pill", "color": "purple" },
+      "style": { "width": 185, "height": 64 }
+    },
+    {
+      "id": "drift-monitor",
+      "type": "canvasNode",
+      "position": { "x": 1030, "y": 480 },
+      "data": { "label": "Drift & Latency Monitor", "shape": "rectangle", "color": "red" },
+      "style": { "width": 200, "height": 64 }
+    },
+    {
+      "id": "alert-sink",
+      "type": "canvasNode",
+      "position": { "x": 760, "y": 480 },
+      "data": { "label": "Retrain & Alert Hook", "shape": "hexagon", "color": "orange" },
+      "style": { "width": 185, "height": 64 }
+    }
+  ],
+  "edges": [
+    {
+      "id": "ml1",
+      "source": "data-sources",
+      "target": "feature-ingest",
+      "sourceHandle": "right-source",
+      "targetHandle": "left-target",
+      "type": "canvasEdge",
+      "markerEnd": { "type": "arrowclosed" },
+      "data": { "label": "Stream" }
+    },
+    {
+      "id": "ml2",
+      "source": "feature-ingest",
+      "target": "offline-store",
+      "sourceHandle": "top-source",
+      "targetHandle": "left-target",
+      "type": "canvasEdge",
+      "markerEnd": { "type": "arrowclosed" },
+      "data": { "label": "Batch Write" }
+    },
+    {
+      "id": "ml3",
+      "source": "feature-ingest",
+      "target": "online-store",
+      "sourceHandle": "bottom-source",
+      "targetHandle": "left-target",
+      "type": "canvasEdge",
+      "markerEnd": { "type": "arrowclosed" },
+      "data": { "label": "Low-Latency" }
+    },
+    {
+      "id": "ml4",
+      "source": "offline-store",
+      "target": "training-cluster",
+      "sourceHandle": "right-source",
+      "targetHandle": "left-target",
+      "type": "canvasEdge",
+      "markerEnd": { "type": "arrowclosed" },
+      "data": { "label": "Train Split" }
+    },
+    {
+      "id": "ml5",
+      "source": "training-cluster",
+      "target": "model-registry",
+      "sourceHandle": "right-source",
+      "targetHandle": "left-target",
+      "type": "canvasEdge",
+      "markerEnd": { "type": "arrowclosed" },
+      "data": { "label": "Register Weights" }
+    },
+    {
+      "id": "ml6",
+      "source": "model-registry",
+      "target": "gpu-serving",
+      "sourceHandle": "bottom-source",
+      "targetHandle": "top-target",
+      "type": "canvasEdge",
+      "markerEnd": { "type": "arrowclosed" },
+      "data": { "label": "Deploy Artifact" }
+    },
+    {
+      "id": "ml7",
+      "source": "online-store",
+      "target": "canary-router",
+      "sourceHandle": "right-source",
+      "targetHandle": "left-target",
+      "type": "canvasEdge",
+      "markerEnd": { "type": "arrowclosed" },
+      "data": { "label": "Enrich Request" }
+    },
+    {
+      "id": "ml8",
+      "source": "canary-router",
+      "target": "gpu-serving",
+      "sourceHandle": "right-source",
+      "targetHandle": "left-target",
+      "type": "canvasEdge",
+      "markerEnd": { "type": "arrowclosed" },
+      "data": { "label": "90% / 10% Split" }
+    },
+    {
+      "id": "ml9",
+      "source": "gpu-serving",
+      "target": "drift-monitor",
+      "sourceHandle": "bottom-source",
+      "targetHandle": "top-target",
+      "type": "canvasEdge",
+      "markerEnd": { "type": "arrowclosed" },
+      "data": { "label": "Prediction Logs" }
+    },
+    {
+      "id": "ml10",
+      "source": "drift-monitor",
+      "target": "alert-sink",
+      "sourceHandle": "left-source",
+      "targetHandle": "right-target",
+      "type": "canvasEdge",
+      "markerEnd": { "type": "arrowclosed" },
+      "data": { "label": "PSI Alert" }
+    }
+  ]
+}

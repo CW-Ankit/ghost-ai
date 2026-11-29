@@ -18,6 +18,10 @@ export async function POST(req: Request) {
     // 1. Resolve Clerk session synchronously from request token claims
     const authSession = await auth()
     const userId = authSession.userId
+    const claims = authSession.sessionClaims as Record<string, any> | undefined
+    const email = claims?.email ? String(claims.email) : undefined
+    const orgId = claims?.org_id || claims?.orgId || undefined
+
     const token = userId
       ? await resolveConvexToken(
           authSession.sessionClaims as Record<string, unknown> | null | undefined,
@@ -26,7 +30,12 @@ export async function POST(req: Request) {
       : null
 
     // 2. Verify project access & permission
-    const project = await checkProjectAccess(roomId, { userId, token })
+    const project = await checkProjectAccess(roomId, {
+      userId,
+      token,
+      email,
+      orgId,
+    })
     if (!project) {
       return new NextResponse('Unauthorized access to project', { status: 403 })
     }

@@ -8,6 +8,7 @@ import {
   ArrowUpRight,
   Clock,
   Folder,
+  LayoutTemplate,
   MoreVertical,
   Pencil,
   Pin,
@@ -424,6 +425,7 @@ function ProjectListView({
 
 export function ProjectDashboard({
   onNewProject,
+  onBrowseTemplates,
   searchQuery,
   setSearchQuery,
   sortBy,
@@ -433,6 +435,7 @@ export function ProjectDashboard({
   actions,
 }: {
   onNewProject: () => void
+  onBrowseTemplates?: () => void
   searchQuery: string
   setSearchQuery: (val: string) => void
   sortBy: string
@@ -766,15 +769,26 @@ export function ProjectDashboard({
                 <p className="text-xs text-text-muted mt-1.5 max-w-sm">
                   Summon your first architecture diagram and let Ghost AI help wire the stack.
                 </p>
-                <EditorButton
-                  tone="primary"
-                  size="md"
-                  onClick={onNewProject}
-                  className="mt-5"
-                >
-                  <Plus className="h-4 w-4" />
-                  <span>New Project</span>
-                </EditorButton>
+                <div className="mt-5 flex flex-wrap items-center justify-center gap-2.5">
+                  <EditorButton
+                    tone="primary"
+                    size="md"
+                    onClick={onNewProject}
+                  >
+                    <Plus className="h-4 w-4" />
+                    <span>New Project</span>
+                  </EditorButton>
+                  {onBrowseTemplates && (
+                    <EditorButton
+                      tone="surface"
+                      size="md"
+                      onClick={onBrowseTemplates}
+                    >
+                      <LayoutTemplate className="h-4 w-4 text-[#7ecbd4]" />
+                      <span>Browse Templates</span>
+                    </EditorButton>
+                  )}
+                </div>
               </>
             )}
           </div>

@@ -7,6 +7,8 @@ export const NODE_SHAPES = [
   'pill',
   'cylinder',
   'hexagon',
+  'text',
+  'freehand',
 ] as const
 
 export type NodeShape = (typeof NODE_SHAPES)[number]
@@ -29,12 +31,60 @@ export const NODE_COLORS: Record<string, NodeColor> = {
 
 export type NodeColorKey = keyof typeof NODE_COLORS
 
+export type FontSize = 'sm' | 'md' | 'lg'
+export type TextAlign = 'left' | 'center' | 'right'
+export type BorderStyle = 'solid' | 'dashed' | 'dotted' | 'none'
+
 export interface CanvasNodeData {
   label: string
   color: NodeColorKey
   shape: NodeShape
+  // Extended properties (all optional for backwards compatibility)
+  fontSize?: FontSize
+  textAlign?: TextAlign
+  borderStyle?: BorderStyle
+  opacity?: number
+  locked?: boolean
+  // Freehand path data
+  pathData?: string
+  strokeColor?: string
+  strokeWidth?: number
+  // Diff badges from AI generation
+  diff?: 'added' | 'modified'
   [key: string]: any
 }
 
 export type CanvasNode = Node<CanvasNodeData>
 export type CanvasEdge = Edge
+
+// Tool modes
+export const CANVAS_TOOLS = [
+  'select',
+  'hand',
+  'rectangle',
+  'diamond',
+  'circle',
+  'pill',
+  'cylinder',
+  'hexagon',
+  'text',
+  'arrow',
+  'freehand',
+  'eraser',
+] as const
+
+export type CanvasTool = (typeof CANVAS_TOOLS)[number]
+
+// Edge style options
+export type EdgeLineStyle = 'solid' | 'dashed' | 'dotted'
+export type EdgeLineType = 'smooth' | 'straight' | 'bezier' | 'step'
+export type EdgeArrowType = 'arrow' | 'open' | 'dot' | 'none' | 'both'
+
+export interface CanvasEdgeData {
+  label?: string
+  lineStyle?: EdgeLineStyle
+  lineType?: EdgeLineType
+  arrowType?: EdgeArrowType
+  strokeColor?: string
+  [key: string]: any
+}

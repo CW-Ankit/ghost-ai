@@ -4,11 +4,22 @@ import React from 'react'
 import { useOthers } from '@liveblocks/react'
 import { useUser } from '@clerk/nextjs'
 import { useViewport } from '@xyflow/react'
+import { useAppSettings } from '@/hooks/use-app-settings'
+
+function getInitials(name?: string): string {
+  if (!name) return '?'
+  const parts = name.trim().split(/\s+/)
+  if (parts.length === 1) {
+    return parts[0].slice(0, 2).toUpperCase()
+  }
+  return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase()
+}
 
 function LiveCursorsComponent() {
   const { user } = useUser()
   const others = useOthers()
   const { x: viewportX, y: viewportY, zoom } = useViewport()
+  const { settings } = useAppSettings()
 
   const currentUserId = user?.id
 
@@ -23,6 +34,7 @@ function LiveCursorsComponent() {
         const screenY = y * zoom + viewportY
         const color = other.info?.cursorColor || '#00c8d4'
         const name = other.info?.displayName || 'Collaborator'
+        const avatar = other.info?.avatar
 
         return (
           <div
@@ -47,16 +59,35 @@ function LiveCursorsComponent() {
               />
             </svg>
 
-            {/* Attached Name Badge */}
-            <div
-              className="px-2 py-0.5 text-[11px] font-medium rounded-full shadow-lg whitespace-nowrap text-bg-base -ml-1 mt-3"
-              style={{ backgroundColor: color }}
-            >
-              {name}
-              {other.presence?.thinking && (
-                <span className="ml-1.5 opacity-80 animate-pulse text-[10px]">thinking...</span>
-              )}
-            </div>
+            {/* Attached Name Badge + Optional Profile Avatar */}
+            {(settings.showCursorLabels || settings.showCursorAvatars) && (
+              <div
+                className={`flex items-center gap-1.5 shadow-lg whitespace-nowrap text-bg-base -ml-1 mt-3 transition-all ${
+                  settings.showCursorAvatars ? 'pl-1 pr-2.5 py-0.5 rounded-full' : 'px-2 py-0.5 text-[11px] rounded-full'
+                }`}
+                style={{ backgroundColor: color }}
+              >
+                {settings.showCursorAvatars && (
+                  avatar ? (
+                    <img
+                      src={avatar}
+                      alt={name}
+                      className="h-4 w-4 rounded-full object-cover ring-1 ring-bg-base/40 shrink-0"
+                    />
+                  ) : (
+                    <div className="h-4 w-4 rounded-full flex items-center justify-center text-[9px] font-bold bg-bg-base/20 text-bg-base ring-1 ring-bg-base/30 shrink-0">
+                      {getInitials(name)}
+                    </div>
+                  )
+                )}
+                {settings.showCursorLabels && (
+                  <span className="text-[11px] font-medium leading-none">{name}</span>
+                )}
+                {other.presence?.thinking && (
+                  <span className="ml-1 opacity-80 animate-pulse text-[10px]">thinking...</span>
+                )}
+              </div>
+            )}
           </div>
         )
       })}

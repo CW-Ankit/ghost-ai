@@ -1,0 +1,158 @@
+{
+  "slug": "video-streaming-transcoding",
+  "name": "Video Streaming & Transcoding",
+  "category": "Media & Streaming",
+  "complexity": "intermediate",
+  "featured": false,
+  "order": 14,
+  "useCase": "Adaptive bitrate HLS/DASH video platform with presigned direct uploads, GPU transcoding workers, DRM packaging, origin shield, and multi-CDN playback.",
+  "description": "Scalable video VOD and streaming pipeline covering multipart direct upload, GPU ABR transcoding, HLS/DASH DRM packaging, origin shield, multi-CDN delivery, and QoE telemetry.",
+  "tags": ["video", "streaming", "transcoding", "cdn", "hls"],
+  "nodes": [
+    {
+      "id": "creator-app",
+      "type": "canvasNode",
+      "position": { "x": 0, "y": 195 },
+      "data": { "label": "Creator Studio", "shape": "circle", "color": "pink" },
+      "style": { "width": 140, "height": 80 }
+    },
+    {
+      "id": "upload-api",
+      "type": "canvasNode",
+      "position": { "x": 220, "y": 205 },
+      "data": { "label": "Upload Presigner", "shape": "pill", "color": "blue" },
+      "style": { "width": 175, "height": 60 }
+    },
+    {
+      "id": "raw-bucket",
+      "type": "canvasNode",
+      "position": { "x": 475, "y": 200 },
+      "data": { "label": "Raw Media (S3)", "shape": "cylinder", "color": "teal" },
+      "style": { "width": 175, "height": 70 }
+    },
+    {
+      "id": "transcode-orch",
+      "type": "canvasNode",
+      "position": { "x": 730, "y": 197 },
+      "data": { "label": "Job Orchestrator", "shape": "diamond", "color": "orange" },
+      "style": { "width": 180, "height": 76 }
+    },
+    {
+      "id": "gpu-workers",
+      "type": "canvasNode",
+      "position": { "x": 990, "y": 205 },
+      "data": { "label": "GPU ABR Workers", "shape": "pill", "color": "purple" },
+      "style": { "width": 180, "height": 60 }
+    },
+    {
+      "id": "drm-packager",
+      "type": "canvasNode",
+      "position": { "x": 1250, "y": 203 },
+      "data": { "label": "HLS / DRM Packager", "shape": "rectangle", "color": "red" },
+      "style": { "width": 185, "height": 64 }
+    },
+    {
+      "id": "origin-shield",
+      "type": "canvasNode",
+      "position": { "x": 1515, "y": 200 },
+      "data": { "label": "Origin Shield Cache", "shape": "cylinder", "color": "green" },
+      "style": { "width": 185, "height": 70 }
+    },
+    {
+      "id": "multi-cdn",
+      "type": "canvasNode",
+      "position": { "x": 1515, "y": 350 },
+      "data": { "label": "Multi-CDN Edge", "shape": "hexagon", "color": "teal" },
+      "style": { "width": 185, "height": 64 }
+    },
+    {
+      "id": "viewer-player",
+      "type": "canvasNode",
+      "position": { "x": 1250, "y": 350 },
+      "data": { "label": "Viewer Player & QoE", "shape": "rectangle", "color": "pink" },
+      "style": { "width": 185, "height": 64 }
+    }
+  ],
+  "edges": [
+    {
+      "id": "vid1",
+      "source": "creator-app",
+      "target": "upload-api",
+      "sourceHandle": "right-source",
+      "targetHandle": "left-target",
+      "type": "canvasEdge",
+      "markerEnd": { "type": "arrowclosed" },
+      "data": { "label": "Init Upload" }
+    },
+    {
+      "id": "vid2",
+      "source": "upload-api",
+      "target": "raw-bucket",
+      "sourceHandle": "right-source",
+      "targetHandle": "left-target",
+      "type": "canvasEdge",
+      "markerEnd": { "type": "arrowclosed" },
+      "data": { "label": "Multipart PUT" }
+    },
+    {
+      "id": "vid3",
+      "source": "raw-bucket",
+      "target": "transcode-orch",
+      "sourceHandle": "right-source",
+      "targetHandle": "left-target",
+      "type": "canvasEdge",
+      "markerEnd": { "type": "arrowclosed" },
+      "data": { "label": "Object Event" }
+    },
+    {
+      "id": "vid4",
+      "source": "transcode-orch",
+      "target": "gpu-workers",
+      "sourceHandle": "right-source",
+      "targetHandle": "left-target",
+      "type": "canvasEdge",
+      "markerEnd": { "type": "arrowclosed" },
+      "data": { "label": "Chunked Jobs" }
+    },
+    {
+      "id": "vid5",
+      "source": "gpu-workers",
+      "target": "drm-packager",
+      "sourceHandle": "right-source",
+      "targetHandle": "left-target",
+      "type": "canvasEdge",
+      "markerEnd": { "type": "arrowclosed" },
+      "data": { "label": "4K/1080p/720p" }
+    },
+    {
+      "id": "vid6",
+      "source": "drm-packager",
+      "target": "origin-shield",
+      "sourceHandle": "right-source",
+      "targetHandle": "left-target",
+      "type": "canvasEdge",
+      "markerEnd": { "type": "arrowclosed" },
+      "data": { "label": "Manifests" }
+    },
+    {
+      "id": "vid7",
+      "source": "origin-shield",
+      "target": "multi-cdn",
+      "sourceHandle": "bottom-source",
+      "targetHandle": "top-target",
+      "type": "canvasEdge",
+      "markerEnd": { "type": "arrowclosed" },
+      "data": { "label": "Pull Segments" }
+    },
+    {
+      "id": "vid8",
+      "source": "multi-cdn",
+      "target": "viewer-player",
+      "sourceHandle": "left-source",
+      "targetHandle": "right-target",
+      "type": "canvasEdge",
+      "markerEnd": { "type": "arrowclosed" },
+      "data": { "label": "ABR Stream" }
+    }
+  ]
+}

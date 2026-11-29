@@ -54,19 +54,51 @@ export function extractOrgContext(identity: UserIdentity | null): OrgContext {
 }
 
 /**
+ * Returns true if the authenticated user or verified user ID matches the project's owner.
+ * Supports matching against both tokenIdentifier (`https://domain|user_123`) and subject (`user_123`).
+ */
+export function isOwnerIdentity(
+  project: Doc<'projects'>,
+  identity: UserIdentity | null,
+  fallbackUserId?: string | null
+): boolean {
+  if (identity) {
+    if (
+      project.ownerId === identity.tokenIdentifier ||
+      project.ownerId === identity.subject ||
+      identity.tokenIdentifier.endsWith(`|${project.ownerId}`) ||
+      project.ownerId.endsWith(`|${identity.subject}`)
+    ) {
+      return true
+    }
+  }
+  if (fallbackUserId) {
+    if (
+      project.ownerId === fallbackUserId ||
+      project.ownerId.endsWith(`|${fallbackUserId}`)
+    ) {
+      return true
+    }
+  }
+  return false
+}
+
+/**
  * Returns true if the authenticated user can perform owner/admin actions on a project.
  * Personal projects require matching `ownerId`; organization projects require active
  * membership in `project.orgId` as either an org admin or the project creator.
  */
-export function canManageProject(project: Doc<'projects'>, identity: UserIdentity): boolean {
+export function canManageProject(
+  project: Doc<'projects'>,
+  identity: UserIdentity,
+  fallbackUserId?: string | null
+): boolean {
+  const isOwner = isOwnerIdentity(project, identity, fallbackUserId)
   if (project.orgId) {
     const orgCtx = extractOrgContext(identity)
-    return (
-      orgCtx.orgId === project.orgId &&
-      (orgCtx.isOrgAdmin || project.ownerId === identity.tokenIdentifier)
-    )
+    return (orgCtx.orgId === project.orgId && orgCtx.isOrgAdmin) || isOwner
   }
-  return project.ownerId === identity.tokenIdentifier
+  return isOwner
 }
 
 /**
@@ -133,22 +165,34 @@ export async function isProjectCollaborator(
 export async function resolveProjectAccess(
   ctx: QueryCtx | MutationCtx,
   project: Doc<'projects'>,
-  identity: UserIdentity | null
+  identity: UserIdentity | null,
+  verifiedContext?: {
+    userId?: string | null
+    email?: string | null
+    orgId?: string | null
+  }
 ): Promise<ProjectAccessResult | null> {
-  if (project.orgId) {
-    const orgCtx = extractOrgContext(identity)
-    if (identity && orgCtx.orgId === project.orgId) {
-      const isManager = orgCtx.isOrgAdmin || project.ownerId === identity.tokenIdentifier
-      return { role: isManager ? 'owner' : 'editor', isReadOnly: false }
-    }
-  } else if (identity && project.ownerId === identity.tokenIdentifier) {
+  const effectiveUserId = identity?.subject || verifiedContext?.userId || null
+  const effectiveEmail = identity?.email || verifiedContext?.email || null
+  const effectiveOrgId = extractOrgContext(identity).orgId || verifiedContext?.orgId || null
+  const isOrgAdmin = extractOrgContext(identity).isOrgAdmin
+
+  // 1. Direct owner access (creator/owner always has owner access)
+  if (isOwnerIdentity(project, identity, effectiveUserId)) {
     return { role: 'owner', isReadOnly: false }
   }
 
-  if (identity?.email && (await isProjectCollaborator(ctx, project._id, identity.email))) {
+  // 2. Organization membership access
+  if (project.orgId && effectiveOrgId === project.orgId) {
+    return { role: isOrgAdmin ? 'owner' : 'editor', isReadOnly: false }
+  }
+
+  // 3. Email collaborator access
+  if (effectiveEmail && (await isProjectCollaborator(ctx, project._id, effectiveEmail))) {
     return { role: 'editor', isReadOnly: false }
   }
 
+  // 4. Public view-only access
   if (project.publicAccess === 'VIEW_ONLY') {
     return { role: 'viewer', isReadOnly: true }
   }

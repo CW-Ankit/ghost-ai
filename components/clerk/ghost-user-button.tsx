@@ -4,18 +4,22 @@ import React, { useId, useRef, useState } from 'react'
 import Link from 'next/link'
 import { useClerk, useOrganization, useUser } from '@clerk/nextjs'
 import {
+  Bot,
   Building2,
   ChevronDown,
   Laptop,
   Loader2,
   LogOut,
+  Palette,
+  Settings,
   Shield,
+  Sliders,
   UserCog,
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { AnchoredPopup } from '@/components/editor/anchored-popup'
 import { GhostAvatar } from './ghost-clerk-shared'
-import { GhostAccountDialog } from './ghost-account-dialog'
+import { GhostAccountDialog, SettingsTabId } from './ghost-account-dialog'
 import { GhostOrgProfileDialog } from './ghost-org-dialogs'
 
 interface GhostUserButtonProps {
@@ -30,7 +34,7 @@ export function GhostUserButton({ variant = 'header', className }: GhostUserButt
   const clerk = useClerk()
 
   const [open, setOpen] = useState(false)
-  const [accountTab, setAccountTab] = useState<'profile' | 'security' | 'sessions'>('profile')
+  const [accountTab, setAccountTab] = useState<SettingsTabId>('profile')
   const [accountOpen, setAccountOpen] = useState(false)
   const [orgDialogOpen, setOrgDialogOpen] = useState(false)
   const [signingOut, setSigningOut] = useState(false)
@@ -67,7 +71,7 @@ export function GhostUserButton({ variant = 'header', className }: GhostUserButt
   const shortName = user.firstName || user.username || displayName.split(' ')[0]
   const email = user.primaryEmailAddress?.emailAddress || ''
 
-  const handleOpenAccount = (targetTab: 'profile' | 'security' | 'sessions') => {
+  const handleOpenSettings = (targetTab: SettingsTabId) => {
     setOpen(false)
     setAccountTab(targetTab)
     setAccountOpen(true)
@@ -187,29 +191,41 @@ export function GhostUserButton({ variant = 'header', className }: GhostUserButt
           {/* Menu Actions */}
           <button
             type="button"
-            onClick={() => handleOpenAccount('profile')}
-            className="w-full flex items-center gap-2.5 rounded-xl px-2.5 py-2 text-left text-xs font-medium text-text-secondary hover:bg-white/[0.07] hover:text-text-primary focus-visible:bg-white/[0.09] focus-visible:text-text-primary focus-visible:outline-none transition-colors cursor-pointer"
+            onClick={() => handleOpenSettings('profile')}
+            className="w-full flex items-center justify-between rounded-xl px-2.5 py-2 text-left text-xs font-medium text-text-primary hover:bg-white/[0.07] focus-visible:bg-white/[0.09] focus-visible:outline-none transition-colors cursor-pointer group"
           >
-            <UserCog className="h-4 w-4 text-[#7ecbd4] shrink-0" />
-            <span>Account Settings</span>
+            <div className="flex items-center gap-2.5">
+              <Settings className="h-4 w-4 text-[#7ecbd4] shrink-0" />
+              <span>Settings</span>
+            </div>
+            <span className="text-[10px] text-text-muted group-hover:text-text-secondary">All</span>
           </button>
 
           <button
             type="button"
-            onClick={() => handleOpenAccount('security')}
+            onClick={() => handleOpenSettings('canvas')}
+            className="w-full flex items-center gap-2.5 rounded-xl px-2.5 py-2 text-left text-xs font-medium text-text-secondary hover:bg-white/[0.07] hover:text-text-primary focus-visible:bg-white/[0.09] focus-visible:text-text-primary focus-visible:outline-none transition-colors cursor-pointer"
+          >
+            <Palette className="h-4 w-4 text-text-muted shrink-0" />
+            <span>Canvas &amp; Cursors</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => handleOpenSettings('ai')}
+            className="w-full flex items-center gap-2.5 rounded-xl px-2.5 py-2 text-left text-xs font-medium text-text-secondary hover:bg-white/[0.07] hover:text-text-primary focus-visible:bg-white/[0.09] focus-visible:text-text-primary focus-visible:outline-none transition-colors cursor-pointer"
+          >
+            <Bot className="h-4 w-4 text-text-muted shrink-0" />
+            <span>AI Architect</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => handleOpenSettings('security')}
             className="w-full flex items-center gap-2.5 rounded-xl px-2.5 py-2 text-left text-xs font-medium text-text-secondary hover:bg-white/[0.07] hover:text-text-primary focus-visible:bg-white/[0.09] focus-visible:text-text-primary focus-visible:outline-none transition-colors cursor-pointer"
           >
             <Shield className="h-4 w-4 text-text-muted shrink-0" />
-            <span>Password &amp; Security</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => handleOpenAccount('sessions')}
-            className="w-full flex items-center gap-2.5 rounded-xl px-2.5 py-2 text-left text-xs font-medium text-text-secondary hover:bg-white/[0.07] hover:text-text-primary focus-visible:bg-white/[0.09] focus-visible:text-text-primary focus-visible:outline-none transition-colors cursor-pointer"
-          >
-            <Laptop className="h-4 w-4 text-text-muted shrink-0" />
-            <span>Active Devices</span>
+            <span>Security &amp; Devices</span>
           </button>
 
           {organization && (

@@ -12,7 +12,7 @@ import {
   X,
 } from 'lucide-react'
 import { api } from '@/convex/_generated/api'
-import { CANVAS_TEMPLATES, type CanvasTemplate } from '@/components/editor/starter-templates'
+import type { CanvasTemplate } from '@/lib/templates'
 import { CanvasPreview } from '@/components/editor/project-dashboard/canvas-preview'
 import { NODE_COLORS, type CanvasEdge, type CanvasNode } from '@/types/canvas'
 import {
@@ -112,11 +112,17 @@ export function SearchCommandBar({
   const [recentSearches, setRecentSearches] = useState<string[]>([])
 
   const projectsData = useQuery(api.projects.list)
+  const dbTemplates = useQuery(api.templates.list, {})
 
   const allProjects = useMemo(() => {
     if (!projectsData) return [] as SearchableProject[]
     return [...projectsData.owned, ...projectsData.shared] as SearchableProject[]
   }, [projectsData])
+
+  const allTemplates = useMemo(
+    () => (dbTemplates ?? []) as CanvasTemplate[],
+    [dbTemplates]
+  )
 
   useEffect(() => {
     const frame = requestAnimationFrame(() => {
@@ -171,9 +177,9 @@ export function SearchCommandBar({
   }, [isFiltering, allProjects, parsed])
 
   const templateResults = useMemo(() => {
-    if (!isFiltering) return []
-    return searchTemplates(CANVAS_TEMPLATES, parsed).slice(0, 3)
-  }, [isFiltering, parsed])
+    if (!isFiltering || allTemplates.length === 0) return []
+    return searchTemplates(allTemplates, parsed).slice(0, 3)
+  }, [isFiltering, allTemplates, parsed])
 
   const actionResults = useMemo(() => {
     if (!isFiltering || quickActions.length === 0) return []

@@ -22,7 +22,12 @@ export async function getCurrentUserIdentity() {
 
 export async function checkProjectAccess(
   roomId: string,
-  authContext?: { userId: string | null; token: string | null }
+  authContext?: {
+    userId?: string | null
+    token?: string | null
+    email?: string | null
+    orgId?: string | null
+  }
 ) {
   try {
     const identity = authContext !== undefined ? authContext : await getCurrentUserIdentity()
@@ -35,15 +40,21 @@ export async function checkProjectAccess(
       convexHttpClient.setAuth(identity.token)
     }
 
+    const internalSecret = process.env.CONVEX_INTERNAL_SECRET
+
     const queryPromise = (convexHttpClient.query as any)(api.projects.getByRoomId, {
       roomId,
+      verifiedUserId: identity?.userId || undefined,
+      verifiedEmail: (identity as any)?.email || undefined,
+      verifiedOrgId: (identity as any)?.orgId || undefined,
+      internalSecret: internalSecret || undefined,
     })
 
     const timeoutPromise = new Promise<null>((resolve) => {
       setTimeout(() => {
-        console.warn(`[checkProjectAccess] Query timed out after 3500ms for room: ${roomId}`)
+        console.warn(`[checkProjectAccess] Query timed out after 8000ms for room: ${roomId}`)
         resolve(null)
-      }, 3500)
+      }, 8000)
     })
 
     const project = await Promise.race([queryPromise, timeoutPromise])

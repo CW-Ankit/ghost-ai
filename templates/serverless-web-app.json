@@ -1,0 +1,158 @@
+{
+  "slug": "serverless-web-app",
+  "name": "Serverless Global Web App",
+  "category": "Cloud Native",
+  "complexity": "starter",
+  "featured": true,
+  "order": 7,
+  "useCase": "Zero-ops full-stack web application with edge CDN, serverless compute functions, managed auth, NoSQL database, and async media processing.",
+  "description": "Cloud-native serverless web architecture combining edge CDN, static hosting, API gateway, OIDC authentication, serverless compute, DynamoDB, and S3 object storage.",
+  "tags": ["serverless", "lambda", "cdn", "nosql", "web"],
+  "nodes": [
+    {
+      "id": "users",
+      "type": "canvasNode",
+      "position": { "x": 0, "y": 195 },
+      "data": { "label": "End Users", "shape": "circle", "color": "pink" },
+      "style": { "width": 130, "height": 80 }
+    },
+    {
+      "id": "edge-cdn",
+      "type": "canvasNode",
+      "position": { "x": 210, "y": 203 },
+      "data": { "label": "Global Edge CDN", "shape": "hexagon", "color": "teal" },
+      "style": { "width": 175, "height": 64 }
+    },
+    {
+      "id": "static-assets",
+      "type": "canvasNode",
+      "position": { "x": 465, "y": 65 },
+      "data": { "label": "Static App Bundle", "shape": "cylinder", "color": "teal" },
+      "style": { "width": 180, "height": 70 }
+    },
+    {
+      "id": "api-gw",
+      "type": "canvasNode",
+      "position": { "x": 465, "y": 275 },
+      "data": { "label": "API Gateway", "shape": "rectangle", "color": "blue" },
+      "style": { "width": 180, "height": 64 }
+    },
+    {
+      "id": "oidc-auth",
+      "type": "canvasNode",
+      "position": { "x": 465, "y": 420 },
+      "data": { "label": "OIDC Auth", "shape": "diamond", "color": "purple" },
+      "style": { "width": 180, "height": 76 }
+    },
+    {
+      "id": "lambda-fn",
+      "type": "canvasNode",
+      "position": { "x": 730, "y": 277 },
+      "data": { "label": "Serverless Functions", "shape": "pill", "color": "green" },
+      "style": { "width": 190, "height": 60 }
+    },
+    {
+      "id": "nosql-db",
+      "type": "canvasNode",
+      "position": { "x": 1005, "y": 175 },
+      "data": { "label": "DynamoDB NoSQL", "shape": "cylinder", "color": "green" },
+      "style": { "width": 180, "height": 70 }
+    },
+    {
+      "id": "media-bucket",
+      "type": "canvasNode",
+      "position": { "x": 1005, "y": 350 },
+      "data": { "label": "Media Object Store", "shape": "cylinder", "color": "teal" },
+      "style": { "width": 180, "height": 70 }
+    },
+    {
+      "id": "image-worker",
+      "type": "canvasNode",
+      "position": { "x": 1270, "y": 355 },
+      "data": { "label": "Image Optimizer", "shape": "pill", "color": "orange" },
+      "style": { "width": 175, "height": 60 }
+    }
+  ],
+  "edges": [
+    {
+      "id": "sw1",
+      "source": "users",
+      "target": "edge-cdn",
+      "sourceHandle": "right-source",
+      "targetHandle": "left-target",
+      "type": "canvasEdge",
+      "markerEnd": { "type": "arrowclosed" },
+      "data": { "label": "HTTPS" }
+    },
+    {
+      "id": "sw2",
+      "source": "edge-cdn",
+      "target": "static-assets",
+      "sourceHandle": "top-source",
+      "targetHandle": "left-target",
+      "type": "canvasEdge",
+      "markerEnd": { "type": "arrowclosed" },
+      "data": { "label": "Cache Hit" }
+    },
+    {
+      "id": "sw3",
+      "source": "edge-cdn",
+      "target": "api-gw",
+      "sourceHandle": "bottom-source",
+      "targetHandle": "left-target",
+      "type": "canvasEdge",
+      "markerEnd": { "type": "arrowclosed" },
+      "data": { "label": "/api/*" }
+    },
+    {
+      "id": "sw4",
+      "source": "api-gw",
+      "target": "oidc-auth",
+      "sourceHandle": "bottom-source",
+      "targetHandle": "top-target",
+      "type": "canvasEdge",
+      "markerEnd": { "type": "arrowclosed" },
+      "data": { "label": "Verify JWT" }
+    },
+    {
+      "id": "sw5",
+      "source": "api-gw",
+      "target": "lambda-fn",
+      "sourceHandle": "right-source",
+      "targetHandle": "left-target",
+      "type": "canvasEdge",
+      "markerEnd": { "type": "arrowclosed" },
+      "data": { "label": "Invoke" }
+    },
+    {
+      "id": "sw6",
+      "source": "lambda-fn",
+      "target": "nosql-db",
+      "sourceHandle": "top-source",
+      "targetHandle": "left-target",
+      "type": "canvasEdge",
+      "markerEnd": { "type": "arrowclosed" },
+      "data": { "label": "Single-Table" }
+    },
+    {
+      "id": "sw7",
+      "source": "lambda-fn",
+      "target": "media-bucket",
+      "sourceHandle": "bottom-source",
+      "targetHandle": "left-target",
+      "type": "canvasEdge",
+      "markerEnd": { "type": "arrowclosed" },
+      "data": { "label": "Presigned PUT" }
+    },
+    {
+      "id": "sw8",
+      "source": "media-bucket",
+      "target": "image-worker",
+      "sourceHandle": "right-source",
+      "targetHandle": "left-target",
+      "type": "canvasEdge",
+      "markerEnd": { "type": "arrowclosed" },
+      "data": { "label": "S3 Trigger" }
+    }
+  ]
+}

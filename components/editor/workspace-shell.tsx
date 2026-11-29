@@ -13,6 +13,7 @@ import {
   Save,
   AlertCircle,
   Eye,
+  Download,
 } from 'lucide-react'
 import { EditorButton, editorButtonClass } from './editor-button'
 import { EditorShell } from './editor-shell'
@@ -30,10 +31,11 @@ import type { QuickActionItem } from '@/lib/search-engine'
 import { cn } from '@/lib/utils'
 import { toast } from 'sonner'
 import { StarterTemplatesModal } from './starter-templates-modal'
-import { CanvasTemplate } from './starter-templates'
+import type { CanvasTemplate } from '@/lib/templates'
 import { AISidebar } from './ai-sidebar'
 import { SaveProvider, useSaveContext } from './canvas/save-context'
 import { AccessDenied } from './access-denied'
+import { exportCanvasToPng, exportCanvasToSvg } from '@/lib/canvas-export'
 
 interface WorkspaceShellProps {
   children: React.ReactNode
@@ -129,6 +131,8 @@ function WorkspaceShellInner({ children }: WorkspaceShellProps) {
 
   const [aiSidebarOpen, setAiSidebarOpen] = useState(false)
   const [templatesModalOpen, setTemplatesModalOpen] = useState(false)
+  const [initialModalTemplate, setInitialModalTemplate] = useState<CanvasTemplate | null>(null)
+  const [exportLoading, setExportLoading] = useState(false)
   const actions = useProjectActions()
 
   const { fitView, setNodes } = useReactFlow()
@@ -300,6 +304,19 @@ function WorkspaceShellInner({ children }: WorkspaceShellProps) {
     [isReadOnly, project, actions, router]
   )
 
+  const handleExportPng = useCallback(async () => {
+    setExportLoading(true)
+    try {
+      await exportCanvasToPng(`${project?.name || 'canvas'}.png`)
+      toast.success('PNG exported')
+    } catch (err) {
+      console.error(err)
+      toast.error('Export failed')
+    } finally {
+      setExportLoading(false)
+    }
+  }, [project?.name])
+
   if (!roomId) {
     return (
       <div className="h-screen w-full flex items-center justify-center bg-base text-text-muted">
@@ -365,8 +382,14 @@ function WorkspaceShellInner({ children }: WorkspaceShellProps) {
           canvasNodes={canvasNodes}
           canvasEdges={canvasEdges}
           onJumpToNode={handleJumpToNode}
-          onSelectTemplate={() => {
-            if (!isReadOnly) setTemplatesModalOpen(true)
+          onSelectTemplate={(template) => {
+            if (isReadOnly) return
+            if (nodeCount === 0) {
+              handleSelectTemplate(template)
+            } else {
+              setInitialModalTemplate(template)
+              setTemplatesModalOpen(true)
+            }
           }}
           quickActions={workspaceQuickActions}
           onRunQuickAction={handleQuickAction}
@@ -388,6 +411,20 @@ function WorkspaceShellInner({ children }: WorkspaceShellProps) {
               <span className="hidden md:inline">Templates</span>
             </EditorButton>
           )}
+          <EditorButton
+            tone="surface"
+            size="sm"
+            onClick={handleExportPng}
+            disabled={exportLoading}
+            title="Export canvas as PNG"
+          >
+            {exportLoading ? (
+              <Loader2 className="h-4 w-4 animate-spin" />
+            ) : (
+              <Download className="h-4 w-4" />
+            )}
+            <span className="hidden md:inline">Export</span>
+          </EditorButton>
           <EditorButton
             tone="surface"
             size="sm"
@@ -433,9 +470,14 @@ function WorkspaceShellInner({ children }: WorkspaceShellProps) {
       <ProjectDialogsComponent state={actions} />
       <StarterTemplatesModal
         open={templatesModalOpen}
-        onOpenChange={setTemplatesModalOpen}
+        onOpenChange={(isOpen) => {
+          setTemplatesModalOpen(isOpen)
+          if (!isOpen) setInitialModalTemplate(null)
+        }}
         onSelectTemplate={handleSelectTemplate}
         hasExistingNodes={nodeCount > 0}
+        initialTemplate={initialModalTemplate}
+        onDismissInitialTemplate={() => setInitialModalTemplate(null)}
       />
     </EditorShell>
   )

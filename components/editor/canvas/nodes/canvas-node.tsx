@@ -7,49 +7,70 @@ import {
   CanvasNodeData,
   NODE_COLORS,
   NodeShape,
+  BorderStyle,
+  FontSize,
+  TextAlign,
 } from '@/types/canvas'
 import { cn } from '@/lib/utils'
-import { NodeColorToolbar } from './node-color-toolbar'
 import { useCanvasContext } from '../canvas-context'
+
+const FONT_SIZE_MAP: Record<FontSize, string> = {
+  sm: 'text-xs',
+  md: 'text-sm',
+  lg: 'text-base',
+}
+
+const TEXT_ALIGN_MAP: Record<TextAlign, string> = {
+  left: 'text-left',
+  center: 'text-center',
+  right: 'text-right',
+}
+
+const BORDER_STYLE_MAP: Record<BorderStyle, React.CSSProperties> = {
+  solid: { borderStyle: 'solid' },
+  dashed: { borderStyle: 'dashed' },
+  dotted: { borderStyle: 'dotted' },
+  none: { borderStyle: 'none', borderWidth: 0 },
+}
 
 const SHAPE_SVG: Record<
   NodeShape,
-  (props: { color: string; selected: boolean }) => React.ReactNode
+  (props: { color: string; selected: boolean; borderStyle?: BorderStyle }) => React.ReactNode
 > = {
-  rectangle: ({ color, selected }) => (
+  rectangle: ({ color, selected, borderStyle = 'solid' }) => (
     <div
       className={cn(
         'w-full h-full rounded-lg border-2 transition-all',
         selected
-          ? 'border-accent-primary shadow-[0-0-10px_rgba(0,200,212,0.3)]'
+          ? 'border-accent-primary shadow-[0_0_10px_rgba(0,200,212,0.3)]'
           : 'border-border-default'
       )}
-      style={{ backgroundColor: color }}
+      style={{ backgroundColor: color, ...BORDER_STYLE_MAP[borderStyle] }}
     />
   ),
-  pill: ({ color, selected }) => (
+  pill: ({ color, selected, borderStyle = 'solid' }) => (
     <div
       className={cn(
         'w-full h-full rounded-full border-2 transition-all',
         selected
-          ? 'border-accent-primary shadow-[0-0-10px_rgba(0,200,212,0.3)]'
+          ? 'border-accent-primary shadow-[0_0_10px_rgba(0,200,212,0.3)]'
           : 'border-border-default'
       )}
-      style={{ backgroundColor: color }}
+      style={{ backgroundColor: color, ...BORDER_STYLE_MAP[borderStyle] }}
     />
   ),
-  circle: ({ color, selected }) => (
+  circle: ({ color, selected, borderStyle = 'solid' }) => (
     <div
       className={cn(
         'w-full h-full rounded-full border-2 transition-all',
         selected
-          ? 'border-accent-primary shadow-[0-0-10px_rgba(0,200,212,0.3)]'
+          ? 'border-accent-primary shadow-[0_0_10px_rgba(0,200,212,0.3)]'
           : 'border-border-default'
       )}
-      style={{ backgroundColor: color }}
+      style={{ backgroundColor: color, ...BORDER_STYLE_MAP[borderStyle] }}
     />
   ),
-  diamond: ({ color, selected }) => (
+  diamond: ({ color, selected, borderStyle = 'solid' }) => (
     <svg
       className="w-full h-full overflow-visible"
       viewBox="0 0 100 100"
@@ -60,11 +81,13 @@ const SHAPE_SVG: Record<
         fill={color}
         stroke={selected ? 'var(--accent-primary)' : 'var(--border-default)'}
         strokeWidth="4"
+        strokeDasharray={borderStyle === 'dashed' ? '8 4' : borderStyle === 'dotted' ? '2 4' : undefined}
+        strokeOpacity={borderStyle === 'none' ? 0 : 1}
         className="transition-all"
       />
     </svg>
   ),
-  hexagon: ({ color, selected }) => (
+  hexagon: ({ color, selected, borderStyle = 'solid' }) => (
     <svg
       className="w-full h-full overflow-visible"
       viewBox="0 0 100 100"
@@ -75,11 +98,13 @@ const SHAPE_SVG: Record<
         fill={color}
         stroke={selected ? 'var(--accent-primary)' : 'var(--border-default)'}
         strokeWidth="4"
+        strokeDasharray={borderStyle === 'dashed' ? '8 4' : borderStyle === 'dotted' ? '2 4' : undefined}
+        strokeOpacity={borderStyle === 'none' ? 0 : 1}
         className="transition-all"
       />
     </svg>
   ),
-  cylinder: ({ color, selected }) => (
+  cylinder: ({ color, selected, borderStyle = 'solid' }) => (
     <svg
       className="w-full h-full overflow-visible"
       viewBox="0 0 100 100"
@@ -93,12 +118,16 @@ const SHAPE_SVG: Record<
         fill={color}
         stroke={selected ? 'var(--accent-primary)' : 'var(--border-default)'}
         strokeWidth="4"
+        strokeDasharray={borderStyle === 'dashed' ? '8 4' : borderStyle === 'dotted' ? '2 4' : undefined}
+        strokeOpacity={borderStyle === 'none' ? 0 : 1}
       />
       <path
         d="M10,20 L10,80 A40,10 0 0,0 90,80 L90,20"
         fill={color}
         stroke={selected ? 'var(--accent-primary)' : 'var(--border-default)'}
         strokeWidth="4"
+        strokeDasharray={borderStyle === 'dashed' ? '8 4' : borderStyle === 'dotted' ? '2 4' : undefined}
+        strokeOpacity={borderStyle === 'none' ? 0 : 1}
       />
       <ellipse
         cx="50"
@@ -108,9 +137,14 @@ const SHAPE_SVG: Record<
         fill={color}
         stroke={selected ? 'var(--accent-primary)' : 'var(--border-default)'}
         strokeWidth="4"
+        strokeDasharray={borderStyle === 'dashed' ? '8 4' : borderStyle === 'dotted' ? '2 4' : undefined}
+        strokeOpacity={borderStyle === 'none' ? 0 : 1}
       />
     </svg>
   ),
+  // text and freehand handled by their own node types — these are fallbacks
+  text: () => null,
+  freehand: () => null,
 }
 
 function CanvasNodeComponent(props: any) {
@@ -122,6 +156,11 @@ function CanvasNodeComponent(props: any) {
   const textareaRef = useRef<HTMLTextAreaElement>(null)
 
   const color = NODE_COLORS[data.color] || NODE_COLORS.default
+  const fontSize: FontSize = data.fontSize || 'md'
+  const textAlign: TextAlign = data.textAlign || 'center'
+  const borderStyle: BorderStyle = data.borderStyle || 'solid'
+  const opacity = data.opacity !== undefined ? data.opacity : 100
+  const locked = data.locked || false
 
   useEffect(() => {
     setText(data.label)
@@ -135,7 +174,7 @@ function CanvasNodeComponent(props: any) {
   }, [isEditing])
 
   const handleDoubleClick = (e: React.MouseEvent) => {
-    if (isReadOnly) return
+    if (isReadOnly || locked) return
     e.stopPropagation()
     setIsEditing(true)
   }
@@ -154,18 +193,6 @@ function CanvasNodeComponent(props: any) {
     }
   }
 
-  const handleColorChange = (newColor: string) => {
-    if (isReadOnly) return
-    setNodes((nds) =>
-      nds.map((node) => {
-        if (node.id === id) {
-          return { ...node, data: { ...node.data, color: newColor } }
-        }
-        return node
-      })
-    )
-  }
-
   const handleKeyDown = (e: React.KeyboardEvent) => {
     if (e.key === 'Enter' && !e.shiftKey) {
       e.stopPropagation()
@@ -180,11 +207,9 @@ function CanvasNodeComponent(props: any) {
   return (
     <div
       className="relative w-full h-full group"
+      style={{ opacity: opacity / 100 }}
       onDoubleClick={isReadOnly ? undefined : handleDoubleClick}
     >
-      {selected && !isReadOnly && (
-        <NodeColorToolbar currentColor={data.color} onColorChange={handleColorChange} />
-      )}
       {data.diff && (
         <div
           className={cn(
@@ -198,65 +223,71 @@ function CanvasNodeComponent(props: any) {
         </div>
       )}
       <NodeResizer
-        isVisible={selected && !isReadOnly}
+        isVisible={selected && !isReadOnly && !locked}
         minWidth={100}
         minHeight={50}
         handleClassName="border-accent-primary bg-accent-primary"
       />
+      {/* Lock indicator */}
+      {locked && selected && (
+        <div className="absolute -top-5 left-1/2 -translate-x-1/2 text-[9px] text-text-muted uppercase tracking-wider">
+          Locked
+        </div>
+      )}
       <Handle
         id="top-target"
         type="target"
         position={Position.Top}
-        isConnectable={!isReadOnly}
+        isConnectable={!isReadOnly && !locked}
         className="w-2 h-2 bg-border-subtle border-none opacity-0 group-hover:opacity-100 transition-opacity"
       />
       <Handle
         id="top-source"
         type="source"
         position={Position.Top}
-        isConnectable={!isReadOnly}
+        isConnectable={!isReadOnly && !locked}
         className="w-2 h-2 bg-border-subtle border-none opacity-0 group-hover:opacity-100 transition-opacity"
       />
       <Handle
         id="right-target"
         type="target"
         position={Position.Right}
-        isConnectable={!isReadOnly}
+        isConnectable={!isReadOnly && !locked}
         className="w-2 h-2 bg-border-subtle border-none opacity-0 group-hover:opacity-100 transition-opacity"
       />
       <Handle
         id="right-source"
         type="source"
         position={Position.Right}
-        isConnectable={!isReadOnly}
+        isConnectable={!isReadOnly && !locked}
         className="w-2 h-2 bg-border-subtle border-none opacity-0 group-hover:opacity-100 transition-opacity"
       />
       <Handle
         id="bottom-target"
         type="target"
         position={Position.Bottom}
-        isConnectable={!isReadOnly}
+        isConnectable={!isReadOnly && !locked}
         className="w-2 h-2 bg-border-subtle border-none opacity-0 group-hover:opacity-100 transition-opacity"
       />
       <Handle
         id="bottom-source"
         type="source"
         position={Position.Bottom}
-        isConnectable={!isReadOnly}
+        isConnectable={!isReadOnly && !locked}
         className="w-2 h-2 bg-border-subtle border-none opacity-0 group-hover:opacity-100 transition-opacity"
       />
       <Handle
         id="left-target"
         type="target"
         position={Position.Left}
-        isConnectable={!isReadOnly}
+        isConnectable={!isReadOnly && !locked}
         className="w-2 h-2 bg-border-subtle border-none opacity-0 group-hover:opacity-100 transition-opacity"
       />
       <Handle
         id="left-source"
         type="source"
         position={Position.Left}
-        isConnectable={!isReadOnly}
+        isConnectable={!isReadOnly && !locked}
         className="w-2 h-2 bg-border-subtle border-none opacity-0 group-hover:opacity-100 transition-opacity"
       />
 
@@ -268,16 +299,17 @@ function CanvasNodeComponent(props: any) {
           data.diff === 'modified' && 'ring-2 ring-accent-ai/60 ring-offset-2 ring-offset-bg-base'
         )}
       >
-        {SHAPE_SVG[data.shape as NodeShape]({ color: color.fill, selected })}
+        {SHAPE_SVG[data.shape as NodeShape]?.({ color: color.fill, selected, borderStyle })}
 
         <div className="absolute inset-0 flex items-center justify-center pointer-events-none p-4">
           {isEditing ? (
             <textarea
               ref={textareaRef}
               className={cn(
-                'absolute inset-0 w-full h-full bg-transparent text-center resize-none outline-none border-none p-2',
-                'text-sm font-medium pointer-events-auto',
-                'text-text-primary'
+                'absolute inset-0 w-full h-full bg-transparent resize-none outline-none border-none p-2',
+                FONT_SIZE_MAP[fontSize],
+                TEXT_ALIGN_MAP[textAlign],
+                'font-medium pointer-events-auto'
               )}
               style={{ color: color.text }}
               value={text}
@@ -288,7 +320,11 @@ function CanvasNodeComponent(props: any) {
             />
           ) : (
             <span
-              className={cn('text-sm font-medium truncate', 'text-text-primary')}
+              className={cn(
+                FONT_SIZE_MAP[fontSize],
+                TEXT_ALIGN_MAP[textAlign],
+                'font-medium truncate'
+              )}
               style={{ color: color.text }}
             >
               {data.label || <span className="opacity-40 italic">New Node</span>}

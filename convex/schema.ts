@@ -1,5 +1,10 @@
 import { defineSchema, defineTable } from 'convex/server'
 import { v } from 'convex/values'
+import {
+  templateComplexityValidator,
+  templateEdgeValidator,
+  templateNodeValidator,
+} from './lib/templateValidators'
 
 export default defineSchema({
   projects: defineTable({
@@ -7,6 +12,7 @@ export default defineSchema({
     orgId: v.optional(v.string()),
     name: v.string(),
     description: v.optional(v.string()),
+    templateSlug: v.optional(v.string()),
     status: v.union(v.literal('DRAFT'), v.literal('ARCHIVED'), v.literal('REVIEW')),
     publicAccess: v.optional(v.union(v.literal('PRIVATE'), v.literal('VIEW_ONLY'))),
     roomId: v.string(),
@@ -84,4 +90,25 @@ export default defineSchema({
     status: v.union(v.literal('generating'), v.literal('ready'), v.literal('failed')),
     createdAt: v.number(),
   }).index('by_projectId', ['projectId']),
+
+  templates: defineTable({
+    slug: v.string(),
+    name: v.string(),
+    category: v.string(),
+    description: v.string(),
+    useCase: v.string(),
+    tags: v.array(v.string()),
+    complexity: templateComplexityValidator,
+    featured: v.optional(v.boolean()),
+    order: v.optional(v.number()),
+    nodeCount: v.number(),
+    edgeCount: v.number(),
+    nodes: v.array(templateNodeValidator),
+    edges: v.array(templateEdgeValidator),
+    createdAt: v.number(),
+    updatedAt: v.number(),
+  })
+    .index('by_slug', ['slug'])
+    .index('by_category', ['category'])
+    .index('by_order', ['order']),
 })

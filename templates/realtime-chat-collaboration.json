@@ -1,0 +1,195 @@
+{
+  "slug": "realtime-chat-collaboration",
+  "name": "Real-Time Chat & Sync",
+  "category": "Real-Time",
+  "complexity": "intermediate",
+  "featured": true,
+  "order": 9,
+  "useCase": "Low-latency collaborative workspace and team messaging with WebSockets, CRDT document sync, presence tracking, Redis Pub/Sub, and media attachments.",
+  "description": "Real-time messaging and multiplayer collaboration architecture with WebSocket edge gateways, presence service, CRDT sync engine, Redis Pub/Sub fanout, and media scanning.",
+  "tags": ["realtime", "websockets", "crdt", "chat", "redis-pubsub"],
+  "nodes": [
+    {
+      "id": "collab-clients",
+      "type": "canvasNode",
+      "position": { "x": 370, "y": 0 },
+      "data": { "label": "Web & Mobile Clients", "shape": "rectangle", "color": "pink" },
+      "style": { "width": 195, "height": 64 }
+    },
+    {
+      "id": "ws-gateway",
+      "type": "canvasNode",
+      "position": { "x": 370, "y": 135 },
+      "data": { "label": "WebSocket Gateway", "shape": "diamond", "color": "blue" },
+      "style": { "width": 195, "height": 76 }
+    },
+    {
+      "id": "presence-svc",
+      "type": "canvasNode",
+      "position": { "x": 40, "y": 285 },
+      "data": { "label": "Presence & Cursors", "shape": "pill", "color": "teal" },
+      "style": { "width": 185, "height": 60 }
+    },
+    {
+      "id": "crdt-engine",
+      "type": "canvasNode",
+      "position": { "x": 370, "y": 285 },
+      "data": { "label": "CRDT Sync Engine", "shape": "pill", "color": "purple" },
+      "style": { "width": 195, "height": 60 }
+    },
+    {
+      "id": "chat-api",
+      "type": "canvasNode",
+      "position": { "x": 700, "y": 285 },
+      "data": { "label": "Messaging API", "shape": "pill", "color": "blue" },
+      "style": { "width": 180, "height": 60 }
+    },
+    {
+      "id": "redis-pubsub",
+      "type": "canvasNode",
+      "position": { "x": 200, "y": 425 },
+      "data": { "label": "Redis Pub/Sub Bus", "shape": "rectangle", "color": "orange" },
+      "style": { "width": 195, "height": 64 }
+    },
+    {
+      "id": "message-db",
+      "type": "canvasNode",
+      "position": { "x": 540, "y": 422 },
+      "data": { "label": "Messages DB", "shape": "cylinder", "color": "green" },
+      "style": { "width": 180, "height": 70 }
+    },
+    {
+      "id": "media-store",
+      "type": "canvasNode",
+      "position": { "x": 790, "y": 422 },
+      "data": { "label": "Attachments (S3)", "shape": "cylinder", "color": "teal" },
+      "style": { "width": 185, "height": 70 }
+    },
+    {
+      "id": "av-scanner",
+      "type": "canvasNode",
+      "position": { "x": 790, "y": 565 },
+      "data": { "label": "Media AV Scanner", "shape": "diamond", "color": "red" },
+      "style": { "width": 185, "height": 76 }
+    },
+    {
+      "id": "push-gateway",
+      "type": "canvasNode",
+      "position": { "x": 370, "y": 570 },
+      "data": { "label": "APNs / FCM Push", "shape": "hexagon", "color": "pink" },
+      "style": { "width": 195, "height": 64 }
+    }
+  ],
+  "edges": [
+    {
+      "id": "rt1",
+      "source": "collab-clients",
+      "target": "ws-gateway",
+      "sourceHandle": "bottom-source",
+      "targetHandle": "top-target",
+      "type": "canvasEdge",
+      "markerEnd": { "type": "arrowclosed" },
+      "data": { "label": "WSS / HTTP2" }
+    },
+    {
+      "id": "rt2",
+      "source": "ws-gateway",
+      "target": "presence-svc",
+      "sourceHandle": "left-source",
+      "targetHandle": "top-target",
+      "type": "canvasEdge",
+      "markerEnd": { "type": "arrowclosed" },
+      "data": { "label": "Heartbeats" }
+    },
+    {
+      "id": "rt3",
+      "source": "ws-gateway",
+      "target": "crdt-engine",
+      "sourceHandle": "bottom-source",
+      "targetHandle": "top-target",
+      "type": "canvasEdge",
+      "markerEnd": { "type": "arrowclosed" },
+      "data": { "label": "Delta Ops" }
+    },
+    {
+      "id": "rt4",
+      "source": "ws-gateway",
+      "target": "chat-api",
+      "sourceHandle": "right-source",
+      "targetHandle": "top-target",
+      "type": "canvasEdge",
+      "markerEnd": { "type": "arrowclosed" },
+      "data": { "label": "Send Msg" }
+    },
+    {
+      "id": "rt5",
+      "source": "presence-svc",
+      "target": "redis-pubsub",
+      "sourceHandle": "bottom-source",
+      "targetHandle": "top-target",
+      "type": "canvasEdge",
+      "markerEnd": { "type": "arrowclosed" },
+      "data": { "label": "Broadcast" }
+    },
+    {
+      "id": "rt6",
+      "source": "crdt-engine",
+      "target": "redis-pubsub",
+      "sourceHandle": "bottom-source",
+      "targetHandle": "top-target",
+      "type": "canvasEdge",
+      "markerEnd": { "type": "arrowclosed" },
+      "data": { "label": "Room Fanout" }
+    },
+    {
+      "id": "rt7",
+      "source": "crdt-engine",
+      "target": "message-db",
+      "sourceHandle": "bottom-source",
+      "targetHandle": "top-target",
+      "type": "canvasEdge",
+      "markerEnd": { "type": "arrowclosed" },
+      "data": { "label": "Snapshot" }
+    },
+    {
+      "id": "rt8",
+      "source": "chat-api",
+      "target": "message-db",
+      "sourceHandle": "bottom-source",
+      "targetHandle": "top-target",
+      "type": "canvasEdge",
+      "markerEnd": { "type": "arrowclosed" },
+      "data": { "label": "Persist" }
+    },
+    {
+      "id": "rt9",
+      "source": "chat-api",
+      "target": "media-store",
+      "sourceHandle": "right-source",
+      "targetHandle": "top-target",
+      "type": "canvasEdge",
+      "markerEnd": { "type": "arrowclosed" },
+      "data": { "label": "Upload URL" }
+    },
+    {
+      "id": "rt10",
+      "source": "media-store",
+      "target": "av-scanner",
+      "sourceHandle": "bottom-source",
+      "targetHandle": "top-target",
+      "type": "canvasEdge",
+      "markerEnd": { "type": "arrowclosed" },
+      "data": { "label": "Scan File" }
+    },
+    {
+      "id": "rt11",
+      "source": "redis-pubsub",
+      "target": "push-gateway",
+      "sourceHandle": "bottom-source",
+      "targetHandle": "left-target",
+      "type": "canvasEdge",
+      "markerEnd": { "type": "arrowclosed" },
+      "data": { "label": "Offline Alert" }
+    }
+  ]
+}

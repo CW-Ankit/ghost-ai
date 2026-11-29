@@ -1,0 +1,168 @@
+{
+  "slug": "cicd-gitops-pipeline",
+  "name": "Zero-Trust CI/CD & GitOps",
+  "category": "DevOps & Security",
+  "complexity": "starter",
+  "featured": false,
+  "order": 12,
+  "useCase": "Automated build, test, SAST/SBOM supply-chain security scanning, artifact signing, and GitOps progressive delivery to staging and production clusters.",
+  "description": "Modern DevSecOps CI/CD and GitOps pipeline featuring PR gates, parallel test/SAST/SBOM scanning, signed OCI registry, ArgoCD sync, and progressive Kubernetes promotion.",
+  "tags": ["cicd", "gitops", "devops", "security", "kubernetes"],
+  "nodes": [
+    {
+      "id": "developer",
+      "type": "canvasNode",
+      "position": { "x": 0, "y": 195 },
+      "data": { "label": "Engineer", "shape": "circle", "color": "blue" },
+      "style": { "width": 125, "height": 80 }
+    },
+    {
+      "id": "git-repo",
+      "type": "canvasNode",
+      "position": { "x": 205, "y": 203 },
+      "data": { "label": "Git Repository", "shape": "rectangle", "color": "purple" },
+      "style": { "width": 170, "height": 64 }
+    },
+    {
+      "id": "ci-runner",
+      "type": "canvasNode",
+      "position": { "x": 455, "y": 205 },
+      "data": { "label": "Ephemeral Runner", "shape": "pill", "color": "orange" },
+      "style": { "width": 175, "height": 60 }
+    },
+    {
+      "id": "test-suite",
+      "type": "canvasNode",
+      "position": { "x": 715, "y": 75 },
+      "data": { "label": "Unit & E2E Tests", "shape": "diamond", "color": "teal" },
+      "style": { "width": 180, "height": 76 }
+    },
+    {
+      "id": "sast-sbom",
+      "type": "canvasNode",
+      "position": { "x": 715, "y": 325 },
+      "data": { "label": "SAST & SBOM Scan", "shape": "diamond", "color": "red" },
+      "style": { "width": 180, "height": 76 }
+    },
+    {
+      "id": "oci-registry",
+      "type": "canvasNode",
+      "position": { "x": 985, "y": 200 },
+      "data": { "label": "Signed OCI Registry", "shape": "cylinder", "color": "teal" },
+      "style": { "width": 185, "height": 70 }
+    },
+    {
+      "id": "argocd",
+      "type": "canvasNode",
+      "position": { "x": 1255, "y": 205 },
+      "data": { "label": "ArgoCD GitOps", "shape": "pill", "color": "blue" },
+      "style": { "width": 175, "height": 60 }
+    },
+    {
+      "id": "staging-k8s",
+      "type": "canvasNode",
+      "position": { "x": 1515, "y": 80 },
+      "data": { "label": "Staging Cluster", "shape": "rectangle", "color": "green" },
+      "style": { "width": 180, "height": 64 }
+    },
+    {
+      "id": "prod-k8s",
+      "type": "canvasNode",
+      "position": { "x": 1515, "y": 330 },
+      "data": { "label": "Production Cluster", "shape": "rectangle", "color": "green" },
+      "style": { "width": 180, "height": 64 }
+    }
+  ],
+  "edges": [
+    {
+      "id": "ci1",
+      "source": "developer",
+      "target": "git-repo",
+      "sourceHandle": "right-source",
+      "targetHandle": "left-target",
+      "type": "canvasEdge",
+      "markerEnd": { "type": "arrowclosed" },
+      "data": { "label": "Signed PR" }
+    },
+    {
+      "id": "ci2",
+      "source": "git-repo",
+      "target": "ci-runner",
+      "sourceHandle": "right-source",
+      "targetHandle": "left-target",
+      "type": "canvasEdge",
+      "markerEnd": { "type": "arrowclosed" },
+      "data": { "label": "Webhook" }
+    },
+    {
+      "id": "ci3",
+      "source": "ci-runner",
+      "target": "test-suite",
+      "sourceHandle": "top-source",
+      "targetHandle": "left-target",
+      "type": "canvasEdge",
+      "markerEnd": { "type": "arrowclosed" },
+      "data": { "label": "Run Suite" }
+    },
+    {
+      "id": "ci4",
+      "source": "ci-runner",
+      "target": "sast-sbom",
+      "sourceHandle": "bottom-source",
+      "targetHandle": "left-target",
+      "type": "canvasEdge",
+      "markerEnd": { "type": "arrowclosed" },
+      "data": { "label": "Policy Check" }
+    },
+    {
+      "id": "ci5",
+      "source": "test-suite",
+      "target": "oci-registry",
+      "sourceHandle": "right-source",
+      "targetHandle": "top-target",
+      "type": "canvasEdge",
+      "markerEnd": { "type": "arrowclosed" },
+      "data": { "label": "Build Image" }
+    },
+    {
+      "id": "ci6",
+      "source": "sast-sbom",
+      "target": "oci-registry",
+      "sourceHandle": "right-source",
+      "targetHandle": "bottom-target",
+      "type": "canvasEdge",
+      "markerEnd": { "type": "arrowclosed" },
+      "data": { "label": "Cosign Attest" }
+    },
+    {
+      "id": "ci7",
+      "source": "oci-registry",
+      "target": "argocd",
+      "sourceHandle": "right-source",
+      "targetHandle": "left-target",
+      "type": "canvasEdge",
+      "markerEnd": { "type": "arrowclosed" },
+      "data": { "label": "Image Digest" }
+    },
+    {
+      "id": "ci8",
+      "source": "argocd",
+      "target": "staging-k8s",
+      "sourceHandle": "top-source",
+      "targetHandle": "left-target",
+      "type": "canvasEdge",
+      "markerEnd": { "type": "arrowclosed" },
+      "data": { "label": "Auto Sync" }
+    },
+    {
+      "id": "ci9",
+      "source": "staging-k8s",
+      "target": "prod-k8s",
+      "sourceHandle": "bottom-source",
+      "targetHandle": "top-target",
+      "type": "canvasEdge",
+      "markerEnd": { "type": "arrowclosed" },
+      "data": { "label": "Canary Gate" }
+    }
+  ]
+}

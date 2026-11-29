@@ -31,10 +31,12 @@ export function useProjectActions() {
 
   // Form state
   const [projectName, setProjectName] = useState('')
+  const [selectedTemplateSlug, setSelectedTemplateSlug] = useState<string>('')
   const [selectedProject, setSelectedProject] = useState<Project | null>(null)
 
-  const openCreateDialog = () => {
+  const openCreateDialog = (templateSlug?: string) => {
     setProjectName('')
+    setSelectedTemplateSlug(typeof templateSlug === 'string' ? templateSlug : '')
     setSelectedProject(null)
     setActiveDialog('create')
   }
@@ -59,6 +61,7 @@ export function useProjectActions() {
     setActiveDialog(null)
     setSelectedProject(null)
     setProjectName('')
+    setSelectedTemplateSlug('')
   }
 
   const slugify = (text: string) => {
@@ -73,17 +76,23 @@ export function useProjectActions() {
     return Math.random().toString(36).substring(2, 7)
   }
 
-  const handleCreateProject = async (name: string) => {
+  const handleCreateProject = async (
+    name: string,
+    options?: { templateSlug?: string; description?: string }
+  ) => {
     try {
       setIsLoading(true)
-      const slug = slugify(name)
+      const effectiveSlug = options?.templateSlug ?? (selectedTemplateSlug || undefined)
+      const effectiveName = name.trim() || 'Untitled Project'
+      const slug = slugify(effectiveName) || 'blueprint'
       const suffix = generateShortId()
       const roomId = `${slug}-${suffix}`
 
       await createProject({
-        name,
+        name: effectiveName,
         roomId,
-        description: '',
+        description: options?.description ?? '',
+        ...(effectiveSlug ? { templateSlug: effectiveSlug } : {}),
       })
 
       closeDialog()
@@ -198,6 +207,8 @@ export function useProjectActions() {
     isLoading,
     projectName,
     setProjectName,
+    selectedTemplateSlug,
+    setSelectedTemplateSlug,
     selectedProject,
     openCreateDialog,
     openRenameDialog,

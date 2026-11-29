@@ -1,0 +1,209 @@
+{
+  "slug": "multi-tenant-b2b-saas",
+  "name": "Multi-Tenant B2B SaaS",
+  "category": "SaaS & Enterprise",
+  "complexity": "advanced",
+  "featured": true,
+  "order": 2,
+  "useCase": "Enterprise B2B SaaS with custom tenant domains, SSO/OIDC, RBAC enforcement, row-level tenant isolation, metered billing, and immutable audit logs.",
+  "description": "Enterprise multi-tenant SaaS architecture featuring tenant-aware routing, SAML/OIDC SSO, RBAC policy enforcement, Postgres RLS isolation, usage metering, and compliance audit trails.",
+  "tags": ["saas", "multi-tenant", "rbac", "sso", "billing"],
+  "nodes": [
+    {
+      "id": "tenant-app",
+      "type": "canvasNode",
+      "position": { "x": 370, "y": 0 },
+      "data": { "label": "Tenant Web App", "shape": "rectangle", "color": "pink" },
+      "style": { "width": 190, "height": 64 }
+    },
+    {
+      "id": "custom-edge",
+      "type": "canvasNode",
+      "position": { "x": 370, "y": 130 },
+      "data": { "label": "Custom Domain Proxy", "shape": "hexagon", "color": "teal" },
+      "style": { "width": 190, "height": 64 }
+    },
+    {
+      "id": "tenant-router",
+      "type": "canvasNode",
+      "position": { "x": 370, "y": 260 },
+      "data": { "label": "Tenant Router", "shape": "diamond", "color": "blue" },
+      "style": { "width": 190, "height": 76 }
+    },
+    {
+      "id": "sso-oidc",
+      "type": "canvasNode",
+      "position": { "x": 40, "y": 266 },
+      "data": { "label": "SSO / OIDC IdP", "shape": "hexagon", "color": "purple" },
+      "style": { "width": 180, "height": 64 }
+    },
+    {
+      "id": "rbac-engine",
+      "type": "canvasNode",
+      "position": { "x": 40, "y": 410 },
+      "data": { "label": "RBAC Policy Engine", "shape": "diamond", "color": "purple" },
+      "style": { "width": 185, "height": 76 }
+    },
+    {
+      "id": "core-api",
+      "type": "canvasNode",
+      "position": { "x": 370, "y": 418 },
+      "data": { "label": "Core Platform API", "shape": "pill", "color": "blue" },
+      "style": { "width": 190, "height": 60 }
+    },
+    {
+      "id": "metering-svc",
+      "type": "canvasNode",
+      "position": { "x": 690, "y": 418 },
+      "data": { "label": "Usage & Billing Svc", "shape": "pill", "color": "orange" },
+      "style": { "width": 190, "height": 60 }
+    },
+    {
+      "id": "redis-limiter",
+      "type": "canvasNode",
+      "position": { "x": 40, "y": 560 },
+      "data": { "label": "Redis Rate Limiter", "shape": "cylinder", "color": "red" },
+      "style": { "width": 185, "height": 70 }
+    },
+    {
+      "id": "postgres-rls",
+      "type": "canvasNode",
+      "position": { "x": 370, "y": 560 },
+      "data": { "label": "Postgres (RLS)", "shape": "cylinder", "color": "green" },
+      "style": { "width": 190, "height": 70 }
+    },
+    {
+      "id": "stripe-billing",
+      "type": "canvasNode",
+      "position": { "x": 690, "y": 563 },
+      "data": { "label": "Stripe Billing", "shape": "hexagon", "color": "teal" },
+      "style": { "width": 190, "height": 64 }
+    },
+    {
+      "id": "job-queue",
+      "type": "canvasNode",
+      "position": { "x": 200, "y": 700 },
+      "data": { "label": "Async Job Queue", "shape": "rectangle", "color": "orange" },
+      "style": { "width": 190, "height": 64 }
+    },
+    {
+      "id": "audit-sink",
+      "type": "canvasNode",
+      "position": { "x": 540, "y": 700 },
+      "data": { "label": "Audit Log Store", "shape": "cylinder", "color": "default" },
+      "style": { "width": 190, "height": 70 }
+    }
+  ],
+  "edges": [
+    {
+      "id": "mt1",
+      "source": "tenant-app",
+      "target": "custom-edge",
+      "sourceHandle": "bottom-source",
+      "targetHandle": "top-target",
+      "type": "canvasEdge",
+      "markerEnd": { "type": "arrowclosed" },
+      "data": { "label": "Wildcard TLS" }
+    },
+    {
+      "id": "mt2",
+      "source": "custom-edge",
+      "target": "tenant-router",
+      "sourceHandle": "bottom-source",
+      "targetHandle": "top-target",
+      "type": "canvasEdge",
+      "markerEnd": { "type": "arrowclosed" },
+      "data": { "label": "Resolve Org" }
+    },
+    {
+      "id": "mt3",
+      "source": "tenant-router",
+      "target": "sso-oidc",
+      "sourceHandle": "left-source",
+      "targetHandle": "right-target",
+      "type": "canvasEdge",
+      "markerEnd": { "type": "arrowclosed" },
+      "data": { "label": "SAML / OIDC" }
+    },
+    {
+      "id": "mt4",
+      "source": "tenant-router",
+      "target": "core-api",
+      "sourceHandle": "bottom-source",
+      "targetHandle": "top-target",
+      "type": "canvasEdge",
+      "markerEnd": { "type": "arrowclosed" },
+      "data": { "label": "Org Context" }
+    },
+    {
+      "id": "mt5",
+      "source": "core-api",
+      "target": "rbac-engine",
+      "sourceHandle": "left-source",
+      "targetHandle": "right-target",
+      "type": "canvasEdge",
+      "markerEnd": { "type": "arrowclosed" },
+      "data": { "label": "Check Scope" }
+    },
+    {
+      "id": "mt6",
+      "source": "core-api",
+      "target": "redis-limiter",
+      "sourceHandle": "bottom-source",
+      "targetHandle": "top-target",
+      "type": "canvasEdge",
+      "markerEnd": { "type": "arrowclosed" },
+      "data": { "label": "Tenant Quota" }
+    },
+    {
+      "id": "mt7",
+      "source": "core-api",
+      "target": "postgres-rls",
+      "sourceHandle": "bottom-source",
+      "targetHandle": "top-target",
+      "type": "canvasEdge",
+      "markerEnd": { "type": "arrowclosed" },
+      "data": { "label": "SET tenant_id" }
+    },
+    {
+      "id": "mt8",
+      "source": "core-api",
+      "target": "metering-svc",
+      "sourceHandle": "right-source",
+      "targetHandle": "left-target",
+      "type": "canvasEdge",
+      "markerEnd": { "type": "arrowclosed" },
+      "data": { "label": "Usage Events" }
+    },
+    {
+      "id": "mt9",
+      "source": "metering-svc",
+      "target": "stripe-billing",
+      "sourceHandle": "bottom-source",
+      "targetHandle": "top-target",
+      "type": "canvasEdge",
+      "markerEnd": { "type": "arrowclosed" },
+      "data": { "label": "Report Meter" }
+    },
+    {
+      "id": "mt10",
+      "source": "core-api",
+      "target": "job-queue",
+      "sourceHandle": "bottom-source",
+      "targetHandle": "top-target",
+      "type": "canvasEdge",
+      "markerEnd": { "type": "arrowclosed" },
+      "data": { "label": "Enqueue Export" }
+    },
+    {
+      "id": "mt11",
+      "source": "core-api",
+      "target": "audit-sink",
+      "sourceHandle": "bottom-source",
+      "targetHandle": "top-target",
+      "type": "canvasEdge",
+      "markerEnd": { "type": "arrowclosed" },
+      "data": { "label": "Append Event" }
+    }
+  ]
+}

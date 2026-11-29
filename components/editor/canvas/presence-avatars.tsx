@@ -3,8 +3,7 @@
 import React, { useMemo } from 'react'
 import { useOthers } from '@liveblocks/react'
 import { useUser } from '@clerk/nextjs'
-import { GhostUserButton } from '@/components/clerk/ghost-user-button'
-import { ClientOnly } from '@/components/ui/client-only'
+import { useAppSettings } from '@/hooks/use-app-settings'
 
 function getInitials(name?: string): string {
   if (!name) return '?'
@@ -26,6 +25,7 @@ interface CollaboratorInfo {
 export function PresenceAvatars() {
   const { user } = useUser()
   const others = useOthers()
+  const { settings } = useAppSettings()
 
   const currentUserId = user?.id
 
@@ -58,69 +58,61 @@ export function PresenceAvatars() {
     return list
   }, [others, currentUserId])
 
+  if (!settings.showPresenceAvatars || collaborators.length === 0) {
+    return null
+  }
+
   const maxVisible = 5
   const visibleCollaborators = collaborators.slice(0, maxVisible)
   const overflowCount = collaborators.length - maxVisible
 
   return (
-    <div className="absolute top-4 right-4 z-30 flex items-center gap-2 p-1.5 bg-bg-surface/80 backdrop-blur-md border border-border-default rounded-2xl shadow-xl">
+    <div className="absolute top-4 right-4 z-30 flex items-center gap-2 p-1.5 bg-bg-surface/85 backdrop-blur-md border border-border-default rounded-2xl shadow-xl animate-in fade-in zoom-in-95 duration-150">
       {/* Collaborator Avatars */}
-      {visibleCollaborators.length > 0 && (
-        <div className="flex items-center -space-x-2">
-          {visibleCollaborators.map((collab) => (
-            <div
-              key={collab.id}
-              className="relative inline-block select-none"
-              title={collab.isThinking ? `${collab.name} (thinking...)` : collab.name}
-            >
-              {collab.avatar ? (
-                <img
-                  src={collab.avatar}
-                  alt={collab.name}
-                  className={`h-8 w-8 rounded-full object-cover ring-2 ring-bg-surface border ${
-                    collab.isThinking ? 'border-accent-ai shadow-[0_0_8px_rgba(168,85,247,0.5)]' : 'border-border-subtle'
-                  }`}
-                />
-              ) : (
-                <div
-                  className={`h-8 w-8 rounded-full flex items-center justify-center text-xs font-semibold text-bg-base ring-2 ring-bg-surface border ${
-                    collab.isThinking ? 'border-accent-ai shadow-[0_0_8px_rgba(168,85,247,0.5)]' : 'border-border-subtle'
-                  }`}
-                  style={{ backgroundColor: collab.color }}
-                >
-                  {getInitials(collab.name)}
-                </div>
-              )}
+      <div className="flex items-center -space-x-2">
+        {visibleCollaborators.map((collab) => (
+          <div
+            key={collab.id}
+            className="relative inline-block select-none"
+            title={collab.isThinking ? `${collab.name} (thinking...)` : collab.name}
+          >
+            {collab.avatar ? (
+              <img
+                src={collab.avatar}
+                alt={collab.name}
+                className={`h-8 w-8 rounded-full object-cover ring-2 ring-bg-surface border ${
+                  collab.isThinking ? 'border-accent-ai shadow-[0_0_8px_rgba(168,85,247,0.5)]' : 'border-border-subtle'
+                }`}
+              />
+            ) : (
+              <div
+                className={`h-8 w-8 rounded-full flex items-center justify-center text-xs font-semibold text-bg-base ring-2 ring-bg-surface border ${
+                  collab.isThinking ? 'border-accent-ai shadow-[0_0_8px_rgba(168,85,247,0.5)]' : 'border-border-subtle'
+                }`}
+                style={{ backgroundColor: collab.color }}
+              >
+                {getInitials(collab.name)}
+              </div>
+            )}
 
-              {collab.isThinking && (
-                <span className="absolute -top-0.5 -right-0.5 flex h-3 w-3" title="AI Generation in progress">
-                  <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-accent-ai opacity-75" />
-                  <span className="relative inline-flex rounded-full h-3 w-3 bg-accent-ai border-2 border-bg-surface" />
-                </span>
-              )}
-            </div>
-          ))}
+            {collab.isThinking && (
+              <span className="absolute -top-0.5 -right-0.5 flex h-3 w-3" title="AI Generation in progress">
+                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-accent-ai opacity-75" />
+                <span className="relative inline-flex rounded-full h-3 w-3 bg-accent-ai border-2 border-bg-surface" />
+              </span>
+            )}
+          </div>
+        ))}
 
-          {overflowCount > 0 && (
-            <div
-              className="h-8 w-8 rounded-full bg-bg-elevated border border-border-subtle flex items-center justify-center text-xs font-medium text-text-secondary ring-2 ring-bg-surface select-none"
-              title={`${overflowCount} more collaborator${overflowCount > 1 ? 's' : ''}`}
-            >
-              +{overflowCount}
-            </div>
-          )}
-        </div>
-      )}
-
-      {/* Divider only appears when collaborators exist */}
-      {collaborators.length > 0 && <div className="h-5 w-[1px] bg-border-subtle mx-0.5" />}
-
-      {/* Custom Ghost AI UserButton for Current User */}
-      <ClientOnly>
-        <div className="flex items-center">
-          <GhostUserButton variant="compact" />
-        </div>
-      </ClientOnly>
+        {overflowCount > 0 && (
+          <div
+            className="h-8 w-8 rounded-full bg-bg-elevated border border-border-subtle flex items-center justify-center text-xs font-medium text-text-secondary ring-2 ring-bg-surface select-none"
+            title={`${overflowCount} more collaborator${overflowCount > 1 ? 's' : ''}`}
+          >
+            +{overflowCount}
+          </div>
+        )}
+      </div>
     </div>
   )
 }

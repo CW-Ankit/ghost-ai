@@ -7,7 +7,7 @@
 | Framework        | Next.js 16 + TypeScript | Full-stack app with server/client boundaries                   |
 | UI               | Tailwind + shadcn/ui    | Component composition and styling                              |
 | Auth             | Clerk                   | User identity and route protection                             |
-| Database         | Convex                  | Relational metadata: projects, collaborators, specs, task runs |
+| Database         | Convex                  | Relational metadata: projects, collaborators, specs, task runs, templates |
 | Canvas           | Liveblocks + React Flow | Real-time collaborative canvas, presence, and cursors          |
 | Background tasks | Convex actions          | Durable AI generation workflows (design + spec)                |
 | AI               | Mistral AI              | LLM-powered architecture and spec generation                   |
@@ -41,11 +41,11 @@
 
 ## Starter System Designs
 
-- Prebuilt templates are static canvas snapshots stored in the codebase.
-- Templates are loaded into the active Liveblocks room when a user imports one.
-- Import can occur on canvas creation or from within the editor at any time.
+- High-quality blueprint JSON files live in `templates/` covering diverse system design use cases (`Microservices`, `SaaS & Enterprise`, `AI & ML`, `Data & Analytics`, `Cloud Native`, `Real-Time`, `FinTech`, `DevOps & Security`, `Media & Streaming`).
+- Templates are validated and synced into the Convex `templates` table via `scripts/upload-templates.mjs` (`pnpm templates:upload`) -> `POST /api/templates/sync` (`convex/http.ts`) -> `internal.templates.upsertBatch` (`convex/templates.ts`).
+- The UI (`StarterTemplatesModal`, `SearchCommandBar`, `ProjectDialogsComponent`, `CanvasInner`) queries templates reactively from Convex (`api.templates.list`, `api.templates.getBySlug`) rather than hardcoding them.
+- Import can occur on project creation (via `templateSlug` on `projects.create`, seeding `canvasSnapshot`, `tags`, and hydrating the empty Liveblocks room on open) or from within the editor at any time.
 - Template data follows the same node/edge schema as user-created canvas content.
-- Templates do not require a separate database record; they are resolved by template ID at import time.
 
 ## AI Generation Model
 

@@ -1,3 +1,5 @@
+import fs from 'node:fs'
+import path from 'node:path'
 import { describe, expect, it } from 'vitest'
 import {
   damerauLevenshtein,
@@ -9,8 +11,16 @@ import {
   searchTemplates,
   type SearchableProject,
 } from '@/lib/search-engine'
-import { CANVAS_TEMPLATES } from '@/components/editor/starter-templates'
+import { validateTemplatePayload, type CanvasTemplate } from '@/lib/templates'
 import type { CanvasEdge, CanvasNode } from '@/types/canvas'
+
+function loadTemplatesForTest(): CanvasTemplate[] {
+  const dir = path.resolve(process.cwd(), 'templates')
+  return fs
+    .readdirSync(dir)
+    .filter((f) => f.endsWith('.json'))
+    .map((f) => validateTemplatePayload(JSON.parse(fs.readFileSync(path.join(dir, f), 'utf8')), f))
+}
 
 const SAMPLE_PROJECTS: SearchableProject[] = [
   {
@@ -110,8 +120,12 @@ describe('Frontend Search Engine', () => {
   })
 
   it('searches starter templates, quick actions, and extracts top tags', () => {
-    const tplHits = searchTemplates(CANVAS_TEMPLATES, parseSearchQuery('kafka'))
+    const templates = loadTemplatesForTest()
+    const tplHits = searchTemplates(templates, parseSearchQuery('kafka'))
     expect(tplHits.length).toBeGreaterThan(0)
+
+    const tagHits = searchTemplates(templates, parseSearchQuery('#rag'))
+    expect(tagHits.some((h) => h.template.slug === 'rag-ai-agent-platform')).toBe(true)
 
     const actionHits = searchQuickActions(
       [

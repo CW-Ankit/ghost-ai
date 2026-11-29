@@ -167,6 +167,7 @@ export const create = mutation({
     name: v.optional(v.string()),
     description: v.optional(v.string()),
     roomId: v.string(),
+    templateSlug: v.optional(v.string()),
   },
   handler: async (ctx, args) => {
     const identity = await requireIdentity(ctx)
@@ -184,8 +185,41 @@ export const create = mutation({
       throw new ConvexError('A project with this roomId already exists')
     }
 
+    const trimmedTemplateSlug = args.templateSlug?.trim()
+    const template = trimmedTemplateSlug
+      ? await ctx.db
+          .query('templates')
+          .withIndex('by_slug', (q) => q.eq('slug', trimmedTemplateSlug))
+          .unique()
+      : null
+
+    if (trimmedTemplateSlug && !template) {
+      throw new ConvexError(`Template "${trimmedTemplateSlug}" not found`)
+    }
+
     const trimmedName = args.name?.trim()
-    const name = trimmedName && trimmedName.length > 0 ? trimmedName : 'Untitled Project'
+    const name =
+      trimmedName && trimmedName.length > 0
+        ? trimmedName
+        : template?.name || 'Untitled Project'
+
+    const canvasSnapshot = template
+      ? {
+          nodes: template.nodes.map((n) => ({
+            id: n.id,
+            x: n.position.x,
+            y: n.position.y,
+            shape: n.data.shape,
+            color: n.data.color,
+            label: n.data.label,
+          })),
+          edges: template.edges.map((e) => ({
+            source: e.source,
+            target: e.target,
+            label: e.data?.label ?? '',
+          })),
+        }
+      : undefined
 
     const { orgId } = extractOrgContext(identity)
     const now = Date.now()
@@ -193,7 +227,11 @@ export const create = mutation({
       ownerId: identity.tokenIdentifier,
       ...(orgId ? { orgId } : {}),
       name,
-      description: args.description?.trim() || undefined,
+      description: args.description?.trim() || template?.description || undefined,
+      ...(template ? { templateSlug: template.slug } : {}),
+      ...(template ? { tags: template.tags } : {}),
+      ...(template ? { nodeCount: template.nodes.length, edgeCount: template.edges.length } : {}),
+      ...(canvasSnapshot ? { canvasSnapshot } : {}),
       status: 'DRAFT',
       publicAccess: 'PRIVATE',
       roomId: trimmedRoomId,
@@ -496,7 +534,13 @@ export const setPublicAccess = mutation({
 })
 
 export const getByRoomId = query({
-  args: { roomId: v.string() },
+  args: {
+    roomId: v.string(),
+    verifiedUserId: v.optional(v.string()),
+    verifiedEmail: v.optional(v.string()),
+    verifiedOrgId: v.optional(v.string()),
+    internalSecret: v.optional(v.string()),
+  },
   handler: async (ctx, args) => {
     if (!args.roomId.trim()) {
       return null
@@ -513,16 +557,36 @@ export const getByRoomId = query({
       return null
     }
 
-    const access = await resolveProjectAccess(ctx, project, identity)
+    // Only trust verifiedContext if internalSecret matches CONVEX_INTERNAL_SECRET
+    const configuredSecret = process.env.CONVEX_INTERNAL_SECRET
+    const isInternalTrusted = Boolean(
+      configuredSecret && args.internalSecret && args.internalSecret === configuredSecret
+    )
+
+    const verifiedContext = isInternalTrusted
+      ? {
+          userId: args.verifiedUserId,
+          email: args.verifiedEmail,
+          orgId: args.verifiedOrgId,
+        }
+      : undefined
+
+    const access = await resolveProjectAccess(ctx, project, identity, verifiedContext)
     if (!access) {
       return null
     }
+
+    const effectiveUser =
+      identity ||
+      (verifiedContext?.userId
+        ? ({ tokenIdentifier: verifiedContext.userId, subject: verifiedContext.userId } as any)
+        : null)
 
     return {
       ...project,
       role: access.role,
       isReadOnly: access.isReadOnly,
-      canManage: identity ? canManageProject(project, identity) : false,
+      canManage: effectiveUser ? canManageProject(project, effectiveUser, verifiedContext?.userId) : false,
     }
   },
 })

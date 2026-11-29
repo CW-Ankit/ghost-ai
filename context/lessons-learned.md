@@ -296,3 +296,34 @@ This document serves as the project's engineering memory, recording mistakes, bu
 ### 13.2 SSRF & Missing Ownership Checks in Artifact API Routes
 - **Mistake**: `/api/specs/[specId]` fetched any arbitrary `?url=` query parameter server-side, `/api/canvas/save` did not verify project write access, and `/api/specs/upload` allowed unauthenticated uploads outside production.
 - **Solution**: Verified artifact ownership via Convex before reading or writing Blob storage, matched any `?url=` parameter against the verified `spec.filePath` and `isAllowedArtifactUrl()` whitelist, and required either `x-internal-secret` or authenticated project write membership for uploads.
+
+---
+
+## 14. Interactive Canvas Tool Modes & Node Extensions
+
+### 14.1 Exhaustive Record Typing on NodeShape Union Expansions
+- **Mistake**: Adding new shape variants (`text`, `freehand`) to `NODE_SHAPES` without updating helper lookup maps typed with `Record<NodeShape, ...>` (e.g. `SHAPE_PREVIEWS` in `drag-preview.tsx`).
+- **Symptom**: TypeScript build failure with `TS2739: Type '{ ... }' is missing the following properties from type 'Record<NodeShape, ...>': text, freehand`.
+- **Solution**: Provided dedicated previews for extended shape types and aligned shape lookup records whenever `NODE_SHAPES` union is extended.
+
+### 14.2 SSR-Safe Canvas Export via Dynamic DOM Serializer
+- **Mistake**: Importing DOM-heavy canvas rendering libraries (`html-to-image`) statically at module top-level in Next.js Server / Client boundaries.
+- **Symptom**: SSR build or hydration warnings due to browser globals (`document`, `window`, SVG foreignObjects) being accessed during server evaluation.
+- **Solution**: Dynamically imported `html-to-image` inside the execution scope of `exportCanvasToPng` and `exportCanvasToSvg`, ensuring evaluation happens exclusively in browser event loops.
+
+---
+
+## 15. Liveblocks Authorization & App Settings Customization
+
+### 15.1 Liveblocks 403 Authorization Mismatches & Identity Token Normalization
+- **Mistake**: Comparing `identity.tokenIdentifier === project.userId` with strict string equality when Clerk's JWT template in Convex provides a full URI string (`https://domain|user_xyz`) while `project.userId` is stored as `user_xyz`.
+- **Symptom**: Users navigating to rooms they created were rejected by `/api/liveblocks-auth` with a 403 Unauthorized error `[Liveblocks "Unauthorized: Unauthorized access to project"]`.
+- **Root Cause**: `resolveProjectAccess()` in `convex/lib/access.ts` failed the string equality check when `identity.tokenIdentifier` had a prefix, and also skipped owner verification if `project.orgId` existed.
+- **Solution**: Implemented `isOwnerIdentity()` in `convex/lib/access.ts` matching across both `tokenIdentifier` and `subject`/`userId` claims, and allowed verified identity claim forwarding from the Next.js server route `/api/liveblocks-auth` via `CONVEX_INTERNAL_SECRET`.
+
+### 15.2 Vitest Node.js Runtime Storage Isolation for App Settings
+- **Mistake**: Directly calling `localStorage.clear()` in unit tests running under Vitest's default `node` environment without a DOM mock.
+- **Symptom**: Tests threw `TypeError: Cannot read properties of undefined (reading 'clear')` because Node.js does not provide a default `window.localStorage` implementation.
+- **Root Cause**: Next.js App Router hooks that access browser storage must gracefully fall back when `typeof window === 'undefined'`, but unit tests asserting persistence need an in-memory mock when running in a Node.js test runner.
+- **Solution**: Created an in-memory `MockLocalStorage` implementation in `test/app-settings.test.ts` bound to `globalThis.localStorage` and `globalThis.window`.
+

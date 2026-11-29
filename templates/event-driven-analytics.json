@@ -1,0 +1,168 @@
+{
+  "slug": "event-driven-analytics",
+  "name": "Event-Driven Analytics",
+  "category": "Data & Analytics",
+  "complexity": "intermediate",
+  "featured": true,
+  "order": 5,
+  "useCase": "High-throughput clickstream and telemetry analytics using Kafka, stateful Flink stream processing, ClickHouse OLAP storage, and real-time dashboards.",
+  "description": "Real-time streaming analytics pipeline combining edge collection, Kafka ingestion, stateful Flink processing, ClickHouse OLAP, S3 data lake archival, and live BI dashboards.",
+  "tags": ["analytics", "kafka", "streaming", "clickhouse", "flink"],
+  "nodes": [
+    {
+      "id": "producers",
+      "type": "canvasNode",
+      "position": { "x": 0, "y": 195 },
+      "data": { "label": "SDK Producers", "shape": "circle", "color": "pink" },
+      "style": { "width": 135, "height": 80 }
+    },
+    {
+      "id": "ingest-api",
+      "type": "canvasNode",
+      "position": { "x": 220, "y": 203 },
+      "data": { "label": "Edge Collector API", "shape": "pill", "color": "blue" },
+      "style": { "width": 180, "height": 64 }
+    },
+    {
+      "id": "kafka-stream",
+      "type": "canvasNode",
+      "position": { "x": 480, "y": 203 },
+      "data": { "label": "Apache Kafka", "shape": "rectangle", "color": "orange" },
+      "style": { "width": 180, "height": 64 }
+    },
+    {
+      "id": "flink-proc",
+      "type": "canvasNode",
+      "position": { "x": 740, "y": 197 },
+      "data": { "label": "Flink Processor", "shape": "diamond", "color": "purple" },
+      "style": { "width": 180, "height": 76 }
+    },
+    {
+      "id": "clickhouse-db",
+      "type": "canvasNode",
+      "position": { "x": 1000, "y": 80 },
+      "data": { "label": "ClickHouse OLAP", "shape": "cylinder", "color": "green" },
+      "style": { "width": 185, "height": 70 }
+    },
+    {
+      "id": "s3-datalake",
+      "type": "canvasNode",
+      "position": { "x": 1000, "y": 310 },
+      "data": { "label": "S3 Data Lake", "shape": "cylinder", "color": "teal" },
+      "style": { "width": 185, "height": 70 }
+    },
+    {
+      "id": "dbt-transform",
+      "type": "canvasNode",
+      "position": { "x": 1265, "y": 313 },
+      "data": { "label": "dbt Batch Models", "shape": "pill", "color": "purple" },
+      "style": { "width": 180, "height": 64 }
+    },
+    {
+      "id": "live-dashboard",
+      "type": "canvasNode",
+      "position": { "x": 1265, "y": 83 },
+      "data": { "label": "Live Ops Dashboard", "shape": "rectangle", "color": "pink" },
+      "style": { "width": 180, "height": 64 }
+    },
+    {
+      "id": "bi-reporting",
+      "type": "canvasNode",
+      "position": { "x": 1525, "y": 198 },
+      "data": { "label": "BI Reporting Suite", "shape": "rectangle", "color": "default" },
+      "style": { "width": 180, "height": 64 }
+    }
+  ],
+  "edges": [
+    {
+      "id": "ed1",
+      "source": "producers",
+      "target": "ingest-api",
+      "sourceHandle": "right-source",
+      "targetHandle": "left-target",
+      "type": "canvasEdge",
+      "markerEnd": { "type": "arrowclosed" },
+      "data": { "label": "Batch JSON" }
+    },
+    {
+      "id": "ed2",
+      "source": "ingest-api",
+      "target": "kafka-stream",
+      "sourceHandle": "right-source",
+      "targetHandle": "left-target",
+      "type": "canvasEdge",
+      "markerEnd": { "type": "arrowclosed" },
+      "data": { "label": "Partitioned" }
+    },
+    {
+      "id": "ed3",
+      "source": "kafka-stream",
+      "target": "flink-proc",
+      "sourceHandle": "right-source",
+      "targetHandle": "left-target",
+      "type": "canvasEdge",
+      "markerEnd": { "type": "arrowclosed" },
+      "data": { "label": "Windowed" }
+    },
+    {
+      "id": "ed4",
+      "source": "flink-proc",
+      "target": "clickhouse-db",
+      "sourceHandle": "top-source",
+      "targetHandle": "left-target",
+      "type": "canvasEdge",
+      "markerEnd": { "type": "arrowclosed" },
+      "data": { "label": "Aggregates" }
+    },
+    {
+      "id": "ed5",
+      "source": "flink-proc",
+      "target": "s3-datalake",
+      "sourceHandle": "bottom-source",
+      "targetHandle": "left-target",
+      "type": "canvasEdge",
+      "markerEnd": { "type": "arrowclosed" },
+      "data": { "label": "Parquet Sink" }
+    },
+    {
+      "id": "ed6",
+      "source": "clickhouse-db",
+      "target": "live-dashboard",
+      "sourceHandle": "right-source",
+      "targetHandle": "left-target",
+      "type": "canvasEdge",
+      "markerEnd": { "type": "arrowclosed" },
+      "data": { "label": "Sub-sec SQL" }
+    },
+    {
+      "id": "ed7",
+      "source": "s3-datalake",
+      "target": "dbt-transform",
+      "sourceHandle": "right-source",
+      "targetHandle": "left-target",
+      "type": "canvasEdge",
+      "markerEnd": { "type": "arrowclosed" },
+      "data": { "label": "Hourly Run" }
+    },
+    {
+      "id": "ed8",
+      "source": "dbt-transform",
+      "target": "bi-reporting",
+      "sourceHandle": "right-source",
+      "targetHandle": "left-target",
+      "type": "canvasEdge",
+      "markerEnd": { "type": "arrowclosed" },
+      "data": { "label": "Curated Marts" }
+    },
+    {
+      "id": "ed9",
+      "source": "live-dashboard",
+      "target": "bi-reporting",
+      "sourceHandle": "right-source",
+      "targetHandle": "top-target",
+      "type": "canvasEdge",
+      "markerEnd": { "type": "arrowclosed" },
+      "data": { "label": "Metrics API" }
+    }
+  ]
+}

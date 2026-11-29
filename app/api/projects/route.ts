@@ -22,10 +22,11 @@ export async function POST(request: Request) {
     name?: unknown
     description?: unknown
     roomId?: unknown
+    templateSlug?: unknown
   }>(request)
   if (!bodyResult.ok) return bodyResult.response
 
-  const { name, description, roomId } = bodyResult.data
+  const { name, description, roomId, templateSlug } = bodyResult.data
 
   if (name !== undefined && typeof name !== 'string') {
     return NextResponse.json({ error: 'name must be a string' }, { status: 400 })
@@ -36,6 +37,9 @@ export async function POST(request: Request) {
   if (roomId !== undefined && typeof roomId !== 'string') {
     return NextResponse.json({ error: 'roomId must be a string' }, { status: 400 })
   }
+  if (templateSlug !== undefined && typeof templateSlug !== 'string') {
+    return NextResponse.json({ error: 'templateSlug must be a string' }, { status: 400 })
+  }
 
   const resolvedRoomId =
     typeof roomId === 'string' && roomId.trim().length > 0 ? roomId.trim() : `room-${crypto.randomUUID()}`
@@ -45,6 +49,7 @@ export async function POST(request: Request) {
       name: typeof name === 'string' ? name : undefined,
       description: typeof description === 'string' ? description : undefined,
       roomId: resolvedRoomId,
+      templateSlug: typeof templateSlug === 'string' ? templateSlug : undefined,
     })
 
     return NextResponse.json(

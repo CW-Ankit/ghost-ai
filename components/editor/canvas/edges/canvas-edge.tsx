@@ -6,10 +6,28 @@ import {
   EdgeLabelRenderer,
   EdgeProps,
   getSmoothStepPath,
+  getStraightPath,
+  getBezierPath,
+  MarkerType,
   useReactFlow,
 } from '@xyflow/react'
 import { cn } from '@/lib/utils'
 import { useCanvasContext } from '../canvas-context'
+import { EdgeLineStyle, EdgeArrowType } from '@/types/canvas'
+
+const DASH_MAP: Record<EdgeLineStyle, string | undefined> = {
+  solid: undefined,
+  dashed: '6 3',
+  dotted: '2 3',
+}
+
+function getMarkerUrl(arrowType: EdgeArrowType, edgeId: string, side: 'start' | 'end'): string | undefined {
+  if (arrowType === 'none') return undefined
+  if (arrowType === 'both' || (arrowType === 'arrow' && side === 'end') || (arrowType === 'open' && side === 'end')) {
+    return `url(#${edgeId}-${side})`
+  }
+  return undefined
+}
 
 function CanvasEdgeComponent({
   id,
@@ -21,7 +39,7 @@ function CanvasEdgeComponent({
   targetPosition,
   selected,
   data,
-  markerEnd,
+  markerEnd: defaultMarkerEnd,
 }: EdgeProps) {
   const { setEdges } = useReactFlow()
   const { isReadOnly } = useCanvasContext()
@@ -29,9 +47,13 @@ function CanvasEdgeComponent({
   const [label, setLabel] = useState<string>((data as any)?.label || '')
   const inputRef = useRef<HTMLInputElement>(null)
 
+  const lineStyle: EdgeLineStyle = (data as any)?.lineStyle || 'solid'
+  const arrowType: EdgeArrowType = (data as any)?.arrowType || 'arrow'
+  const strokeColor: string = (data as any)?.strokeColor || 'var(--border-default)'
+
   useEffect(() => {
     setLabel((data as any)?.label || '')
-  }, [data?.label])
+  }, [(data as any)?.label])
 
   useEffect(() => {
     if (isEditing && inputRef.current) {
@@ -57,7 +79,7 @@ function CanvasEdgeComponent({
 
   const handleBlur = () => {
     setIsEditing(false)
-    if (label !== data?.label) {
+    if (label !== (data as any)?.label) {
       setEdges((eds) =>
         eds.map((edge) => {
           if (edge.id === id) {
@@ -80,23 +102,74 @@ function CanvasEdgeComponent({
     }
   }
 
+  const dashArray = DASH_MAP[lineStyle]
+  const selectedColor = 'var(--accent-primary)'
+  const finalColor = selected ? selectedColor : strokeColor
+
+  // Build marker IDs for custom arrows
+  const markerEndId = `${id}-end`
+  const markerStartId = `${id}-start`
+  const showEndMarker = arrowType === 'arrow' || arrowType === 'both' || arrowType === 'open'
+  const showStartMarker = arrowType === 'both'
+  const isOpen = arrowType === 'open'
+
   return (
     <>
+      {/* Inline SVG defs for custom markers */}
+      <defs>
+        {showEndMarker && (
+          <marker
+            id={markerEndId}
+            markerWidth="10"
+            markerHeight="7"
+            refX="9"
+            refY="3.5"
+            orient="auto"
+          >
+            {isOpen ? (
+              <polyline
+                points="0 0, 9 3.5, 0 7"
+                fill="none"
+                stroke={finalColor}
+                strokeWidth="1.5"
+              />
+            ) : (
+              <polygon points="0 0, 10 3.5, 0 7" fill={finalColor} />
+            )}
+          </marker>
+        )}
+        {showStartMarker && (
+          <marker
+            id={markerStartId}
+            markerWidth="10"
+            markerHeight="7"
+            refX="1"
+            refY="3.5"
+            orient="auto-start-reverse"
+          >
+            <polygon points="0 0, 10 3.5, 0 7" fill={finalColor} />
+          </marker>
+        )}
+      </defs>
+
+      {/* Visible edge path */}
       <path
         id={id}
-        className={cn(
-          'transition-all duration-200',
-          selected
-            ? 'stroke-accent-primary stroke-[2px]'
-            : 'stroke-border-default stroke-[1px] opacity-50 hover:opacity-100'
-        )}
+        className="transition-all duration-200"
         d={edgePath}
-        markerEnd={markerEnd}
+        fill="none"
+        stroke={finalColor}
+        strokeWidth={selected ? 2 : 1}
+        strokeDasharray={dashArray}
+        strokeOpacity={selected ? 1 : 0.6}
+        markerEnd={showEndMarker ? `url(#${markerEndId})` : undefined}
+        markerStart={showStartMarker ? `url(#${markerStartId})` : undefined}
       />
-      {/* Invisible wider path for easier clicking/hovering */}
+      {/* Invisible wider path for easier clicking */}
       <path
         className="invisible stroke-transparent stroke-[10px]"
         d={edgePath}
+        fill="none"
         onDoubleClick={isReadOnly ? undefined : handleDoubleClick}
       />
 

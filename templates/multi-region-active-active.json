@@ -1,0 +1,168 @@
+{
+  "slug": "multi-region-active-active",
+  "name": "Multi-Region Active-Active",
+  "category": "Cloud Native",
+  "complexity": "advanced",
+  "featured": false,
+  "order": 8,
+  "useCase": "Low-latency global application deployed active-active across US and EU regions with Anycast routing, regional caches, and distributed SQL.",
+  "description": "High-availability active-active multi-region architecture using Anycast GeoDNS, regional Kubernetes clusters, regional Redis caches, CockroachDB distributed SQL, and global telemetry.",
+  "tags": ["multi-region", "edge", "distributed-sql", "high-availability", "geodns"],
+  "nodes": [
+    {
+      "id": "global-users",
+      "type": "canvasNode",
+      "position": { "x": 370, "y": 0 },
+      "data": { "label": "Global Users", "shape": "circle", "color": "pink" },
+      "style": { "width": 150, "height": 80 }
+    },
+    {
+      "id": "anycast-dns",
+      "type": "canvasNode",
+      "position": { "x": 350, "y": 140 },
+      "data": { "label": "Anycast GeoDNS", "shape": "diamond", "color": "teal" },
+      "style": { "width": 190, "height": 76 }
+    },
+    {
+      "id": "us-cluster",
+      "type": "canvasNode",
+      "position": { "x": 80, "y": 290 },
+      "data": { "label": "US-East App Cluster", "shape": "rectangle", "color": "blue" },
+      "style": { "width": 195, "height": 64 }
+    },
+    {
+      "id": "eu-cluster",
+      "type": "canvasNode",
+      "position": { "x": 620, "y": 290 },
+      "data": { "label": "EU-West App Cluster", "shape": "rectangle", "color": "blue" },
+      "style": { "width": 195, "height": 64 }
+    },
+    {
+      "id": "us-redis",
+      "type": "canvasNode",
+      "position": { "x": 0, "y": 430 },
+      "data": { "label": "US Redis Cache", "shape": "cylinder", "color": "red" },
+      "style": { "width": 175, "height": 70 }
+    },
+    {
+      "id": "eu-redis",
+      "type": "canvasNode",
+      "position": { "x": 720, "y": 430 },
+      "data": { "label": "EU Redis Cache", "shape": "cylinder", "color": "red" },
+      "style": { "width": 175, "height": 70 }
+    },
+    {
+      "id": "global-sql",
+      "type": "canvasNode",
+      "position": { "x": 350, "y": 430 },
+      "data": { "label": "Distributed SQL (Raft)", "shape": "cylinder", "color": "green" },
+      "style": { "width": 200, "height": 70 }
+    },
+    {
+      "id": "cdc-replication",
+      "type": "canvasNode",
+      "position": { "x": 350, "y": 575 },
+      "data": { "label": "Async Event Mesh", "shape": "pill", "color": "orange" },
+      "style": { "width": 200, "height": 60 }
+    },
+    {
+      "id": "global-obs",
+      "type": "canvasNode",
+      "position": { "x": 350, "y": 700 },
+      "data": { "label": "Global Observability", "shape": "hexagon", "color": "purple" },
+      "style": { "width": 200, "height": 64 }
+    }
+  ],
+  "edges": [
+    {
+      "id": "mr1",
+      "source": "global-users",
+      "target": "anycast-dns",
+      "sourceHandle": "bottom-source",
+      "targetHandle": "top-target",
+      "type": "canvasEdge",
+      "markerEnd": { "type": "arrowclosed" },
+      "data": { "label": "TLS Anycast" }
+    },
+    {
+      "id": "mr2",
+      "source": "anycast-dns",
+      "target": "us-cluster",
+      "sourceHandle": "left-source",
+      "targetHandle": "top-target",
+      "type": "canvasEdge",
+      "markerEnd": { "type": "arrowclosed" },
+      "data": { "label": "Americas" }
+    },
+    {
+      "id": "mr3",
+      "source": "anycast-dns",
+      "target": "eu-cluster",
+      "sourceHandle": "right-source",
+      "targetHandle": "top-target",
+      "type": "canvasEdge",
+      "markerEnd": { "type": "arrowclosed" },
+      "data": { "label": "EMEA" }
+    },
+    {
+      "id": "mr4",
+      "source": "us-cluster",
+      "target": "us-redis",
+      "sourceHandle": "bottom-source",
+      "targetHandle": "top-target",
+      "type": "canvasEdge",
+      "markerEnd": { "type": "arrowclosed" },
+      "data": { "label": "Session Hit" }
+    },
+    {
+      "id": "mr5",
+      "source": "eu-cluster",
+      "target": "eu-redis",
+      "sourceHandle": "bottom-source",
+      "targetHandle": "top-target",
+      "type": "canvasEdge",
+      "markerEnd": { "type": "arrowclosed" },
+      "data": { "label": "Session Hit" }
+    },
+    {
+      "id": "mr6",
+      "source": "us-cluster",
+      "target": "global-sql",
+      "sourceHandle": "right-source",
+      "targetHandle": "top-target",
+      "type": "canvasEdge",
+      "markerEnd": { "type": "arrowclosed" },
+      "data": { "label": "Local Lease" }
+    },
+    {
+      "id": "mr7",
+      "source": "eu-cluster",
+      "target": "global-sql",
+      "sourceHandle": "left-source",
+      "targetHandle": "top-target",
+      "type": "canvasEdge",
+      "markerEnd": { "type": "arrowclosed" },
+      "data": { "label": "Local Lease" }
+    },
+    {
+      "id": "mr8",
+      "source": "global-sql",
+      "target": "cdc-replication",
+      "sourceHandle": "bottom-source",
+      "targetHandle": "top-target",
+      "type": "canvasEdge",
+      "markerEnd": { "type": "arrowclosed" },
+      "data": { "label": "Changefeed" }
+    },
+    {
+      "id": "mr9",
+      "source": "cdc-replication",
+      "target": "global-obs",
+      "sourceHandle": "bottom-source",
+      "targetHandle": "top-target",
+      "type": "canvasEdge",
+      "markerEnd": { "type": "arrowclosed" },
+      "data": { "label": "SLO Metrics" }
+    }
+  ]
+}

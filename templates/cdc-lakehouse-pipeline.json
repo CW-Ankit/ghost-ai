@@ -1,0 +1,185 @@
+{
+  "slug": "cdc-lakehouse-pipeline",
+  "name": "CDC & Data Lakehouse",
+  "category": "Data & Analytics",
+  "complexity": "advanced",
+  "featured": false,
+  "order": 6,
+  "useCase": "Zero-impact Change Data Capture from transactional databases into a medallion Iceberg lakehouse with Trino SQL and reverse ETL.",
+  "description": "Medallion data lakehouse pipeline streaming PostgreSQL WAL changes via Debezium and Kafka into Bronze/Silver/Gold Iceberg tables queried by Trino.",
+  "tags": ["cdc", "lakehouse", "debezium", "iceberg", "etl"],
+  "nodes": [
+    {
+      "id": "oltp-db",
+      "type": "canvasNode",
+      "position": { "x": 0, "y": 195 },
+      "data": { "label": "OLTP Postgres", "shape": "cylinder", "color": "green" },
+      "style": { "width": 170, "height": 70 }
+    },
+    {
+      "id": "debezium",
+      "type": "canvasNode",
+      "position": { "x": 250, "y": 198 },
+      "data": { "label": "Debezium CDC", "shape": "pill", "color": "purple" },
+      "style": { "width": 175, "height": 64 }
+    },
+    {
+      "id": "kafka-cdc",
+      "type": "canvasNode",
+      "position": { "x": 500, "y": 198 },
+      "data": { "label": "Kafka Connect", "shape": "rectangle", "color": "orange" },
+      "style": { "width": 175, "height": 64 }
+    },
+    {
+      "id": "bronze-zone",
+      "type": "canvasNode",
+      "position": { "x": 755, "y": 195 },
+      "data": { "label": "Bronze Raw Iceberg", "shape": "cylinder", "color": "teal" },
+      "style": { "width": 190, "height": 70 }
+    },
+    {
+      "id": "spark-compact",
+      "type": "canvasNode",
+      "position": { "x": 1025, "y": 198 },
+      "data": { "label": "Spark Compactor", "shape": "pill", "color": "purple" },
+      "style": { "width": 180, "height": 64 }
+    },
+    {
+      "id": "silver-zone",
+      "type": "canvasNode",
+      "position": { "x": 1285, "y": 80 },
+      "data": { "label": "Silver Clean Tables", "shape": "cylinder", "color": "blue" },
+      "style": { "width": 190, "height": 70 }
+    },
+    {
+      "id": "gold-marts",
+      "type": "canvasNode",
+      "position": { "x": 1285, "y": 310 },
+      "data": { "label": "Gold Domain Marts", "shape": "cylinder", "color": "orange" },
+      "style": { "width": 190, "height": 70 }
+    },
+    {
+      "id": "trino-engine",
+      "type": "canvasNode",
+      "position": { "x": 1555, "y": 192 },
+      "data": { "label": "Trino SQL Engine", "shape": "diamond", "color": "blue" },
+      "style": { "width": 185, "height": 76 }
+    },
+    {
+      "id": "bi-exec",
+      "type": "canvasNode",
+      "position": { "x": 1820, "y": 83 },
+      "data": { "label": "BI & Dashboards", "shape": "rectangle", "color": "pink" },
+      "style": { "width": 175, "height": 64 }
+    },
+    {
+      "id": "reverse-etl",
+      "type": "canvasNode",
+      "position": { "x": 1820, "y": 313 },
+      "data": { "label": "Reverse ETL CRM", "shape": "hexagon", "color": "teal" },
+      "style": { "width": 175, "height": 64 }
+    }
+  ],
+  "edges": [
+    {
+      "id": "cdc1",
+      "source": "oltp-db",
+      "target": "debezium",
+      "sourceHandle": "right-source",
+      "targetHandle": "left-target",
+      "type": "canvasEdge",
+      "markerEnd": { "type": "arrowclosed" },
+      "data": { "label": "WAL Stream" }
+    },
+    {
+      "id": "cdc2",
+      "source": "debezium",
+      "target": "kafka-cdc",
+      "sourceHandle": "right-source",
+      "targetHandle": "left-target",
+      "type": "canvasEdge",
+      "markerEnd": { "type": "arrowclosed" },
+      "data": { "label": "Avro Events" }
+    },
+    {
+      "id": "cdc3",
+      "source": "kafka-cdc",
+      "target": "bronze-zone",
+      "sourceHandle": "right-source",
+      "targetHandle": "left-target",
+      "type": "canvasEdge",
+      "markerEnd": { "type": "arrowclosed" },
+      "data": { "label": "Append Raw" }
+    },
+    {
+      "id": "cdc4",
+      "source": "bronze-zone",
+      "target": "spark-compact",
+      "sourceHandle": "right-source",
+      "targetHandle": "left-target",
+      "type": "canvasEdge",
+      "markerEnd": { "type": "arrowclosed" },
+      "data": { "label": "Deduplicate" }
+    },
+    {
+      "id": "cdc5",
+      "source": "spark-compact",
+      "target": "silver-zone",
+      "sourceHandle": "top-source",
+      "targetHandle": "left-target",
+      "type": "canvasEdge",
+      "markerEnd": { "type": "arrowclosed" },
+      "data": { "label": "Upsert" }
+    },
+    {
+      "id": "cdc6",
+      "source": "silver-zone",
+      "target": "gold-marts",
+      "sourceHandle": "bottom-source",
+      "targetHandle": "top-target",
+      "type": "canvasEdge",
+      "markerEnd": { "type": "arrowclosed" },
+      "data": { "label": "Aggregate" }
+    },
+    {
+      "id": "cdc7",
+      "source": "silver-zone",
+      "target": "trino-engine",
+      "sourceHandle": "right-source",
+      "targetHandle": "top-target",
+      "type": "canvasEdge",
+      "markerEnd": { "type": "arrowclosed" },
+      "data": { "label": "Ad-Hoc" }
+    },
+    {
+      "id": "cdc8",
+      "source": "gold-marts",
+      "target": "trino-engine",
+      "sourceHandle": "right-source",
+      "targetHandle": "bottom-target",
+      "type": "canvasEdge",
+      "markerEnd": { "type": "arrowclosed" },
+      "data": { "label": "Semantic Layer" }
+    },
+    {
+      "id": "cdc9",
+      "source": "trino-engine",
+      "target": "bi-exec",
+      "sourceHandle": "top-source",
+      "targetHandle": "left-target",
+      "type": "canvasEdge",
+      "markerEnd": { "type": "arrowclosed" },
+      "data": { "label": "JDBC" }
+    },
+    {
+      "id": "cdc10",
+      "source": "trino-engine",
+      "target": "reverse-etl",
+      "sourceHandle": "bottom-source",
+      "targetHandle": "left-target",
+      "type": "canvasEdge",
+      "markerEnd": { "type": "arrowclosed" },
+      "data": { "label": "Sync Segments" }
+    }
+  ]
+}

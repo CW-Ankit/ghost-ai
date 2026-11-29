@@ -1,0 +1,178 @@
+{
+  "slug": "observability-incident-stack",
+  "name": "Observability & Incident Stack",
+  "category": "DevOps & Security",
+  "complexity": "intermediate",
+  "featured": false,
+  "order": 13,
+  "useCase": "Unified OpenTelemetry collection of metrics, logs, and distributed traces with SLO burn-rate alerting and automated incident paging.",
+  "description": "Full-stack observability architecture built around OpenTelemetry Collector, Prometheus/Mimir metrics, Loki logs, Tempo traces, Grafana dashboards, and Alertmanager incident routing.",
+  "tags": ["observability", "opentelemetry", "prometheus", "grafana", "alerting"],
+  "nodes": [
+    {
+      "id": "workloads",
+      "type": "canvasNode",
+      "position": { "x": 0, "y": 195 },
+      "data": { "label": "App Workloads", "shape": "rectangle", "color": "blue" },
+      "style": { "width": 175, "height": 64 }
+    },
+    {
+      "id": "otel-collector",
+      "type": "canvasNode",
+      "position": { "x": 260, "y": 197 },
+      "data": { "label": "OTel Collector", "shape": "pill", "color": "purple" },
+      "style": { "width": 175, "height": 60 }
+    },
+    {
+      "id": "metrics-store",
+      "type": "canvasNode",
+      "position": { "x": 530, "y": 60 },
+      "data": { "label": "Prometheus / Mimir", "shape": "cylinder", "color": "orange" },
+      "style": { "width": 190, "height": 70 }
+    },
+    {
+      "id": "logs-store",
+      "type": "canvasNode",
+      "position": { "x": 530, "y": 192 },
+      "data": { "label": "Loki Log Store", "shape": "cylinder", "color": "teal" },
+      "style": { "width": 190, "height": 70 }
+    },
+    {
+      "id": "traces-store",
+      "type": "canvasNode",
+      "position": { "x": 530, "y": 325 },
+      "data": { "label": "Tempo Traces", "shape": "cylinder", "color": "green" },
+      "style": { "width": 190, "height": 70 }
+    },
+    {
+      "id": "slo-engine",
+      "type": "canvasNode",
+      "position": { "x": 815, "y": 60 },
+      "data": { "label": "SLO Burn Evaluator", "shape": "diamond", "color": "red" },
+      "style": { "width": 190, "height": 76 }
+    },
+    {
+      "id": "grafana-ui",
+      "type": "canvasNode",
+      "position": { "x": 815, "y": 255 },
+      "data": { "label": "Grafana Unified UI", "shape": "rectangle", "color": "pink" },
+      "style": { "width": 190, "height": 64 }
+    },
+    {
+      "id": "alertmanager",
+      "type": "canvasNode",
+      "position": { "x": 1095, "y": 66 },
+      "data": { "label": "Alertmanager", "shape": "pill", "color": "red" },
+      "style": { "width": 175, "height": 60 }
+    },
+    {
+      "id": "incident-bot",
+      "type": "canvasNode",
+      "position": { "x": 1350, "y": 64 },
+      "data": { "label": "PagerDuty & Slack", "shape": "hexagon", "color": "orange" },
+      "style": { "width": 185, "height": 64 }
+    }
+  ],
+  "edges": [
+    {
+      "id": "obs1",
+      "source": "workloads",
+      "target": "otel-collector",
+      "sourceHandle": "right-source",
+      "targetHandle": "left-target",
+      "type": "canvasEdge",
+      "markerEnd": { "type": "arrowclosed" },
+      "data": { "label": "OTLP gRPC" }
+    },
+    {
+      "id": "obs2",
+      "source": "otel-collector",
+      "target": "metrics-store",
+      "sourceHandle": "top-source",
+      "targetHandle": "left-target",
+      "type": "canvasEdge",
+      "markerEnd": { "type": "arrowclosed" },
+      "data": { "label": "Metrics" }
+    },
+    {
+      "id": "obs3",
+      "source": "otel-collector",
+      "target": "logs-store",
+      "sourceHandle": "right-source",
+      "targetHandle": "left-target",
+      "type": "canvasEdge",
+      "markerEnd": { "type": "arrowclosed" },
+      "data": { "label": "Structured Logs" }
+    },
+    {
+      "id": "obs4",
+      "source": "otel-collector",
+      "target": "traces-store",
+      "sourceHandle": "bottom-source",
+      "targetHandle": "left-target",
+      "type": "canvasEdge",
+      "markerEnd": { "type": "arrowclosed" },
+      "data": { "label": "Spans" }
+    },
+    {
+      "id": "obs5",
+      "source": "metrics-store",
+      "target": "slo-engine",
+      "sourceHandle": "right-source",
+      "targetHandle": "left-target",
+      "type": "canvasEdge",
+      "markerEnd": { "type": "arrowclosed" },
+      "data": { "label": "PromQL" }
+    },
+    {
+      "id": "obs6",
+      "source": "metrics-store",
+      "target": "grafana-ui",
+      "sourceHandle": "bottom-source",
+      "targetHandle": "top-target",
+      "type": "canvasEdge",
+      "markerEnd": { "type": "arrowclosed" },
+      "data": { "label": "Dashboards" }
+    },
+    {
+      "id": "obs7",
+      "source": "logs-store",
+      "target": "grafana-ui",
+      "sourceHandle": "right-source",
+      "targetHandle": "left-target",
+      "type": "canvasEdge",
+      "markerEnd": { "type": "arrowclosed" },
+      "data": { "label": "LogQL" }
+    },
+    {
+      "id": "obs8",
+      "source": "traces-store",
+      "target": "grafana-ui",
+      "sourceHandle": "right-source",
+      "targetHandle": "bottom-target",
+      "type": "canvasEdge",
+      "markerEnd": { "type": "arrowclosed" },
+      "data": { "label": "TraceQL" }
+    },
+    {
+      "id": "obs9",
+      "source": "slo-engine",
+      "target": "alertmanager",
+      "sourceHandle": "right-source",
+      "targetHandle": "left-target",
+      "type": "canvasEdge",
+      "markerEnd": { "type": "arrowclosed" },
+      "data": { "label": "Fire Alert" }
+    },
+    {
+      "id": "obs10",
+      "source": "alertmanager",
+      "target": "incident-bot",
+      "sourceHandle": "right-source",
+      "targetHandle": "left-target",
+      "type": "canvasEdge",
+      "markerEnd": { "type": "arrowclosed" },
+      "data": { "label": "On-Call Page" }
+    }
+  ]
+}

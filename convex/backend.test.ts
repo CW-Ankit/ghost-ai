@@ -424,4 +424,117 @@ describe('Convex Backend Architecture', () => {
     await orgAdmin.mutation(api.projects.remove, { projectId: orgProjectId })
     expect(await orgAdmin.query(api.projects.getById, { projectId: orgProjectId })).toBeNull()
   })
+
+  it('stores, queries, prunes, and instantiates database templates into new projects', async () => {
+    const t = convexTest(schema, modules)
+    const asOwner = t.withIdentity(OWNER_IDENTITY)
+
+    const sampleTemplates = [
+      {
+        slug: 'rag-ai-agent-platform',
+        name: 'RAG & Agentic AI Platform',
+        category: 'AI & ML',
+        description: 'Production RAG stack with guardrails and vector retrieval.',
+        useCase: 'Conversational AI assistant over enterprise documents.',
+        tags: ['ai', 'rag', 'vector-db'],
+        complexity: 'advanced' as const,
+        featured: true,
+        order: 1,
+        nodes: [
+          {
+            id: 'n1',
+            type: 'canvasNode',
+            position: { x: 0, y: 0 },
+            data: { label: 'AI Gateway', shape: 'rectangle', color: 'blue' },
+            style: { width: 180, height: 64 },
+          },
+          {
+            id: 'n2',
+            type: 'canvasNode',
+            position: { x: 240, y: 0 },
+            data: { label: 'Vector DB', shape: 'cylinder', color: 'green' },
+            style: { width: 180, height: 70 },
+          },
+        ],
+        edges: [
+          {
+            id: 'e1',
+            source: 'n1',
+            target: 'n2',
+            sourceHandle: 'right-source',
+            targetHandle: 'left-target',
+            type: 'canvasEdge',
+            markerEnd: { type: 'arrowclosed' },
+            data: { label: 'Query' },
+          },
+        ],
+      },
+      {
+        slug: 'serverless-web-app',
+        name: 'Serverless Global Web App',
+        category: 'Cloud Native',
+        description: 'Global CDN, API Gateway, and serverless compute functions.',
+        useCase: 'Zero-ops web application.',
+        tags: ['serverless', 'cdn'],
+        complexity: 'starter' as const,
+        featured: false,
+        order: 2,
+        nodes: [
+          {
+            id: 'u1',
+            type: 'canvasNode',
+            position: { x: 0, y: 0 },
+            data: { label: 'Edge CDN', shape: 'hexagon', color: 'teal' },
+          },
+        ],
+        edges: [],
+      },
+    ]
+
+    const syncResult = await t.mutation(internal.templates.upsertBatch, {
+      templates: sampleTemplates,
+      pruneMissing: true,
+    })
+    expect(syncResult).toEqual({ inserted: 2, updated: 0, deleted: 0, total: 2 })
+
+    const all = await t.query(api.templates.list, {})
+    expect(all.map((tpl) => tpl.slug)).toEqual(['rag-ai-agent-platform', 'serverless-web-app'])
+    expect(all[0].id).toBe('rag-ai-agent-platform')
+
+    const aiOnly = await t.query(api.templates.list, { category: 'AI & ML' })
+    expect(aiOnly).toHaveLength(1)
+    expect(aiOnly[0].slug).toBe('rag-ai-agent-platform')
+
+    const single = await t.query(api.templates.getBySlug, { slug: 'rag-ai-agent-platform' })
+    expect(single?.name).toBe('RAG & Agentic AI Platform')
+
+    // Creating a project with templateSlug hydrates project metadata & snapshot
+    const projectId = await asOwner.mutation(api.projects.create, {
+      roomId: 'room-from-tpl',
+      templateSlug: 'rag-ai-agent-platform',
+    })
+    const created = await asOwner.query(api.projects.getById, { projectId })
+    expect(created?.name).toBe('RAG & Agentic AI Platform')
+    expect(created?.templateSlug).toBe('rag-ai-agent-platform')
+    expect(created?.nodeCount).toBe(2)
+    expect(created?.edgeCount).toBe(1)
+    expect(created?.tags).toEqual(['ai', 'rag', 'vector-db'])
+    expect(created?.canvasSnapshot?.nodes).toHaveLength(2)
+
+    // Unknown templateSlug is rejected cleanly
+    await expect(
+      asOwner.mutation(api.projects.create, {
+        roomId: 'room-bad-tpl',
+        templateSlug: 'does-not-exist',
+      })
+    ).rejects.toThrow(/not found/)
+
+    // Upsert update + prune removes omitted templates
+    const pruneResult = await t.mutation(internal.templates.upsertBatch, {
+      templates: [sampleTemplates[0]],
+      pruneMissing: true,
+    })
+    expect(pruneResult).toEqual({ inserted: 0, updated: 1, deleted: 1, total: 1 })
+    expect(await t.query(api.templates.list, {})).toHaveLength(1)
+  })
 })

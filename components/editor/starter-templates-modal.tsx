@@ -1,6 +1,8 @@
 'use client'
 
 import React, { useState, useMemo } from 'react'
+import { useQuery } from 'convex/react'
+import { api } from '@/convex/_generated/api'
 import {
   Dialog,
   DialogContent,
@@ -11,9 +13,15 @@ import {
 } from '@/components/ui/dialog'
 import { EditorButton } from './editor-button'
 import { Input } from '@/components/ui/input'
-import { CANVAS_TEMPLATES, CanvasTemplate } from '@/components/editor/starter-templates'
+import type { CanvasTemplate, TemplateComplexity } from '@/lib/templates'
 import { NODE_COLORS, NodeShape } from '@/types/canvas'
-import { Search, Sparkles, LayoutTemplate, AlertTriangle } from 'lucide-react'
+import { Search, Sparkles, LayoutTemplate, AlertTriangle, Plus } from 'lucide-react'
+
+const COMPLEXITY_LABELS: Record<TemplateComplexity, string> = {
+  starter: 'Starter',
+  intermediate: 'Intermediate',
+  advanced: 'Advanced',
+}
 
 interface TemplatePreviewProps {
   template: CanvasTemplate
@@ -58,7 +66,7 @@ function TemplatePreview({ template }: TemplatePreviewProps) {
       })
     })
 
-    const padding = 40
+    const padding = 44
     const boxX = minX - padding
     const boxY = minY - padding
     const boxW = Math.max(maxX - minX + padding * 2, 100)
@@ -77,6 +85,8 @@ function TemplatePreview({ template }: TemplatePreviewProps) {
     const colorKey = node.data?.color || 'default'
     const colors = NODE_COLORS[colorKey] || NODE_COLORS.default
     const shape = (node.data?.shape || 'rectangle') as NodeShape
+    const rawLabel = node.data?.label || ''
+    const displayLabel = rawLabel.length > 20 ? `${rawLabel.slice(0, 18)}…` : rawLabel
 
     switch (shape) {
       case 'circle': {
@@ -95,12 +105,12 @@ function TemplatePreview({ template }: TemplatePreviewProps) {
               x={cx}
               y={cy + 4}
               fill={colors.text}
-              fontSize="12"
+              fontSize="11"
               fontWeight="600"
               textAnchor="middle"
               className="select-none pointer-events-none font-sans"
             >
-              {node.data?.label}
+              {displayLabel}
             </text>
           </g>
         )
@@ -123,12 +133,12 @@ function TemplatePreview({ template }: TemplatePreviewProps) {
               x={cx}
               y={cy + 4}
               fill={colors.text}
-              fontSize="12"
+              fontSize="11"
               fontWeight="600"
               textAnchor="middle"
               className="select-none pointer-events-none font-sans"
             >
-              {node.data?.label}
+              {displayLabel}
             </text>
           </g>
         )
@@ -147,12 +157,12 @@ function TemplatePreview({ template }: TemplatePreviewProps) {
               x={cx}
               y={cy + 4}
               fill={colors.text}
-              fontSize="11"
+              fontSize="10.5"
               fontWeight="600"
               textAnchor="middle"
               className="select-none pointer-events-none font-sans"
             >
-              {node.data?.label?.split('\n')[0] || ''}
+              {displayLabel.split('\n')[0] || ''}
             </text>
           </g>
         )
@@ -180,18 +190,18 @@ function TemplatePreview({ template }: TemplatePreviewProps) {
               x={cx}
               y={cy + 6}
               fill={colors.text}
-              fontSize="12"
+              fontSize="11"
               fontWeight="600"
               textAnchor="middle"
               className="select-none pointer-events-none font-sans"
             >
-              {node.data?.label}
+              {displayLabel}
             </text>
           </g>
         )
       }
       case 'hexagon': {
-        const offset = w * 0.2
+        const offset = w * 0.16
         const pts = `${x + offset},${y} ${x + w - offset},${y} ${x + w},${cy} ${x + w - offset},${y + h} ${x + offset},${y + h} ${x},${cy}`
         return (
           <g key={node.id}>
@@ -205,12 +215,12 @@ function TemplatePreview({ template }: TemplatePreviewProps) {
               x={cx}
               y={cy + 4}
               fill={colors.text}
-              fontSize="12"
+              fontSize="11"
               fontWeight="600"
               textAnchor="middle"
               className="select-none pointer-events-none font-sans"
             >
-              {node.data?.label}
+              {displayLabel}
             </text>
           </g>
         )
@@ -234,12 +244,12 @@ function TemplatePreview({ template }: TemplatePreviewProps) {
               x={cx}
               y={cy + 4}
               fill={colors.text}
-              fontSize="12"
+              fontSize="11"
               fontWeight="600"
               textAnchor="middle"
               className="select-none pointer-events-none font-sans"
             >
-              {node.data?.label}
+              {displayLabel}
             </text>
           </g>
         )
@@ -248,7 +258,7 @@ function TemplatePreview({ template }: TemplatePreviewProps) {
   }
 
   return (
-    <div className="w-full h-44 bg-bg-base/60 rounded-xl border border-border-subtle overflow-hidden flex items-center justify-center p-2">
+    <div className="w-full h-44 bg-bg-base/70 rounded-xl border border-border-subtle overflow-hidden flex items-center justify-center p-2">
       <svg viewBox={viewBox} className="w-full h-full" preserveAspectRatio="xMidYMid meet">
         <defs>
           <marker
@@ -264,7 +274,6 @@ function TemplatePreview({ template }: TemplatePreviewProps) {
           </marker>
         </defs>
 
-        {/* Edges */}
         {edges.map((edge) => {
           const from = nodePositions.get(edge.source)
           const to = nodePositions.get(edge.target)
@@ -285,7 +294,6 @@ function TemplatePreview({ template }: TemplatePreviewProps) {
           )
         })}
 
-        {/* Nodes */}
         {nodes.map((node) => renderShape(node))}
       </svg>
     </div>
@@ -295,8 +303,11 @@ function TemplatePreview({ template }: TemplatePreviewProps) {
 interface StarterTemplatesModalProps {
   open: boolean
   onOpenChange: (open: boolean) => void
-  onSelectTemplate: (template: CanvasTemplate) => void
+  onSelectTemplate: (template: CanvasTemplate) => void | Promise<void>
   hasExistingNodes?: boolean
+  mode?: 'apply' | 'create'
+  initialTemplate?: CanvasTemplate | null
+  onDismissInitialTemplate?: () => void
 }
 
 export function StarterTemplatesModal({
@@ -304,40 +315,74 @@ export function StarterTemplatesModal({
   onOpenChange,
   onSelectTemplate,
   hasExistingNodes = false,
+  mode = 'apply',
+  initialTemplate = null,
+  onDismissInitialTemplate,
 }: StarterTemplatesModalProps) {
   const [search, setSearch] = useState('')
   const [selectedCategory, setSelectedCategory] = useState<string>('All')
   const [pendingTemplate, setPendingTemplate] = useState<CanvasTemplate | null>(null)
+  const [applyingSlug, setApplyingSlug] = useState<string | null>(null)
+
+  const dbTemplates = useQuery(api.templates.list, {})
+  const templates = useMemo(() => (dbTemplates ?? []) as CanvasTemplate[], [dbTemplates])
+  const isLoading = dbTemplates === undefined
+
+  const activePending =
+    pendingTemplate ??
+    (open && mode === 'apply' && hasExistingNodes ? initialTemplate : null)
 
   const categories = useMemo(() => {
-    const cats = new Set(CANVAS_TEMPLATES.map((t) => t.category))
+    const cats = new Set(templates.map((t) => t.category))
     return ['All', ...Array.from(cats)]
-  }, [])
+  }, [templates])
 
   const filteredTemplates = useMemo(() => {
-    return CANVAS_TEMPLATES.filter((t) => {
+    const q = search.trim().toLowerCase()
+    return templates.filter((t) => {
       const matchesCategory = selectedCategory === 'All' || t.category === selectedCategory
-      const matchesSearch =
-        t.name.toLowerCase().includes(search.toLowerCase()) ||
-        t.description.toLowerCase().includes(search.toLowerCase())
-      return matchesCategory && matchesSearch
-    })
-  }, [search, selectedCategory])
+      if (!matchesCategory) return false
+      if (!q) return true
 
-  const handleApply = (template: CanvasTemplate) => {
-    if (hasExistingNodes) {
-      setPendingTemplate(template)
-    } else {
-      onSelectTemplate(template)
+      return (
+        t.name.toLowerCase().includes(q) ||
+        t.description.toLowerCase().includes(q) ||
+        (t.useCase ?? '').toLowerCase().includes(q) ||
+        t.category.toLowerCase().includes(q) ||
+        (t.tags ?? []).some((tag) => tag.toLowerCase().includes(q)) ||
+        t.nodes.some((n) => (n.data?.label || '').toLowerCase().includes(q))
+      )
+    })
+  }, [templates, search, selectedCategory])
+
+  const runSelection = async (template: CanvasTemplate) => {
+    try {
+      setApplyingSlug(template.slug)
+      await onSelectTemplate(template)
       onOpenChange(false)
+    } finally {
+      setApplyingSlug(null)
     }
   }
 
+  const handleApply = (template: CanvasTemplate) => {
+    if (mode === 'apply' && hasExistingNodes) {
+      setPendingTemplate(template)
+    } else {
+      void runSelection(template)
+    }
+  }
+
+  const dismissPending = () => {
+    setPendingTemplate(null)
+    onDismissInitialTemplate?.()
+  }
+
   const confirmApply = () => {
-    if (pendingTemplate) {
-      onSelectTemplate(pendingTemplate)
-      setPendingTemplate(null)
-      onOpenChange(false)
+    if (activePending) {
+      const target = activePending
+      dismissPending()
+      void runSelection(target)
     }
   }
 
@@ -346,7 +391,7 @@ export function StarterTemplatesModal({
       <Dialog open={open} onOpenChange={onOpenChange}>
         <DialogContent
           showCloseButton
-          className="sm:max-w-4xl max-w-4xl h-[82vh] max-h-[82vh] overflow-hidden"
+          className="sm:max-w-5xl max-w-5xl h-[84vh] max-h-[84vh] overflow-hidden"
         >
           <DialogHeader className="pb-4 border-b border-white/[0.06] pr-8">
             <div className="flex items-center gap-3">
@@ -356,31 +401,33 @@ export function StarterTemplatesModal({
               <div>
                 <DialogTitle className="text-lg font-semibold">Starter Blueprints</DialogTitle>
                 <DialogDescription className="text-text-muted text-xs mt-0.5">
-                  Skip the blank-canvas stare — drop in a ready-made system and make it yours.
+                  {mode === 'create'
+                    ? 'Pick a production-grade architecture blueprint to spin up a new project immediately.'
+                    : 'Skip the blank-canvas stare — drop in a ready-made system and make it yours.'}
                 </DialogDescription>
               </div>
             </div>
           </DialogHeader>
 
           {/* Search & Category Filter */}
-          <div className="flex flex-col sm:flex-row gap-3 shrink-0">
-            <div className="relative flex-1">
+          <div className="flex flex-col gap-3 shrink-0">
+            <div className="relative">
               <Search className="absolute left-3 top-2.5 h-4 w-4 text-text-muted" />
               <Input
-                placeholder="Search templates..."
+                placeholder="Search blueprints, services, or tags (e.g. rag, kafka, fintech, iot)..."
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 className="pl-9 h-9 bg-bg-base/85 border-white/[0.09] text-text-primary placeholder:text-text-faint rounded-xl text-sm focus-visible:border-accent-primary/65"
               />
             </div>
-            <div className="flex items-center gap-1.5 overflow-x-auto pb-1 sm:pb-0">
+            <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
               {categories.map((cat) => (
                 <EditorButton
                   key={cat}
                   tone={selectedCategory === cat ? 'primarySoft' : 'socket'}
                   size="sm"
                   onClick={() => setSelectedCategory(cat)}
-                  className="text-xs px-3"
+                  className="text-xs px-3 shrink-0"
                 >
                   {cat}
                 </EditorButton>
@@ -390,47 +437,95 @@ export function StarterTemplatesModal({
 
           {/* Templates Grid */}
           <div className="flex-1 min-h-0 overflow-y-auto pr-1 py-1 grid grid-cols-1 md:grid-cols-2 gap-4">
-            {filteredTemplates.map((template) => (
-              <div
-                key={template.id}
-                className="flex flex-col justify-between p-4 rounded-2xl bg-white/[0.03] border border-white/[0.07] hover:border-accent-primary/45 transition-all group"
-              >
-                <div>
-                  <div className="flex items-center justify-between gap-2 mb-2">
-                    <h3 className="font-semibold text-text-primary group-hover:text-accent-primary transition-colors text-base truncate">
-                      {template.name}
-                    </h3>
-                    <span className="text-[11px] px-2 py-0.5 rounded-md bg-white/[0.05] text-text-muted border border-white/[0.08] shrink-0">
-                      {template.category}
-                    </span>
+            {isLoading &&
+              Array.from({ length: 4 }).map((_, idx) => (
+                <div
+                  key={idx}
+                  className="flex flex-col justify-between p-4 rounded-2xl bg-white/[0.03] border border-white/[0.07] space-y-3"
+                >
+                  <div className="space-y-2">
+                    <div className="h-5 w-1/2 rounded-md bg-white/[0.06] animate-pulse" />
+                    <div className="h-3.5 w-full rounded-md bg-white/[0.04] animate-pulse" />
+                    <div className="h-44 w-full rounded-xl bg-white/[0.04] animate-pulse" />
                   </div>
-                  <p className="text-xs text-text-secondary mb-3 line-clamp-2">
-                    {template.description}
-                  </p>
-                  <TemplatePreview template={template} />
+                  <div className="h-8 w-full rounded-xl bg-white/[0.04] animate-pulse" />
                 </div>
+              ))}
 
-                <div className="mt-4 pt-3 border-t border-white/[0.06] flex items-center justify-between">
-                  <span className="text-xs text-text-muted">
-                    {template.nodes.length} nodes · {template.edges.length} edges
-                  </span>
-                  <EditorButton
-                    tone="primary"
-                    size="sm"
-                    onClick={() => handleApply(template)}
-                    className="px-4"
+            {!isLoading &&
+              filteredTemplates.map((template) => {
+                const isBusy = applyingSlug === template.slug
+                return (
+                  <div
+                    key={template.slug}
+                    className="flex flex-col justify-between p-4 rounded-2xl bg-white/[0.03] border border-white/[0.07] hover:border-accent-primary/45 transition-all group"
                   >
-                    <Sparkles className="h-3.5 w-3.5" />
-                    Use Template
-                  </EditorButton>
-                </div>
-              </div>
-            ))}
+                    <div>
+                      <div className="flex items-center justify-between gap-2 mb-1.5">
+                        <h3 className="font-semibold text-text-primary group-hover:text-accent-primary transition-colors text-base truncate">
+                          {template.name}
+                        </h3>
+                        <div className="flex items-center gap-1.5 shrink-0">
+                          <span className="text-[10px] uppercase tracking-wider px-2 py-0.5 rounded-md bg-white/[0.04] text-text-muted border border-white/[0.08]">
+                            {COMPLEXITY_LABELS[template.complexity] || template.complexity}
+                          </span>
+                          <span className="text-[11px] px-2 py-0.5 rounded-md bg-[#12303b]/60 text-[#8ee0ea] border border-[#7ecbd4]/25">
+                            {template.category}
+                          </span>
+                        </div>
+                      </div>
+                      <p className="text-xs text-text-secondary mb-3 line-clamp-2">
+                        {template.description}
+                      </p>
+                      <TemplatePreview template={template} />
+                      {template.tags && template.tags.length > 0 && (
+                        <div className="mt-2.5 flex flex-wrap gap-1.5">
+                          {template.tags.slice(0, 4).map((tag) => (
+                            <span
+                              key={tag}
+                              className="text-[10px] font-mono px-1.5 py-0.5 rounded-md bg-white/[0.03] text-text-muted border border-white/[0.06]"
+                            >
+                              #{tag}
+                            </span>
+                          ))}
+                        </div>
+                      )}
+                    </div>
 
-            {filteredTemplates.length === 0 && (
-              <div className="col-span-full py-12 text-center text-text-muted">
+                    <div className="mt-3 pt-3 border-t border-white/[0.06] flex items-center justify-between">
+                      <span className="text-xs text-text-muted">
+                        {template.nodes.length} nodes · {template.edges.length} edges
+                      </span>
+                      <EditorButton
+                        tone="primary"
+                        size="sm"
+                        disabled={Boolean(applyingSlug)}
+                        onClick={() => handleApply(template)}
+                        className="px-4"
+                      >
+                        {mode === 'create' ? (
+                          <>
+                            <Plus className="h-3.5 w-3.5" />
+                            {isBusy ? 'Creating...' : 'Create Project'}
+                          </>
+                        ) : (
+                          <>
+                            <Sparkles className="h-3.5 w-3.5" />
+                            {isBusy ? 'Loading...' : 'Use Template'}
+                          </>
+                        )}
+                      </EditorButton>
+                    </div>
+                  </div>
+                )
+              })}
+
+            {!isLoading && filteredTemplates.length === 0 && (
+              <div className="col-span-full py-12 text-center text-text-muted space-y-2">
                 <p className="text-sm">
-                  Nothing matched &quot;{search}&quot; — try another keyword or browse all.
+                  {templates.length === 0
+                    ? 'No starter blueprints found in the database yet.'
+                    : `Nothing matched "${search}" — try another keyword or browse all.`}
                 </p>
               </div>
             )}
@@ -440,8 +535,8 @@ export function StarterTemplatesModal({
 
       {/* Confirmation Dialog for Overwriting */}
       <Dialog
-        open={Boolean(pendingTemplate)}
-        onOpenChange={(isOpen) => !isOpen && setPendingTemplate(null)}
+        open={Boolean(activePending)}
+        onOpenChange={(isOpen) => !isOpen && dismissPending()}
       >
         <DialogContent showCloseButton className="sm:max-w-[440px]">
           <DialogHeader className="flex-row items-center gap-3 pr-8">
@@ -451,7 +546,7 @@ export function StarterTemplatesModal({
             <div>
               <DialogTitle className="text-base font-semibold">Wipe the Current Canvas?</DialogTitle>
               <DialogDescription className="text-text-muted text-xs mt-1">
-                Dropping in &quot;{pendingTemplate?.name}&quot; clears whatever&apos;s on the board
+                Dropping in &quot;{activePending?.name}&quot; clears whatever&apos;s on the board
                 right now. Sure you want a fresh slate?
               </DialogDescription>
             </div>
@@ -460,7 +555,7 @@ export function StarterTemplatesModal({
             <EditorButton
               tone="socket"
               size="md"
-              onClick={() => setPendingTemplate(null)}
+              onClick={dismissPending}
             >
               Never Mind
             </EditorButton>

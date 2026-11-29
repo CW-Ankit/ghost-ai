@@ -1,0 +1,158 @@
+{
+  "slug": "fintech-payment-ledger",
+  "name": "FinTech Payment & Ledger",
+  "category": "FinTech",
+  "complexity": "advanced",
+  "featured": true,
+  "order": 11,
+  "useCase": "Idempotent payment processing and immutable double-entry accounting ledger with real-time fraud scoring, PSP routing, reconciliation, and webhooks.",
+  "description": "High-integrity financial payment architecture featuring mTLS gateway, Redis idempotency locks, fraud scoring, payment orchestrator, immutable double-entry ledger, and settlement reconciliation.",
+  "tags": ["fintech", "payments", "ledger", "idempotency", "fraud"],
+  "nodes": [
+    {
+      "id": "checkout-client",
+      "type": "canvasNode",
+      "position": { "x": 370, "y": 0 },
+      "data": { "label": "Merchant Checkout", "shape": "rectangle", "color": "pink" },
+      "style": { "width": 195, "height": 64 }
+    },
+    {
+      "id": "mtls-gateway",
+      "type": "canvasNode",
+      "position": { "x": 370, "y": 130 },
+      "data": { "label": "Payment Gateway", "shape": "rectangle", "color": "blue" },
+      "style": { "width": 195, "height": 64 }
+    },
+    {
+      "id": "idempotency-cache",
+      "type": "canvasNode",
+      "position": { "x": 50, "y": 127 },
+      "data": { "label": "Idempotency Redis", "shape": "cylinder", "color": "red" },
+      "style": { "width": 185, "height": 70 }
+    },
+    {
+      "id": "fraud-engine",
+      "type": "canvasNode",
+      "position": { "x": 370, "y": 265 },
+      "data": { "label": "Fraud Risk Engine", "shape": "diamond", "color": "red" },
+      "style": { "width": 195, "height": 76 }
+    },
+    {
+      "id": "pay-orchestrator",
+      "type": "canvasNode",
+      "position": { "x": 370, "y": 410 },
+      "data": { "label": "Payment Orchestrator", "shape": "pill", "color": "purple" },
+      "style": { "width": 195, "height": 64 }
+    },
+    {
+      "id": "psp-networks",
+      "type": "canvasNode",
+      "position": { "x": 700, "y": 410 },
+      "data": { "label": "Card Networks / PSP", "shape": "hexagon", "color": "teal" },
+      "style": { "width": 190, "height": 64 }
+    },
+    {
+      "id": "double-ledger",
+      "type": "canvasNode",
+      "position": { "x": 370, "y": 550 },
+      "data": { "label": "Double-Entry Ledger", "shape": "cylinder", "color": "green" },
+      "style": { "width": 195, "height": 70 }
+    },
+    {
+      "id": "recon-worker",
+      "type": "canvasNode",
+      "position": { "x": 50, "y": 553 },
+      "data": { "label": "Settlement Recon", "shape": "pill", "color": "orange" },
+      "style": { "width": 185, "height": 64 }
+    },
+    {
+      "id": "webhook-dispatch",
+      "type": "canvasNode",
+      "position": { "x": 700, "y": 553 },
+      "data": { "label": "Webhook Dispatcher", "shape": "pill", "color": "blue" },
+      "style": { "width": 190, "height": 64 }
+    }
+  ],
+  "edges": [
+    {
+      "id": "fin1",
+      "source": "checkout-client",
+      "target": "mtls-gateway",
+      "sourceHandle": "bottom-source",
+      "targetHandle": "top-target",
+      "type": "canvasEdge",
+      "markerEnd": { "type": "arrowclosed" },
+      "data": { "label": "Idempotency-Key" }
+    },
+    {
+      "id": "fin2",
+      "source": "mtls-gateway",
+      "target": "idempotency-cache",
+      "sourceHandle": "left-source",
+      "targetHandle": "right-target",
+      "type": "canvasEdge",
+      "markerEnd": { "type": "arrowclosed" },
+      "data": { "label": "Lock Key" }
+    },
+    {
+      "id": "fin3",
+      "source": "mtls-gateway",
+      "target": "fraud-engine",
+      "sourceHandle": "bottom-source",
+      "targetHandle": "top-target",
+      "type": "canvasEdge",
+      "markerEnd": { "type": "arrowclosed" },
+      "data": { "label": "Score Tx" }
+    },
+    {
+      "id": "fin4",
+      "source": "fraud-engine",
+      "target": "pay-orchestrator",
+      "sourceHandle": "bottom-source",
+      "targetHandle": "top-target",
+      "type": "canvasEdge",
+      "markerEnd": { "type": "arrowclosed" },
+      "data": { "label": "Approve" }
+    },
+    {
+      "id": "fin5",
+      "source": "pay-orchestrator",
+      "target": "psp-networks",
+      "sourceHandle": "right-source",
+      "targetHandle": "left-target",
+      "type": "canvasEdge",
+      "markerEnd": { "type": "arrowclosed" },
+      "data": { "label": "Authorize & Capture" }
+    },
+    {
+      "id": "fin6",
+      "source": "pay-orchestrator",
+      "target": "double-ledger",
+      "sourceHandle": "bottom-source",
+      "targetHandle": "top-target",
+      "type": "canvasEdge",
+      "markerEnd": { "type": "arrowclosed" },
+      "data": { "label": "Debit / Credit" }
+    },
+    {
+      "id": "fin7",
+      "source": "recon-worker",
+      "target": "double-ledger",
+      "sourceHandle": "right-source",
+      "targetHandle": "left-target",
+      "type": "canvasEdge",
+      "markerEnd": { "type": "arrowclosed" },
+      "data": { "label": "Verify Batch" }
+    },
+    {
+      "id": "fin8",
+      "source": "double-ledger",
+      "target": "webhook-dispatch",
+      "sourceHandle": "right-source",
+      "targetHandle": "left-target",
+      "type": "canvasEdge",
+      "markerEnd": { "type": "arrowclosed" },
+      "data": { "label": "Signed Event" }
+    }
+  ]
+}

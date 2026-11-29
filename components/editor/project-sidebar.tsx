@@ -280,7 +280,7 @@ export function ProjectSidebar({
           <EditorButton
             tone="surface"
             size="md"
-            onClick={actions.openCreateDialog}
+            onClick={() => actions.openCreateDialog()}
             className="w-full"
           >
             <Plus className="h-4 w-4 text-[#7ecbd4]" />
