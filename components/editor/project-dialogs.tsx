@@ -65,9 +65,9 @@ export function ProjectDialogsComponent({ state }: ProjectDialogsProps) {
               <FolderPlus className="h-5 w-5" />
             </div>
             <div>
-              <DialogTitle className="text-base font-semibold">Start a New Blueprint</DialogTitle>
+              <DialogTitle className="text-base font-semibold">New project</DialogTitle>
               <DialogDescription className="text-xs text-text-muted">
-                Give your architecture a name you&apos;ll still recognize at 2 AM.
+                Choose a project name.
               </DialogDescription>
             </div>
           </DialogHeader>
@@ -152,7 +152,7 @@ export function ProjectDialogsComponent({ state }: ProjectDialogsProps) {
             </div>
 
             <div className="space-y-1.5">
-              <label className="text-[11px] font-medium text-text-muted uppercase tracking-wider">
+              <label title="Project URL identifier" className="text-[11px] font-medium text-text-muted uppercase tracking-wider">
                 Room ID Preview
               </label>
               <div className="flex items-center gap-2 px-3.5 py-2.5 rounded-xl bg-white/[0.04] border border-white/[0.07] text-text-secondary font-mono text-xs truncate">
@@ -192,7 +192,7 @@ export function ProjectDialogsComponent({ state }: ProjectDialogsProps) {
               <Pencil className="h-5 w-5" />
             </div>
             <div>
-              <DialogTitle className="text-base font-semibold">Give It a Fresh Name</DialogTitle>
+              <DialogTitle className="text-base font-semibold">Rename project</DialogTitle>
               <DialogDescription className="text-xs text-text-muted">
                 Renaming <strong>{selectedProject?.name}</strong>.
               </DialogDescription>
@@ -207,7 +207,7 @@ export function ProjectDialogsComponent({ state }: ProjectDialogsProps) {
                 ref={inputRef}
                 value={projectName}
                 onChange={(e) => setProjectName(e.target.value)}
-                placeholder="What should we call it now?"
+                placeholder="Project name"
                 className="h-10 rounded-xl bg-bg-base/85 border-white/[0.09] text-text-primary placeholder:text-text-faint focus-visible:border-accent-primary/65"
                 onKeyDown={(e) => {
                   if (e.key === 'Enter' && selectedProject?._id && projectName.trim()) {
@@ -249,10 +249,9 @@ export function ProjectDialogsComponent({ state }: ProjectDialogsProps) {
               <Trash2 className="h-5 w-5" />
             </div>
             <div>
-              <DialogTitle className="text-base font-semibold">Send to the Void?</DialogTitle>
+              <DialogTitle className="text-base font-semibold">Delete project?</DialogTitle>
               <DialogDescription className="text-xs text-text-muted mt-0.5">
-                Deleting <strong>{selectedProject?.name}</strong> wipes its canvas and specs for
-                good. No Ctrl+Z on this one.
+                This deletes <strong>{selectedProject?.name}</strong>, its canvas, and its specs.
               </DialogDescription>
             </div>
           </DialogHeader>

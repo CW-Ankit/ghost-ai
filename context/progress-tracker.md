@@ -10,7 +10,21 @@ Update this file whenever the current phase, active feature, or implementation s
 
 - Implement AI prompt-to-graph background workflows and spec generator integration.
 
+## In Progress
+
+- No active implementation items.
+
 ## Completed
+
+- [x] Fixed AI Architect failures on free Mistral accounts: restricted `convex/ai.ts` to free-mode models (Mistral Small 4 via `mistral-small-latest`, Magistral Small 1.2 via `magistral-small-latest`), made Magistral Small the spec-generation primary with Small 4 retry, added HTTP 404 to the Mistral fallback statuses, updated the AI sidebar model picker, the AI Architect settings preference (default `mistral-small`), and the settings test.
+
+- [x] Redesigned the account settings experience: clarified category names, aligned the navigation shell with the app's dark token system, expanded the dialog for readable settings content, and made category navigation adapt to narrow screens. Existing settings, Clerk actions, and local preference persistence remain wired as before.
+
+- [x] Added persistent editor notifications: recipient-email scoped Convex storage and APIs, notifications for collaborator invitations and AI task outcomes, unread count, mark-read actions, and a right-side header drawer.
+- [x] Moved project grid/list and sort controls from the editor header into the dashboard workspace toolbar beside the project collection tabs.
+- [x] Shortened user-facing copy across landing, editor, AI, account, sharing, and error states; added hover details to controls where extra context helps.
+- [x] Standardized editor action icons: removed decorative icons beside clear labels, made compact header/spec actions icon-only, and added accessible names and hover labels to icon-only controls.
+- [x] Enabled Clerk Frontend API proxy handling on `/__clerk` in `proxy.ts` and documented the production client proxy URL required for the production domain.
 
 - [x] Implemented Canvas Autosave & State Recovery with Vercel Blob & Convex (21-canvas-autosave.md):
   - Installed `@vercel/blob` for artifact storage.
@@ -249,6 +263,21 @@ Update this file whenever the current phase, active feature, or implementation s
     - Redesigned `GhostAccountDialog` (`components/clerk/ghost-account-dialog.tsx`) into a 2-column sidebar settings dialog with Profile, Security & Devices, Canvas & Collaboration, AI Architect, Export & Assets, and Preferences & Audio.
     - Updated `GhostUserButton` (`components/clerk/ghost-user-button.tsx`) with instant navigation shortcuts to Settings categories.
     - Added unit test suite in `test/app-settings.test.ts` (125/125 tests passing across 11 test suites with 0 TypeScript compiler warnings).
+  - [x] Step 26: Fixed Next.js 16 `cacheComponents` blocking-route prerender errors and Clerk `createRouteMatcher` deprecation warning:
+    - Removed top-level `await auth()` from `app/page.tsx` and moved client-side auth state resolution into `PricingSection` via `useAuth()` (matching `LandingNav`), allowing `/` to prerender as a static shell.
+    - Wrapped `<GhostSignIn />`, `<GhostSignUp />`, and `EditorRoomContent` (`app/sign-in/[[...sign-in]]/page.tsx`, `app/sign-up/[[...sign-up]]/page.tsx`, `app/editor/[roomId]/page.tsx`) in `<Suspense>` boundaries for Partial Prerendering (`cacheComponents: true`).
+    - Replaced deprecated `createRouteMatcher` in `proxy.ts` with explicit regex pathname matching.
+  - [x] Step 27: Organized and wired the complete animated Ghost SVG illustration suite (`components/illustrations/`):
+    - Created `components/illustrations/` with barrel export `index.ts` containing `GhostEmptyState`, `GhostAccessDenied`, `GhostEmptyShared`, `GhostEmptySearch`, `GhostEmptySpecs`, `GhostArchitectIdle`, `GhostThinking`, `GhostLockedRoom`, `GhostErrorTripped`, `GhostNotFound`, `GhostConnecting` (`GhostLoadingCanvas`), `GhostShieldBlocked`, `GhostNoCollaborators`, and `GhostEmptyCanvas`.
+    - Wired `GhostEmptyState`, `GhostEmptyShared`, `GhostEmptySearch`, and `GhostEmptySpecs` into `EmptyStateIllustration` (`components/editor/empty-state-illustration.tsx`), `EditorHome`, `SearchCommandBar`, and `StarterTemplatesModal`.
+    - Wired `GhostArchitectIdle` and `GhostThinking` into `AISidebar` (architect empty state, AI generation bubble, and collaborator-thinking banner).
+    - Wired `GhostLockedRoom` into `AccessDenied`, `GhostErrorTripped` and `GhostShieldBlocked` into `app/error.tsx`, and added `app/not-found.tsx` with `GhostNotFound`.
+    - Wired `GhostConnecting` into `CanvasProvider` and `Canvas` loading states, `GhostNoCollaborators` into `ShareDialog`, and `GhostEmptyCanvas` into `Canvas` for 0-node rooms.
+  - [x] Step 28: Upgraded AI Architect with Mistral Canvas Tools, Compact Context Window & React Bits UI:
+    - Created `convex/lib/aiTools.ts` defining 9 Mistral function-calling canvas tools (`set_architecture`, `add_nodes`, `update_nodes`, `remove_nodes`, `connect_nodes`, `update_edges`, `remove_edges`, `annotate_canvas`, `auto_layout`), deterministic tool execution, effort-based token budgets (`Low` to `Max`), compact graph DSL serialization (`serializeGraphCompact`, ~70% fewer tokens than JSON), and ultra-compact system prompts (`ARCHITECT_SYSTEM_PROMPT`, `COMPACT_SPEC_SYSTEM_PROMPT`).
+    - Wired `convex/ai.ts` (`generateDesign`, `generateSpec`) to Mistral tool calling, model selection (`mistral-small-latest`, `mistral-medium-latest`, `mistral-large-latest`), effort levels, and compressed 4-turn history.
+    - Integrated React Bits `<PromptBar />`, `<StatusMark />`, and `<ThoughtLine />` into `components/editor/ai/` and redesigned `AISidebar` (`components/editor/ai-sidebar.tsx`) with `@` context sources, `/` commands, file brief attachment, live thinking trace, tool-step status marks, diff badges, and model/effort controls.
+    - Added unit tests in `test/ai-tools.test.ts` (129/129 tests passing across 12 test suites, 0 TypeScript errors).
 
 ## Next Up
 

@@ -22,6 +22,7 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog'
 import { EditorButton } from '@/components/editor/editor-button'
+import { GhostScrollArea } from '@/components/editor/ghost-scroll-area'
 import {
   extractClerkError,
   formatOrgRole,
@@ -106,7 +107,7 @@ export function GhostCreateOrgDialog({ open, onOpenChange, onCreated }: GhostCre
               Create Team Workspace
             </DialogTitle>
             <DialogDescription className="text-xs text-text-muted">
-              Spin up a shared home for teammates and blueprints.
+              Create a shared workspace for your team.
             </DialogDescription>
           </div>
         </DialogHeader>
@@ -255,7 +256,7 @@ export function GhostOrgProfileDialog({ open, onOpenChange }: GhostOrgProfileDia
         setMembers((membersRes?.data || []) as OrgMemberRow[])
         setInvites((invitesRes?.data || []) as OrgInviteRow[])
       } catch {
-        if (active) toast.error('Could not load workspace crew')
+        if (active) toast.error('Could not load members')
       } finally {
         if (active) setLoadingMembers(false)
       }
@@ -424,7 +425,12 @@ export function GhostOrgProfileDialog({ open, onOpenChange }: GhostOrgProfileDia
           </div>
         </div>
 
-        <div className="flex-1 min-h-0 px-6 py-5 overflow-y-auto space-y-5">
+        <GhostScrollArea
+          orientation="vertical"
+          className="flex-1 min-h-0"
+          viewportClassName="px-6 py-5"
+        >
+          <div className="space-y-5">
           {tab === 'members' && (
             <>
               {isAdmin && (
@@ -474,7 +480,7 @@ export function GhostOrgProfileDialog({ open, onOpenChange }: GhostOrgProfileDia
               {loadingMembers ? (
                 <div className="py-8 flex items-center justify-center gap-2 text-xs text-text-muted">
                   <Loader2 className="h-4 w-4 animate-spin text-[#7ecbd4]" />
-                  <span>Loading workspace crew...</span>
+                  <span>Loading members...</span>
                 </div>
               ) : (
                 <div className="space-y-4">
@@ -519,6 +525,7 @@ export function GhostOrgProfileDialog({ open, onOpenChange }: GhostOrgProfileDia
                                 type="button"
                                 tone="ghost3d"
                                 size="icon-sm"
+                                aria-label="Remove member"
                                 title="Remove member"
                                 onClick={() => handleRemoveMember(pub.userId!)}
                                 className="h-7 w-7 text-text-muted hover:text-state-error"
@@ -699,7 +706,8 @@ export function GhostOrgProfileDialog({ open, onOpenChange }: GhostOrgProfileDia
               </div>
             </div>
           )}
-        </div>
+          </div>
+        </GhostScrollArea>
       </DialogContent>
     </Dialog>
   )

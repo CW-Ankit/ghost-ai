@@ -99,7 +99,7 @@ export function useProjectActions() {
       router.push(`/editor/${roomId}`)
     } catch (error: any) {
       console.error('Error creating project:', error)
-      toast.error(error.message || 'Failed to create project')
+      toast.error(error.message || 'Could not create project')
     } finally {
       setIsLoading(false)
     }
@@ -115,7 +115,7 @@ export function useProjectActions() {
       closeDialog()
     } catch (error: any) {
       console.error('Error renaming project:', error)
-      toast.error(error.message || 'Failed to rename project')
+      toast.error(error.message || 'Could not rename project')
     } finally {
       setIsLoading(false)
     }
@@ -136,7 +136,7 @@ export function useProjectActions() {
       }
     } catch (error: any) {
       console.error('Error deleting project:', error)
-      toast.error(error.message || 'Failed to delete project')
+      toast.error(error.message || 'Could not delete project')
     } finally {
       setIsLoading(false)
     }
@@ -161,7 +161,7 @@ export function useProjectActions() {
         projectIds: projectIds as any,
         status,
       })
-      toast.success(`Successfully updated ${projectIds.length} projects`)
+      toast.success(`Updated ${projectIds.length} projects`)
     } catch (error: unknown) {
       console.error('Error bulk updating status:', error)
       toast.error(String(error))
@@ -177,7 +177,7 @@ export function useProjectActions() {
       await bulkDelete({
         projectIds: projectIds as any,
       })
-      toast.success(`Successfully deleted ${projectIds.length} projects`)
+      toast.success(`Deleted ${projectIds.length} projects`)
     } catch (error: unknown) {
       console.error('Error bulk deleting:', error)
       toast.error(String(error))
@@ -196,7 +196,7 @@ export function useProjectActions() {
       toast.success(`Project status updated to ${status}`)
     } catch (error: any) {
       console.error('Error updating status:', error)
-      toast.error(error.message || 'Failed to update status')
+      toast.error(error.message || 'Could not update project')
     } finally {
       setIsLoading(false)
     }

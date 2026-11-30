@@ -335,6 +335,19 @@ export const addCollaborator = mutation({
       createdAt: Date.now(),
     })
 
+    const project = await ctx.db.get(args.projectId)
+    if (project) {
+      await ctx.db.insert('notifications', {
+        recipientEmail: normalizedEmail,
+        type: 'collaborator_invited',
+        title: 'You were invited to a project',
+        message: `You now have access to ${project.name}.`,
+        projectId: project._id,
+        roomId: project.roomId,
+        createdAt: Date.now(),
+      })
+    }
+
     return true
   },
 })

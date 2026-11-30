@@ -38,6 +38,13 @@ This document serves as the project's engineering memory, recording mistakes, bu
 - **Symptom**: Noticeable route switching latency (800ms+ delay) and layout tearing when clicking between projects in the sidebar.
 - **Solution**: Streamed `WorkspaceShell` immediately from the server, delegating project synchronization to Convex's real-time WebSocket client (`useQuery`) with client-side caching and instant prefetching (`next/link`).
 
+### 1.6 Hard-Coding Paid Mistral Model Aliases in the AI Architect
+
+- **Mistake**: The AI architect hard-coded `mistral-medium-latest` / `mistral-large-latest` (and advertised them in the UI model picker and settings) as if every API key could call them.
+- **Symptom**: On a free Mistral account ("Free mode"), calls to those models returned HTTP 403 `This model is not available in your subscription tier`, so design generation silently degraded to the offline demo generator and spec generation burned a fallback round-trip on every request.
+- **Root Cause**: `-latest` aliases track the newest (often paid / subscription-gated) model version, and Mistral retires old versions (e.g. Small 3.2, Medium 3.1, Large 2.1 in 2026) without the codebase noticing. Mistral does not publish a per-model free-tier list; model availability is only visible on the account's Limits page.
+- **Solution**: Restricted `ALLOWED_MISTRAL_MODELS` to free-mode-capable Apache 2.0 models (`mistral-small-latest` → Mistral Small 4, `magistral-small-latest` → Magistral Small 1.2), made Magistral Small the spec-generation primary with Small 4 as the retry, added HTTP 404 (retired model) to `isMistralFallbackStatus`, and updated the UI pickers. Preventative pattern: when touching model IDs, re-verify against docs.mistral.ai; treat unknown `-latest` aliases as unverified and keep an in-code fallback chain (primary → small → offline) so retired IDs degrade instead of failing the task run.
+
 ---
 
 ## 2. Security & Authorization
@@ -331,3 +338,16 @@ This document serves as the project's engineering memory, recording mistakes, bu
 - **Symptom**: Tests threw `TypeError: Cannot read properties of undefined (reading 'clear')` because Node.js does not provide a default `window.localStorage` implementation.
 - **Root Cause**: Next.js App Router hooks that access browser storage must gracefully fall back when `typeof window === 'undefined'`, but unit tests asserting persistence need an in-memory mock when running in a Node.js test runner.
 - **Solution**: Created an in-memory `MockLocalStorage` implementation in `test/app-settings.test.ts` bound to `globalThis.localStorage` and `globalThis.window`.
+
+---
+
+## 16. Next.js 16 Cache Components & Prerendering
+
+### 16.1 Runtime Data (`auth()`, `params`, `usePathname()`) Outside `<Suspense>` with `cacheComponents: true`
+
+- **Mistake**: Calling `await auth()` at the top level of `app/page.tsx` and `app/editor/[roomId]/page.tsx`, and rendering client components using `usePathname()` (`GhostSignIn`, `GhostSignUp`) without `<Suspense>` while `cacheComponents: true` is enabled in `next.config.ts`.
+- **Symptom**: Next.js 16.4.6 threw `Blocking Route: Next.js encountered runtime data during prerendering` on `/` and `CLIENT_HOOK_DYNAMIC` prerender errors on `/sign-in/[[...sign-in]]` during `next build`.
+- **Root Cause**: With `cacheComponents: true`, Next.js requires all runtime request data (`cookies()`, `headers()`, `params`, `auth()`) and dynamic client URL hooks (`usePathname()`) to either be omitted from the static shell or wrapped inside a `<Suspense>` boundary.
+- **Solution**:
+  1. Removed server-side `await auth()` from `app/page.tsx` and read auth state on the client via `useAuth()` in `PricingSection` (matching `LandingNav`), keeping `/` 100% static.
+  2. Wrapped `<GhostSignIn />`, `<GhostSignUp />`, and `EditorRoomContent` (`await params` + `await auth()`) in `<Suspense>` boundaries so their routes prerender cleanly with Partial Prerendering (`◐`).

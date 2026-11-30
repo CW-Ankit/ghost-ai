@@ -298,5 +298,13 @@ export async function cascadeDeleteProject(
     await ctx.db.delete(spec._id)
   }
 
+  const notifications = await ctx.db
+    .query('notifications')
+    .withIndex('by_projectId', (q) => q.eq('projectId', projectId))
+    .take(500)
+  for (const notification of notifications) {
+    await ctx.db.delete(notification._id)
+  }
+
   await ctx.db.delete(projectId)
 }

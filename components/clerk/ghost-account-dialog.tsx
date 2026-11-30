@@ -35,6 +35,7 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog'
 import { EditorButton } from '@/components/editor/editor-button'
+import { GhostScrollArea } from '@/components/editor/ghost-scroll-area'
 import {
   extractClerkError,
   GhostAvatar,
@@ -191,9 +192,9 @@ export function GhostAccountDialog({
         firstName: firstName.trim() || undefined,
         lastName: lastName.trim() || undefined,
       })
-      toast.success('Profile updated successfully')
+      toast.success('Profile updated')
     } catch (err) {
-      toast.error(extractClerkError(err, 'Failed to update profile'))
+      toast.error(extractClerkError(err, 'Could not update profile'))
     } finally {
       setSavingProfile(false)
     }
@@ -208,7 +209,7 @@ export function GhostAccountDialog({
       await user.setProfileImage({ file })
       toast.success('Profile photo updated')
     } catch (err) {
-      toast.error(extractClerkError(err, 'Failed to upload profile photo'))
+      toast.error(extractClerkError(err, 'Could not upload photo'))
     } finally {
       setUpdatingAvatar(false)
     }
@@ -220,7 +221,7 @@ export function GhostAccountDialog({
       await user.setProfileImage({ file: null })
       toast.success('Profile photo removed')
     } catch (err) {
-      toast.error(extractClerkError(err, 'Failed to remove photo'))
+      toast.error(extractClerkError(err, 'Could not remove photo'))
     } finally {
       setUpdatingAvatar(false)
     }
@@ -238,7 +239,7 @@ export function GhostAccountDialog({
       })
       setCurrentPassword('')
       setNewPassword('')
-      toast.success('Password updated successfully')
+      toast.success('Password updated')
     } catch (err) {
       toast.error(extractClerkError(err, 'Could not update password'))
     } finally {
@@ -255,7 +256,7 @@ export function GhostAccountDialog({
       setSessions((prev) => prev.filter((s) => s.id !== sessionId))
       toast.success('Device session signed out')
     } catch (err) {
-      toast.error(extractClerkError(err, 'Failed to revoke session'))
+      toast.error(extractClerkError(err, 'Could not sign out device'))
     } finally {
       setRevokingId(null)
     }
@@ -269,7 +270,7 @@ export function GhostAccountDialog({
       onOpenChange(false)
       window.location.href = '/'
     } catch (err) {
-      toast.error(extractClerkError(err, 'Failed to delete account'))
+      toast.error(extractClerkError(err, 'Could not delete account'))
     } finally {
       setDeletingAccount(false)
     }
@@ -277,33 +278,32 @@ export function GhostAccountDialog({
 
   const navItems = [
     { id: 'profile' as const, label: 'Profile', icon: UserIcon },
-    { id: 'security' as const, label: 'Security & Devices', icon: Shield },
-    { id: 'canvas' as const, label: 'Canvas & Collaboration', icon: Palette },
+    { id: 'security' as const, label: 'Security', icon: Shield },
+    { id: 'canvas' as const, label: 'Canvas', icon: Palette },
     { id: 'ai' as const, label: 'AI Architect', icon: Bot },
-    { id: 'export' as const, label: 'Export & Assets', icon: Download },
-    { id: 'preferences' as const, label: 'Preferences & Audio', icon: Sliders },
+    { id: 'export' as const, label: 'Exports', icon: Download },
+    { id: 'preferences' as const, label: 'Interface & audio', icon: Sliders },
   ]
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
         showCloseButton
-        className="sm:max-w-[820px] max-w-[820px] h-[85vh] max-h-[660px] p-0 gap-0 overflow-hidden bg-[#0c1017] border border-white/[0.08] shadow-[0_24px_50px_-12px_rgba(0,0,0,0.9)]"
+        className="w-[calc(100vw-1.5rem)] sm:max-w-[960px] h-[min(88vh,760px)] p-0 gap-0 overflow-hidden bg-bg-base border border-surface-border shadow-2xl"
       >
-        <div className="flex h-full w-full overflow-hidden">
+        <div className="flex h-full w-full flex-col overflow-hidden sm:flex-row">
           {/* Left Navigation Sidebar */}
-          <aside className="w-56 shrink-0 border-r border-white/[0.06] bg-[#090d14] flex flex-col justify-between p-4">
-            <div className="space-y-4">
+          <aside className="flex shrink-0 flex-col justify-between border-b border-surface-border bg-bg-surface p-3 sm:w-52 sm:border-b-0 sm:border-r sm:p-4">
+            <div className="space-y-3 sm:space-y-6">
               {/* Account Branding / Summary */}
               <div>
-                <h2 className="text-sm font-semibold text-text-primary tracking-tight">Settings</h2>
-                <p className="text-[11px] text-text-muted mt-0.5">
-                  Account &amp; workspace preferences
-                </p>
+                <div className="text-[10px] font-medium uppercase tracking-[0.18em] text-text-muted">Ghost AI</div>
+                <h2 className="text-lg font-semibold text-copy-primary tracking-tight mt-1">Settings</h2>
+                <p className="text-xs text-copy-muted mt-1">Shape your workspace</p>
               </div>
 
               {/* Vertical Navigation Tabs */}
-              <nav role="tablist" aria-label="Settings categories" className="space-y-1">
+              <nav role="tablist" aria-label="Settings categories" className="flex gap-1.5 overflow-x-auto sm:flex-col sm:gap-1.5">
                 {navItems.map((item) => {
                   const Icon = item.icon
                   const isActive = activeTab === item.id
@@ -315,16 +315,16 @@ export function GhostAccountDialog({
                       aria-selected={isActive}
                       onClick={() => setActiveTab(item.id)}
                       className={cn(
-                        'w-full flex items-center gap-2.5 rounded-xl px-2.5 py-2 text-left text-xs font-medium transition-all cursor-pointer',
+                        'flex shrink-0 items-center gap-2 rounded-xl px-3 py-2.5 text-left text-xs font-medium transition-colors cursor-pointer sm:w-full sm:gap-3',
                         isActive
-                          ? 'bg-[linear-gradient(180deg,#182d3b_0%,#10202a_100%)] text-[#7ecbd4] shadow-[inset_0_1px_0_rgba(255,255,255,0.1),0_2px_8px_-2px_rgba(0,0,0,0.6)]'
-                          : 'text-text-secondary hover:text-text-primary hover:bg-white/[0.04]'
+                          ? 'bg-accent-dim text-brand'
+                          : 'text-copy-muted hover:text-copy-primary hover:bg-bg-elevated'
                       )}
                     >
                       <Icon
                         className={cn(
                           'h-4 w-4 shrink-0',
-                          isActive ? 'text-[#7ecbd4]' : 'text-text-muted'
+                          isActive ? 'text-brand' : 'text-copy-muted'
                         )}
                       />
                       <span className="truncate">{item.label}</span>
@@ -335,7 +335,7 @@ export function GhostAccountDialog({
             </div>
 
             {/* Current Signed-In Identity footer */}
-            <div className="pt-3 border-t border-white/[0.06] flex items-center gap-2.5">
+            <div className="hidden pt-4 border-t border-surface-border sm:flex sm:items-center sm:gap-2.5">
               <GhostAvatar
                 imageUrl={user.imageUrl}
                 hasImage={user.hasImage}
@@ -344,23 +344,29 @@ export function GhostAccountDialog({
                 shape="circle"
               />
               <div className="min-w-0 flex-1">
-                <div className="text-[11px] font-medium text-text-primary truncate">
+                <div className="text-xs font-medium text-copy-primary truncate">
                   {displayName}
                 </div>
-                <div className="text-[10px] text-text-muted truncate">{primaryEmail}</div>
+                <div className="text-[10px] text-copy-muted truncate">{primaryEmail}</div>
               </div>
             </div>
           </aside>
 
           {/* Right Main Content Pane */}
-          <main className="flex-1 min-w-0 h-full overflow-y-auto px-6 py-5 space-y-6">
+          <main className="min-h-0 min-w-0 flex-1 overflow-hidden">
+            <GhostScrollArea
+              orientation="vertical"
+              className="h-full"
+              viewportClassName="px-4 py-5 sm:px-7 sm:py-6"
+            >
+              <div className="space-y-6">
             {/* 1. PROFILE TAB */}
             {activeTab === 'profile' && (
               <div className="space-y-6 animate-in fade-in duration-150">
                 <div>
                   <h3 className="text-base font-semibold text-text-primary">Profile Details</h3>
                   <p className="text-xs text-text-muted mt-0.5">
-                    Manage your personal public identity and linked credentials.
+                    Manage your profile and linked accounts.
                   </p>
                 </div>
 
@@ -378,7 +384,7 @@ export function GhostAccountDialog({
                     <div>
                       <div className="text-xs font-medium text-text-primary">Profile Photo</div>
                       <div className="text-[11px] text-text-muted">
-                        Visible to live collaborators on canvas cursors
+                        Shown on collaborators&apos; cursors
                       </div>
                     </div>
                   </div>
@@ -594,7 +600,7 @@ export function GhostAccountDialog({
                     Security &amp; Devices
                   </h3>
                   <p className="text-xs text-text-muted mt-0.5">
-                    Protect your account credentials and monitor active sessions.
+                    Manage your password and active sessions.
                   </p>
                 </div>
 
@@ -865,7 +871,7 @@ export function GhostAccountDialog({
                     Canvas &amp; Collaboration
                   </h3>
                   <p className="text-xs text-text-muted mt-0.5">
-                    Customize peer live cursor presence, grid snapping, and visual theme.
+                    Set grid, theme, and cursor options.
                   </p>
                 </div>
 
@@ -880,11 +886,10 @@ export function GhostAccountDialog({
                     <div className="p-4 flex items-center justify-between gap-4">
                       <div>
                         <div className="text-xs font-medium text-text-primary">
-                          Show Profile Avatars on Cursors
+                          Cursor avatars
                         </div>
                         <div className="text-[11px] text-text-muted mt-0.5">
-                          Displays collaborator profile pictures directly on their live canvas
-                          pointers.
+                          Show collaborators&apos; profile photos by their cursors.
                         </div>
                       </div>
                       <label className="relative inline-flex items-center cursor-pointer">
@@ -902,10 +907,10 @@ export function GhostAccountDialog({
                     <div className="p-4 flex items-center justify-between gap-4">
                       <div>
                         <div className="text-xs font-medium text-text-primary">
-                          Show Collaborator Name Tags
+                          Cursor names
                         </div>
                         <div className="text-[11px] text-text-muted mt-0.5">
-                          Renders peer names alongside their live pointers.
+                          Show names beside cursors.
                         </div>
                       </div>
                       <label className="relative inline-flex items-center cursor-pointer">
@@ -923,11 +928,10 @@ export function GhostAccountDialog({
                     <div className="p-4 flex items-center justify-between gap-4">
                       <div>
                         <div className="text-xs font-medium text-text-primary">
-                          Canvas Presence Avatar Dock
+                          Presence avatars
                         </div>
                         <div className="text-[11px] text-text-muted mt-0.5">
-                          Displays floating avatars of active room participants in the canvas
-                          corner.
+                          Show active collaborators in the canvas corner.
                         </div>
                       </div>
                       <label className="relative inline-flex items-center cursor-pointer">
@@ -955,7 +959,7 @@ export function GhostAccountDialog({
                       <div>
                         <div className="text-xs font-medium text-text-primary">Snap to Grid</div>
                         <div className="text-[11px] text-text-muted mt-0.5">
-                          Align nodes and connectors cleanly to a 15px snap matrix.
+                          Align nodes to a 15 px grid.
                         </div>
                       </div>
                       <label className="relative inline-flex items-center cursor-pointer">
@@ -1138,8 +1142,7 @@ export function GhostAccountDialog({
                 <div>
                   <h3 className="text-base font-semibold text-text-primary">AI Architect</h3>
                   <p className="text-xs text-text-muted mt-0.5">
-                    Configure LLM reasoning engine, detail fidelity, and diagram generation
-                    behavior.
+                    Set the AI model and response detail.
                   </p>
                 </div>
 
@@ -1150,14 +1153,14 @@ export function GhostAccountDialog({
                     <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
                       {[
                         {
-                          id: 'mistral-large' as const,
-                          name: 'Mistral Large',
-                          desc: 'Deep architecture reasoning & multi-tier systems',
+                          id: 'mistral-small' as const,
+                          name: 'Mistral Small 4',
+                          desc: 'Fast free-tier generation & quick diagram edits',
                         },
                         {
-                          id: 'mistral-small' as const,
-                          name: 'Mistral Small',
-                          desc: 'High speed generation & quick diagram edits',
+                          id: 'magistral-small' as const,
+                          name: 'Magistral Small 1.2',
+                          desc: 'Deep free-tier reasoning for multi-tier systems',
                         },
                         {
                           id: 'gemini-flash' as const,
@@ -1275,7 +1278,7 @@ export function GhostAccountDialog({
                 <div>
                   <h3 className="text-base font-semibold text-text-primary">Export &amp; Assets</h3>
                   <p className="text-xs text-text-muted mt-0.5">
-                    Configure default export pixel density, background transparency, and markings.
+                    Set export quality and background.
                   </p>
                 </div>
 
@@ -1346,10 +1349,10 @@ export function GhostAccountDialog({
                   <div className="p-4 flex items-center justify-between gap-4">
                     <div>
                       <div className="text-xs font-medium text-text-primary">
-                        Include Ghost AI Watermark
+                        Add watermark
                       </div>
                       <div className="text-[11px] text-text-muted mt-0.5">
-                        Adds a discrete &quot;Designed with Ghost AI&quot; badge to exported PNGs.
+                        Add &quot;Designed with Ghost AI&quot; to PNG exports.
                       </div>
                     </div>
                     <label className="relative inline-flex items-center cursor-pointer">
@@ -1374,7 +1377,7 @@ export function GhostAccountDialog({
                     Preferences &amp; Audio
                   </h3>
                   <p className="text-xs text-text-muted mt-0.5">
-                    Fine-tune auditory feedback, tooltips, and interface density.
+                    Set sound and interface options.
                   </p>
                 </div>
 
@@ -1435,7 +1438,7 @@ export function GhostAccountDialog({
                     <div>
                       <div className="text-xs font-medium text-text-primary">Compact Toolbar</div>
                       <div className="text-[11px] text-text-muted mt-0.5">
-                        Decreases button padding on floating canvas toolbars.
+                        Reduce toolbar button spacing.
                       </div>
                     </div>
                     <label className="relative inline-flex items-center cursor-pointer">
@@ -1463,7 +1466,7 @@ export function GhostAccountDialog({
                           Clear Canvas Local Cache
                         </div>
                         <div className="text-[11px] text-text-muted mt-0.5">
-                          Removes offline drafts and cached canvas state from this browser.
+                          Removes drafts and cached canvas data from this browser.
                         </div>
                       </div>
                       <EditorButton
@@ -1486,7 +1489,7 @@ export function GhostAccountDialog({
                           Reset All Preferences
                         </div>
                         <div className="text-[11px] text-text-muted mt-0.5">
-                          Revert all canvas, cursor, AI, and interface options to factory defaults.
+                          Restore canvas, AI, and interface defaults.
                         </div>
                       </div>
                       <EditorButton
@@ -1495,7 +1498,7 @@ export function GhostAccountDialog({
                         size="xs"
                         onClick={() => {
                           resetSettings()
-                          toast.success('All settings reset to defaults')
+                          toast.success('Settings reset')
                         }}
                       >
                         <RotateCcw className="h-3.5 w-3.5" />
@@ -1506,6 +1509,8 @@ export function GhostAccountDialog({
                 </div>
               </div>
             )}
+              </div>
+            </GhostScrollArea>
           </main>
         </div>
       </DialogContent>

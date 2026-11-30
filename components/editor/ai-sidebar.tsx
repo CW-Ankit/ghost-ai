@@ -1,11 +1,8 @@
 'use client'
 
-import React, { useState, useRef, useEffect } from 'react'
+import React, { useState, useRef, useEffect, useCallback } from 'react'
 import {
-  Bot,
   X,
-  Send,
-  Sparkles,
   FileText,
   Download,
   Layers,
@@ -22,11 +19,24 @@ import {
   AlertTriangle,
   Loader2,
   Printer,
+  RotateCcw,
 } from 'lucide-react'
+import {
+  Attachment01Icon,
+  Cursor01Icon,
+  Layers01Icon,
+} from '@hugeicons/core-free-icons'
 import { EditorButton, editorButtonClass } from './editor-button'
-import { Textarea } from '@/components/ui/textarea'
+import { GhostScrollArea } from './ghost-scroll-area'
+import PromptBar, {
+  type PromptBarCommand,
+  type PromptBarModel,
+  type PromptBarSendDetail,
+  type PromptBarSource,
+} from './ai/prompt-bar'
+import StatusMark, { type StatusMarkStatus } from './ai/status-mark'
+import ThoughtLine from './ai/thought-line'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
-import { ScrollArea } from '@/components/ui/scroll-area'
 import {
   Dialog,
   DialogContent,
@@ -51,12 +61,20 @@ import ReactMarkdown from 'react-markdown'
 import { printSpecDocument } from '@/lib/print-spec'
 import { computeArchitectureDiffs } from '@/lib/ai-helpers'
 import { EmptyStateIllustration } from './empty-state-illustration'
+import { GhostArchitectIdle, GhostThinking } from '@/components/illustrations'
 
 interface AISidebarProps {
   isOpen: boolean
   onClose: () => void
   projectId?: string
   isReadOnly?: boolean
+}
+
+interface ToolStepItem {
+  id: string
+  tool: string
+  label: string
+  status: StatusMarkStatus
 }
 
 interface ChatMessage {
@@ -66,26 +84,69 @@ interface ChatMessage {
   timestamp: string
   isError?: boolean
   type?: 'initial' | 'refinement'
+  modelName?: string
+  effort?: string
+  elapsedSeconds?: number
+  steps?: ToolStepItem[]
+  diffStats?: { added: number; modified: number }
+  attachments?: string[]
 }
+
+const MISTRAL_MODELS: PromptBarModel[] = [
+  { key: 'mistral-small-latest', name: 'Mistral Small 4', tag: 'Fast' },
+  { key: 'magistral-small-latest', name: 'Magistral Small 1.2', tag: 'Deep' },
+]
+
+const EFFORT_LEVELS = ['Low', 'Medium', 'High', 'Extra', 'Max']
+
+const ARCHITECT_SOURCES: PromptBarSource[] = [
+  {
+    key: 'files',
+    name: 'Context file',
+    description: 'Attach .md, .txt, or .json brief',
+    icon: Attachment01Icon,
+    attach: true,
+  },
+  {
+    key: 'canvas',
+    name: 'Canvas',
+    description: 'Reference current diagram topology',
+    icon: Layers01Icon,
+  },
+  {
+    key: 'selection',
+    name: 'Selection',
+    description: 'Focus on selected nodes',
+    icon: Cursor01Icon,
+  },
+]
+
+const ARCHITECT_COMMANDS: PromptBarCommand[] = [
+  { key: 'architect', name: '/architect', description: 'Generate a new system diagram' },
+  { key: 'refine', name: '/refine', description: 'Modify or extend the current canvas' },
+  { key: 'layout', name: '/layout', description: 'Auto-arrange nodes cleanly' },
+  { key: 'annotate', name: '/annotate', description: 'Add tier headers & notes' },
+  { key: 'spec', name: '/spec', description: 'Generate a technical spec from canvas' },
+]
 
 const STARTER_PROMPTS = [
   {
     icon: Layers,
     label: 'Design an e-commerce backend',
     prompt:
-      'Design an e-commerce backend architecture with microservices, API Gateway, auth service, product catalog, payment processing, and Kafka event streaming.',
+      'Design an e-commerce backend architecture with API Gateway, Auth Service, Product Catalog, Payment Processing, and Kafka event streaming.',
   },
   {
     icon: Terminal,
-    label: 'Create a chat app architecture',
+    label: 'Create a real-time chat system',
     prompt:
       'Create a real-time chat app architecture using WebSockets, Redis pub/sub, message queue, and partitioned PostgreSQL storage.',
   },
   {
     icon: Cpu,
-    label: 'Build a CI/CD pipeline',
+    label: 'Build an AI RAG pipeline',
     prompt:
-      'Build an automated CI/CD pipeline architecture featuring GitHub Actions, Docker container builds, staging validation, and Kubernetes rolling deployment.',
+      'Build a production RAG pipeline with Ingestion Workers, Embedding Service, Vector DB, LLM Router, and Observability.',
   },
 ]
 
@@ -94,28 +155,32 @@ const REFINEMENT_PROMPTS = [
     icon: Layers,
     label: 'Add a Redis caching layer',
     prompt:
-      'Add a Redis caching layer in front of the database to speed up reads and manage session caching.',
+      'Add a Redis caching layer in front of the primary database to speed up reads and manage sessions.',
   },
   {
     icon: Terminal,
-    label: 'Add authentication service',
+    label: 'Add auth & rate limiting',
     prompt:
-      'Add a dedicated authentication and authorization service with JWT validation connected to the API gateway.',
+      'Add a dedicated Auth Service with JWT validation and rate limiting connected to the API Gateway.',
   },
   {
     icon: Cpu,
-    label: 'Add message queue & workers',
+    label: 'Auto-layout & add tier labels',
     prompt:
-      'Introduce an asynchronous message broker with background worker services for decouple long-running jobs.',
+      '/layout Arrange the current diagram cleanly and add tier header annotations.',
   },
 ]
 
+const nextId = (prefix: string) => `${prefix}-${Date.now()}`
+const nowPerf = () => performance.now()
+
 export function AISidebar({ isOpen, onClose, projectId, isReadOnly = false }: AISidebarProps) {
   const [messages, setMessages] = useState<ChatMessage[]>([])
-  const [inputPrompt, setInputPrompt] = useState('')
   const [activeTab, setActiveTab] = useState('architect')
   const [isGeneratingDesign, setIsGeneratingDesign] = useState(false)
   const [isGeneratingSpec, setIsGeneratingSpec] = useState(false)
+  const [liveSteps, setLiveSteps] = useState<string[]>([])
+  const [attachedContext, setAttachedContext] = useState<Record<string, string>>({})
   const [previewSpec, setPreviewSpec] = useState<{
     title: string
     content: string
@@ -124,20 +189,20 @@ export function AISidebar({ isOpen, onClose, projectId, isReadOnly = false }: AI
   const [isLoadingPreview, setIsLoadingPreview] = useState(false)
   const [copiedSpec, setCopiedSpec] = useState(false)
 
-  const textareaRef = useRef<HTMLTextAreaElement>(null)
   const messagesEndRef = useRef<HTMLDivElement>(null)
   const specMarkdownRef = useRef<HTMLDivElement>(null)
+  const fileInputRef = useRef<HTMLInputElement>(null)
+  const fileResolveRef = useRef<((files: string[]) => void) | null>(null)
+  const generationSeqRef = useRef(0)
 
   const { fitView } = useReactFlow()
   const updateMyPresence = useUpdateMyPresence()
   const others = useOthers()
 
-  // Track if any collaborator is running AI generation
   const thinkingCollaborator = others.find((other) => other.presence?.thinking)
   const isSomeoneElseThinking = Boolean(thinkingCollaborator)
   const collaboratorThinkingName = thinkingCollaborator?.info?.displayName || 'A collaborator'
 
-  // Convex actions and queries
   const generateDesignAction = useAction(api.ai.generateDesign)
   const generateSpecAction = useAction(api.ai.generateSpec)
   const removeSpecMutation = useMutation(api.specs.remove)
@@ -148,7 +213,6 @@ export function AISidebar({ isOpen, onClose, projectId, isReadOnly = false }: AI
       projectId ? { projectId: projectId as Id<'projects'> } : 'skip'
     ) || []
 
-  // Read current canvas elements from Liveblocks storage for spec generation
   const canvasElements = useStorage((root: any) => {
     const flow = root?.flow
     if (!flow) return { nodes: [], edges: [] }
@@ -170,7 +234,6 @@ export function AISidebar({ isOpen, onClose, projectId, isReadOnly = false }: AI
     return { nodes, edges }
   }) || { nodes: [], edges: [] }
 
-  // Liveblocks mutation to apply generated nodes and edges onto the canvas
   const applyGeneratedArchitecture = useLiveblocksMutation(
     ({ storage }, generated: { nodes: any[]; edges: any[] }) => {
       const flow = storage.get('flow') as any
@@ -199,7 +262,7 @@ export function AISidebar({ isOpen, onClose, projectId, isReadOnly = false }: AI
               sourceHandle: e.sourceHandle,
               targetHandle: e.targetHandle,
               type: e.type || 'canvasEdge',
-              markerEnd: e.markerEnd,
+              ...(e.markerEnd ? { markerEnd: e.markerEnd } : {}),
               data: new LiveObject((e.data || {}) as any),
             })
           )
@@ -213,8 +276,6 @@ export function AISidebar({ isOpen, onClose, projectId, isReadOnly = false }: AI
 
       if (nodesMap) {
         const incomingNodeIds = new Set(generated.nodes.map((n) => n.id))
-
-        // 1. Remove nodes no longer present in incoming graph
         const existingNodeKeys = Array.from(nodesMap.keys())
         for (const key of existingNodeKeys) {
           if (!incomingNodeIds.has(key)) {
@@ -222,19 +283,20 @@ export function AISidebar({ isOpen, onClose, projectId, isReadOnly = false }: AI
           }
         }
 
-        // 2. Patch existing nodes or insert new ones
         for (const node of generated.nodes) {
           const existing = nodesMap.get(node.id)
           if (existing) {
+            existing.set('type', node.type || 'canvasNode')
             existing.set('position', node.position)
             const dataObj = existing.get('data')
             if (dataObj) {
               dataObj.set('label', node.data.label)
               dataObj.set('shape', node.data.shape)
               dataObj.set('color', node.data.color)
-              if (node.data.diff !== undefined) {
-                dataObj.set('diff', node.data.diff)
-              }
+              if (node.data.fontSize !== undefined) dataObj.set('fontSize', node.data.fontSize)
+              if (node.data.borderStyle !== undefined) dataObj.set('borderStyle', node.data.borderStyle)
+              if (node.data.locked !== undefined) dataObj.set('locked', node.data.locked)
+              if (node.data.diff !== undefined) dataObj.set('diff', node.data.diff)
             } else {
               existing.set('data', new LiveObject(node.data as any))
             }
@@ -255,8 +317,6 @@ export function AISidebar({ isOpen, onClose, projectId, isReadOnly = false }: AI
 
       if (edgesMap) {
         const incomingEdgeIds = new Set(generated.edges.map((e) => e.id))
-
-        // 1. Remove edges no longer present in incoming graph
         const existingEdgeKeys = Array.from(edgesMap.keys())
         for (const key of existingEdgeKeys) {
           if (!incomingEdgeIds.has(key)) {
@@ -264,7 +324,6 @@ export function AISidebar({ isOpen, onClose, projectId, isReadOnly = false }: AI
           }
         }
 
-        // 2. Patch existing edges or insert new ones
         for (const edge of generated.edges) {
           const existing = edgesMap.get(edge.id)
           if (existing) {
@@ -272,9 +331,13 @@ export function AISidebar({ isOpen, onClose, projectId, isReadOnly = false }: AI
             existing.set('target', edge.target)
             existing.set('sourceHandle', edge.sourceHandle)
             existing.set('targetHandle', edge.targetHandle)
+            if (edge.markerEnd) existing.set('markerEnd', edge.markerEnd)
             const dataObj = existing.get('data')
             if (dataObj) {
               dataObj.set('label', edge.data?.label || '')
+              if (edge.data?.lineStyle !== undefined) dataObj.set('lineStyle', edge.data.lineStyle)
+              if (edge.data?.lineType !== undefined) dataObj.set('lineType', edge.data.lineType)
+              if (edge.data?.arrowType !== undefined) dataObj.set('arrowType', edge.data.arrowType)
             } else {
               existing.set('data', new LiveObject((edge.data || {}) as any))
             }
@@ -288,7 +351,7 @@ export function AISidebar({ isOpen, onClose, projectId, isReadOnly = false }: AI
                 sourceHandle: edge.sourceHandle,
                 targetHandle: edge.targetHandle,
                 type: edge.type || 'canvasEdge',
-                markerEnd: edge.markerEnd,
+                ...(edge.markerEnd ? { markerEnd: edge.markerEnd } : {}),
                 data: new LiveObject((edge.data || {}) as any),
               })
             )
@@ -299,7 +362,6 @@ export function AISidebar({ isOpen, onClose, projectId, isReadOnly = false }: AI
     []
   )
 
-  // Liveblocks mutation to clear ephemeral visual diff tags after inspection
   const clearDiffFlags = useLiveblocksMutation(({ storage }) => {
     const flow = storage.get('flow') as any
     const nodesMap = flow?.get('nodes')
@@ -313,82 +375,188 @@ export function AISidebar({ isOpen, onClose, projectId, isReadOnly = false }: AI
     }
   }, [])
 
-  // Auto-scroll chat to bottom
   useEffect(() => {
     if (messages.length > 0) {
       messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' })
     }
   }, [messages, isGeneratingDesign])
 
-  // Adjust textarea height dynamically
-  const handleInputChange = (e: React.ChangeEvent<HTMLTextAreaElement>) => {
-    setInputPrompt(e.target.value)
-    if (textareaRef.current) {
-      textareaRef.current.style.height = 'auto'
-      textareaRef.current.style.height = `${Math.min(Math.max(textareaRef.current.scrollHeight, 72), 160)}px`
-    }
-  }
+  const handleAttachFile = useCallback(() => {
+    return new Promise<string[]>((resolve) => {
+      fileResolveRef.current = resolve
+      fileInputRef.current?.click()
+    })
+  }, [])
 
-  const handleSendMessage = async (textToSend?: string) => {
-    if (isReadOnly) return
-    const content = (textToSend || inputPrompt).trim()
-    if (!content || isGeneratingDesign) return
-
-    if (!projectId) {
-      toast.error('Project not found. Please try reloading the page.')
+  const handleFileInputChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = Array.from(e.target.files || [])
+    e.target.value = ''
+    if (files.length === 0) {
+      fileResolveRef.current?.([])
+      fileResolveRef.current = null
       return
     }
 
+    const names: string[] = []
+    const nextContext: Record<string, string> = {}
+    for (const file of files.slice(0, 3)) {
+      try {
+        const text = await file.text()
+        names.push(file.name)
+        nextContext[file.name] = text.slice(0, 2000)
+      } catch {
+        // Ignore unreadable files
+      }
+    }
+    setAttachedContext((prev) => ({ ...prev, ...nextContext }))
+    fileResolveRef.current?.(names)
+    fileResolveRef.current = null
+  }
+
+  const handleStopGeneration = useCallback(() => {
+    generationSeqRef.current += 1
+    setIsGeneratingDesign(false)
+    setLiveSteps([])
+    updateMyPresence({ thinking: false })
+    toast.dismiss('generating-arch')
+    setMessages((prev) => [
+      ...prev,
+      {
+        id: `msg-stop-${Date.now()}`,
+        sender: 'assistant',
+        content: 'Generation stopped before applying changes to the canvas.',
+        timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+        steps: [
+          {
+            id: `cancelled-${Date.now()}`,
+            tool: 'abort',
+            label: 'Cancelled Mistral architect run',
+            status: 'cancelled',
+          },
+        ],
+      },
+    ])
+  }, [updateMyPresence])
+
+  const handleGenerateSpec = async (modelKey?: string, effort?: string) => {
+    if (isReadOnly) return
+    if (!projectId) {
+      toast.error('Project not found')
+      return
+    }
+
+    const { nodes, edges } = canvasElements
+    if (!nodes || nodes.length === 0) {
+      toast.error('Add a node before generating a spec.')
+      return
+    }
+
+    updateMyPresence({ thinking: true })
+    setIsGeneratingSpec(true)
+    toast.loading('Generating spec...', { id: 'spec-gen' })
+
+    try {
+      const result = await generateSpecAction({
+        projectId: projectId as Id<'projects'>,
+        nodes,
+        edges,
+        siteUrl: window.location.origin,
+        model: modelKey,
+        effort,
+      })
+
+      toast.dismiss('spec-gen')
+      toast.success(`Generated "${result.title}"`)
+      setActiveTab('specs')
+    } catch (error: any) {
+      toast.dismiss('spec-gen')
+      console.error('Spec generation failed:', error)
+      toast.error(error?.message || 'Failed to generate specification')
+    } finally {
+      setIsGeneratingSpec(false)
+      updateMyPresence({ thinking: false })
+    }
+  }
+
+  const handleSendMessage = async (
+    textToSend: string,
+    detail?: PromptBarSendDetail
+  ) => {
+    if (isReadOnly) return
+    const rawContent = textToSend.trim()
+    if (!rawContent || isGeneratingDesign) return
+
+    if (!projectId) {
+      toast.error('Project not found. Reload and try again.')
+      return
+    }
+
+    // Handle /spec slash command directly
+    if (rawContent.startsWith('/spec')) {
+      await handleGenerateSpec(detail?.model?.key, detail?.effort)
+      return
+    }
+
+    const attachmentNames = detail?.attachments || []
+    let enrichedPrompt = rawContent
+    if (attachmentNames.length > 0) {
+      const snippets = attachmentNames
+        .map((name) => (attachedContext[name] ? `[${name}]\n${attachedContext[name]}` : ''))
+        .filter(Boolean)
+      if (snippets.length > 0) {
+        enrichedPrompt = `${rawContent}\n\nATTACHED CONTEXT:\n${snippets.join('\n\n')}`
+      }
+    }
+
     const userMessage: ChatMessage = {
-      id: `msg-${Date.now()}`,
+      id: nextId('msg'),
       sender: 'user',
-      content,
+      content: rawContent,
       timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+      attachments: attachmentNames.length > 0 ? attachmentNames : undefined,
     }
 
     setMessages((prev) => [...prev, userMessage])
-    setInputPrompt('')
-
-    if (textareaRef.current) {
-      textareaRef.current.style.height = '72px'
-    }
 
     const hasExisting = Boolean(canvasElements.nodes && canvasElements.nodes.length > 0)
-
     const historyPayload = messages
       .filter((m) => !m.isError)
-      .slice(-6)
+      .slice(-4)
       .map((m) => ({
         role: m.sender === 'user' ? ('user' as const) : ('assistant' as const),
         content: m.content,
       }))
 
+    const seq = ++generationSeqRef.current
+    const startedAt = nowPerf()
+    setLiveSteps(
+      hasExisting
+        ? ['Inspecting existing canvas topology', 'Invoking Mistral canvas tools']
+        : ['Analyzing system requirements', 'Invoking Mistral canvas tools']
+    )
     updateMyPresence({ thinking: true })
     setIsGeneratingDesign(true)
 
     try {
-      toast.loading(
-        hasExisting
-          ? 'Refining architecture with Ghost AI...'
-          : 'Generating architecture graph with Ghost AI...',
-        { id: 'generating-arch' }
-      )
-
       const result = await generateDesignAction({
         projectId: projectId as Id<'projects'>,
-        prompt: content,
+        prompt: enrichedPrompt,
+        model: detail?.model?.key || 'mistral-small-latest',
+        effort: detail?.effort || 'Medium',
         currentNodes: hasExisting ? canvasElements.nodes : undefined,
         currentEdges: hasExisting ? canvasElements.edges : undefined,
         history: historyPayload.length > 0 ? historyPayload : undefined,
       })
 
-      toast.dismiss('generating-arch')
+      if (seq !== generationSeqRef.current) return
+
+      const elapsedSeconds = Number(((nowPerf() - startedAt) / 1000).toFixed(1))
 
       if (result && result.nodes && result.edges) {
-        // Compute visual architecture diffs
         const nodesWithDiff = computeArchitectureDiffs(canvasElements.nodes || [], result.nodes)
+        const addedCount = nodesWithDiff.filter((n) => n.data?.diff === 'added').length
+        const modifiedCount = nodesWithDiff.filter((n) => n.data?.diff === 'modified').length
 
-        // Apply nodes and edges to Liveblocks CRDT with in-place reconciliation
         applyGeneratedArchitecture({
           nodes: nodesWithDiff,
           edges: result.edges,
@@ -400,108 +568,61 @@ export function AISidebar({ isOpen, onClose, projectId, isReadOnly = false }: AI
           }, 12000)
         }
 
-        // Fit view after a slight delay to allow React Flow to layout
         setTimeout(() => {
           fitView({ duration: 500, padding: 0.2 })
         }, 150)
 
         const summaryText =
-          (result as any).summary ||
-          (hasExisting
-            ? `Updated architecture for "${content.length > 40 ? content.slice(0, 37) + '...' : content}"`
-            : `Generated architecture for "${content.length > 40 ? content.slice(0, 37) + '...' : content}"`)
+          (result as any).summary || (hasExisting ? 'Architecture updated' : 'Architecture generated')
+        const returnedSteps: ToolStepItem[] = Array.isArray((result as any).steps)
+          ? (result as any).steps
+          : []
 
         const assistantMessage: ChatMessage = {
-          id: `msg-resp-${Date.now()}`,
+          id: nextId('msg-resp'),
           sender: 'assistant',
-          content: `${summaryText}. Canvas now features ${result.nodes.length} components with ${result.edges.length} relationships.`,
+          content: summaryText,
           timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
           type: hasExisting ? 'refinement' : 'initial',
+          modelName: detail?.model?.name || 'Mistral Small',
+          effort: detail?.effort || 'Medium',
+          elapsedSeconds,
+          steps: returnedSteps,
+          diffStats: { added: addedCount, modified: modifiedCount },
         }
         setMessages((prev) => [...prev, assistantMessage])
-        toast.success(
-          hasExisting ? 'Architecture refined!' : 'Architecture generated successfully!'
-        )
+        toast.success(hasExisting ? 'Architecture updated' : 'Architecture generated')
       } else {
         throw new Error('Invalid response format from AI model')
       }
     } catch (error: any) {
-      toast.dismiss('generating-arch')
+      if (seq !== generationSeqRef.current) return
       console.error('AI Generation failed:', error)
       const errorMessage = error?.message || 'Failed to generate architecture'
       toast.error(errorMessage)
 
       const assistantError: ChatMessage = {
-        id: `msg-err-${Date.now()}`,
+        id: nextId('msg-err'),
         sender: 'assistant',
-        content: `Sorry, I couldn't generate the architecture: ${errorMessage}. If MISTRAL_API_KEY is not configured, please ensure it is added to your Convex environment via 'npx convex env set MISTRAL_API_KEY <your-key>'.`,
+        content: `Could not generate architecture. ${errorMessage}`,
         timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
         isError: true,
+        steps: [
+          {
+            id: nextId('err'),
+            tool: 'error',
+            label: 'Mistral tool execution failed',
+            status: 'failed',
+          },
+        ],
       }
       setMessages((prev) => [...prev, assistantError])
     } finally {
-      setIsGeneratingDesign(false)
-      updateMyPresence({ thinking: false })
-    }
-  }
-
-  const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
-    if (e.key === 'Enter' && !e.shiftKey) {
-      e.preventDefault()
-      handleSendMessage()
-    }
-  }
-
-  const handleSelectStarterChip = (prompt: string) => {
-    if (isReadOnly) return
-    setInputPrompt(prompt)
-    if (textareaRef.current) {
-      textareaRef.current.focus()
-      setTimeout(() => {
-        if (textareaRef.current) {
-          textareaRef.current.style.height = 'auto'
-          textareaRef.current.style.height = `${Math.min(Math.max(textareaRef.current.scrollHeight, 72), 160)}px`
-        }
-      }, 0)
-    }
-  }
-
-  const handleGenerateSpec = async () => {
-    if (isReadOnly) return
-    if (!projectId) {
-      toast.error('Project not found')
-      return
-    }
-
-    const { nodes, edges } = canvasElements
-    if (!nodes || nodes.length === 0) {
-      toast.error(
-        'Your canvas is empty. Add components or generate an architecture before creating a spec.'
-      )
-      return
-    }
-
-    updateMyPresence({ thinking: true })
-    setIsGeneratingSpec(true)
-    toast.loading('Analyzing canvas graph and writing specification...', { id: 'spec-gen' })
-
-    try {
-      const result = await generateSpecAction({
-        projectId: projectId as Id<'projects'>,
-        nodes,
-        edges,
-        siteUrl: window.location.origin,
-      })
-
-      toast.dismiss('spec-gen')
-      toast.success(`Generated "${result.title}"`)
-    } catch (error: any) {
-      toast.dismiss('spec-gen')
-      console.error('Spec generation failed:', error)
-      toast.error(error?.message || 'Failed to generate specification')
-    } finally {
-      setIsGeneratingSpec(false)
-      updateMyPresence({ thinking: false })
+      if (seq === generationSeqRef.current) {
+        setIsGeneratingDesign(false)
+        setLiveSteps([])
+        updateMyPresence({ thinking: false })
+      }
     }
   }
 
@@ -551,7 +672,7 @@ export function AISidebar({ isOpen, onClose, projectId, isReadOnly = false }: AI
       document.body.removeChild(link)
       toast.success('Download started')
     } catch {
-      toast.error('Failed to initiate download')
+      toast.error('Could not start download')
     }
   }
 
@@ -562,7 +683,7 @@ export function AISidebar({ isOpen, onClose, projectId, isReadOnly = false }: AI
       toast.success('Specification removed')
       if (previewSpec) setPreviewSpec(null)
     } catch (err: any) {
-      toast.error('Failed to delete spec: ' + err.message)
+      toast.error(`Could not delete spec. ${err.message}`)
     }
   }
 
@@ -584,63 +705,66 @@ export function AISidebar({ isOpen, onClose, projectId, isReadOnly = false }: AI
 
   return (
     <>
+      <input
+        ref={fileInputRef}
+        type="file"
+        accept=".md,.txt,.json,.yaml,.yml"
+        className="hidden"
+        onChange={handleFileInputChange}
+      />
+
       <aside
         className={cn(
-          'h-full bg-bg-surface/95 backdrop-blur-md border-l border-border-default shadow-2xl transition-all duration-300 ease-in-out overflow-hidden flex flex-col z-20 flex-shrink-0',
-          isOpen ? 'w-96' : 'w-0 border-l-0'
+          'h-full bg-bg-surface/95 backdrop-blur-xl shadow-2xl transition-all duration-300 ease-in-out overflow-hidden flex flex-col z-30 flex-shrink-0',
+          isOpen ? 'w-[420px]' : 'w-0'
         )}
         aria-label="AI Workspace"
       >
-        <div className="w-96 h-full flex flex-col overflow-hidden">
-          {/* Header */}
-          <div className="flex items-center justify-between px-4 py-3 border-b border-border-default flex-shrink-0">
-            <div className="flex items-center gap-2.5">
-              <div className="h-8 w-8 rounded-xl bg-accent-ai-dim border border-accent-ai/30 flex items-center justify-center flex-shrink-0 shadow-sm">
-                <Bot className="h-4 w-4 text-accent-ai-text" />
-              </div>
-              <div>
-                <h2 className="text-sm font-semibold text-text-primary leading-none font-heading">
-                  AI Workspace
-                </h2>
-                <p className="text-[11px] text-text-muted mt-1 leading-none">
-                  Your architecture co-pilot
-                </p>
-              </div>
-            </div>
-
-            <EditorButton
-              tone="socket"
-              size="icon"
-              onClick={onClose}
-              aria-label="Close AI workspace"
-            >
-              <X className="h-4 w-4" />
-            </EditorButton>
-          </div>
-
-          {/* Tab Navigation */}
-          <div className="flex-1 flex flex-col overflow-hidden p-3 pt-2">
-            <Tabs
-              value={activeTab}
-              onValueChange={setActiveTab}
-              className="flex-1 flex flex-col overflow-hidden"
-            >
-              <TabsList className="grid w-full grid-cols-2 bg-bg-subtle p-1 rounded-xl border border-border-subtle flex-shrink-0">
+        <div className="w-[420px] h-full flex flex-col overflow-hidden">
+          <Tabs
+            value={activeTab}
+            onValueChange={setActiveTab}
+            className="flex-1 flex flex-col overflow-hidden p-3"
+          >
+            {/* Header with Architect / Specs toggle & actions */}
+            <div className="flex items-center justify-between gap-2 pb-2 flex-shrink-0">
+              <TabsList className="grid grid-cols-2 bg-bg-subtle/80 p-1 rounded-xl flex-1">
                 <TabsTrigger
                   value="architect"
-                  className="gap-2 text-xs font-medium data-active:bg-bg-elevated data-active:text-text-primary data-active:shadow-sm"
+                  className="text-xs font-medium rounded-lg data-active:bg-bg-elevated data-active:text-text-primary data-active:shadow-sm"
                 >
-                  <Sparkles className="h-3.5 w-3.5 text-accent-ai-text" />
-                  AI Architect
+                  Architect
                 </TabsTrigger>
                 <TabsTrigger
                   value="specs"
-                  className="gap-2 text-xs font-medium data-active:bg-bg-elevated data-active:text-text-primary data-active:shadow-sm"
+                  className="text-xs font-medium rounded-lg data-active:bg-bg-elevated data-active:text-text-primary data-active:shadow-sm"
                 >
-                  <FileText className="h-3.5 w-3.5 text-accent-primary" />
-                  Specs {specs.length > 0 && `(${specs.length})`}
+                  Specs{specs.length > 0 ? ` (${specs.length})` : ''}
                 </TabsTrigger>
               </TabsList>
+
+              <div className="flex items-center gap-1 flex-shrink-0">
+                {messages.length > 0 && (
+                  <EditorButton
+                    tone="ghost3d"
+                    size="icon"
+                    onClick={() => setMessages([])}
+                    aria-label="Clear conversation"
+                    title="Clear conversation"
+                  >
+                    <RotateCcw className="h-3.5 w-3.5" />
+                  </EditorButton>
+                )}
+                <EditorButton
+                  tone="socket"
+                  size="icon"
+                  onClick={onClose}
+                  aria-label="Close AI workspace"
+                >
+                  <X className="h-4 w-4" />
+                </EditorButton>
+              </div>
+            </div>
 
               {/* AI Architect Tab Content */}
               <TabsContent
@@ -650,39 +774,42 @@ export function AISidebar({ isOpen, onClose, projectId, isReadOnly = false }: AI
                 {isReadOnly && (
                   <div className="flex items-center gap-2 p-2.5 mx-1 mb-2 rounded-xl bg-accent-primary-dim/60 border border-accent-primary/40 text-xs text-text-secondary select-none">
                     <Eye className="h-4 w-4 text-accent-primary shrink-0" />
-                    <span>View-only mode: feel free to peek around, but AI edits stay locked.</span>
+                    <span>View only. AI edits are disabled.</span>
                   </div>
                 )}
 
                 {isSomeoneElseThinking && (
-                  <div className="flex items-center gap-2 p-2.5 mx-1 mb-2 rounded-xl bg-accent-ai/10 border border-accent-ai/30 text-xs text-accent-ai-text animate-pulse select-none">
-                    <Loader2 className="h-4 w-4 animate-spin text-accent-ai shrink-0" />
-                    <span>{collaboratorThinkingName} is cooking up changes on the canvas...</span>
+                  <div className="flex items-center gap-2 px-2.5 py-1.5 mx-1 mb-2 rounded-xl bg-accent-ai/10 border border-accent-ai/30 text-xs text-accent-ai-text select-none">
+                    <GhostThinking width={36} theme="dark" className="shrink-0" />
+                    <span>{collaboratorThinkingName} is generating...</span>
                   </div>
                 )}
 
                 {/* Chat messages / Empty state */}
-                <div className="flex-1 overflow-y-auto pr-1 space-y-4">
-                  {messages.length === 0 ? (
+                <GhostScrollArea
+                  orientation="vertical"
+                  className="flex-1 min-h-0"
+                  viewportClassName="pr-1.5 space-y-4"
+                >
+                  {messages.length === 0 && !isGeneratingDesign ? (
                     <div className="h-full flex flex-col justify-between py-2">
-                      <div className="flex flex-col items-center text-center px-2 pt-4">
-                        <div className="h-14 w-14 rounded-2xl bg-accent-ai-dim border border-accent-ai/20 flex items-center justify-center mb-3 shadow-inner">
-                          <Bot className="h-7 w-7 text-accent-ai-text" />
+                      <div className="flex flex-col items-center text-center px-2 pt-2">
+                        <div className="mb-2 select-none">
+                          <GhostArchitectIdle size={136} theme="dark" />
                         </div>
                         <h3 className="text-sm font-semibold text-text-primary font-heading">
-                          Hey, I&apos;m Ghost AI
+                          Describe a system
                         </h3>
-                        <p className="text-xs text-text-muted mt-1 max-w-[260px] leading-relaxed">
-                          Tell me what you&apos;re building in plain English and I&apos;ll sketch
-                          the boxes, arrows, and trade-offs right onto your canvas.
+                        <p className="text-xs text-text-muted mt-1 max-w-[280px] leading-relaxed">
+                          Mistral uses canvas tools to build, wire, style, and layout your architecture.
                         </p>
                       </div>
 
                       <div className="space-y-2 mt-4">
                         <div className="text-[11px] font-medium text-text-faint uppercase tracking-wider px-1">
                           {canvasElements.nodes.length > 0
-                            ? 'Try riffing on this'
-                            : 'Need a spark?'}
+                            ? 'Refine this diagram'
+                            : 'Try a prompt'}
                         </div>
                         <div className="flex flex-col gap-2">
                           {(canvasElements.nodes.length > 0
@@ -695,10 +822,10 @@ export function AISidebar({ isOpen, onClose, projectId, isReadOnly = false }: AI
                                 key={idx}
                                 type="button"
                                 disabled={isReadOnly}
-                                onClick={() => handleSelectStarterChip(item.prompt)}
+                                onClick={() => handleSendMessage(item.prompt)}
                                 className={cn(
                                   editorButtonClass({ tone: 'surface', size: 'md' }),
-                                  'group h-auto w-full justify-between p-2.5 text-left text-xs font-normal whitespace-normal',
+                                  'group h-auto w-full justify-between p-2.5 text-left text-xs font-normal whitespace-normal rounded-xl',
                                   isReadOnly ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer'
                                 )}
                               >
@@ -718,128 +845,174 @@ export function AISidebar({ isOpen, onClose, projectId, isReadOnly = false }: AI
                       </div>
                     </div>
                   ) : (
-                    <div className="flex flex-col gap-3 py-2">
+                    <div className="flex flex-col gap-3.5 py-2">
                       {messages.map((msg) => (
                         <div
                           key={msg.id}
                           className={cn(
-                            'flex flex-col gap-1 max-w-[88%]',
-                            msg.sender === 'user' ? 'ml-auto items-end' : 'mr-auto items-start'
+                            'flex flex-col gap-1.5',
+                            msg.sender === 'user' ? 'ml-auto items-end max-w-[86%]' : 'mr-auto items-start w-full'
                           )}
                         >
-                          {msg.type && (
-                            <span
+                          {msg.sender === 'user' ? (
+                            <>
+                              <div className="rounded-2xl rounded-tr-sm px-3.5 py-2.5 text-xs leading-relaxed bg-accent-primary-dim text-text-primary">
+                                {msg.attachments && msg.attachments.length > 0 && (
+                                  <div className="flex flex-wrap gap-1 mb-1.5">
+                                    {msg.attachments.map((file) => (
+                                      <span
+                                        key={file}
+                                        className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-bg-surface/70 text-[10px] text-text-secondary"
+                                      >
+                                        <FileText className="h-2.5 w-2.5 text-accent-primary" />
+                                        {file}
+                                      </span>
+                                    ))}
+                                  </div>
+                                )}
+                                {msg.content}
+                              </div>
+                              <div className="text-[10px] text-text-faint px-1 flex items-center gap-1">
+                                <Clock className="h-2.5 w-2.5" />
+                                <span>{msg.timestamp}</span>
+                              </div>
+                            </>
+                          ) : (
+                            <div
                               className={cn(
-                                'text-[9px] px-2 py-0.5 rounded-full font-medium border inline-flex items-center gap-1 mb-0.5',
-                                msg.type === 'refinement'
-                                  ? 'bg-accent-ai-dim text-accent-ai-text border-accent-ai/30'
-                                  : 'bg-accent-primary-dim text-accent-primary border-accent-primary/30'
+                                'w-full rounded-2xl rounded-tl-sm px-2 py-2 text-xs leading-relaxed space-y-2.5',
+                                msg.isError
+                                  ? 'bg-state-error/10 px-3.5 py-3 text-state-error'
+                                  : 'bg-transparent text-text-secondary'
                               )}
                             >
-                              <Sparkles className="h-2.5 w-2.5" />
-                              {msg.type === 'refinement' ? 'Refined Graph' : 'Initial Architecture'}
-                            </span>
+                              {!msg.isError && (
+                                <ThoughtLine
+                                  working={false}
+                                  elapsed={msg.elapsedSeconds}
+                                  doneLabel="Architected in"
+                                  steps={msg.steps?.map((s) => s.label) || []}
+                                  collapsible
+                                  collapseOnSettle
+                                  glyph="sparkle"
+                                  glyphColor="var(--accent-ai-text)"
+                                  color="var(--text-secondary)"
+                                  fontSize={12}
+                                />
+                              )}
+
+                              <p className="text-xs text-text-primary leading-relaxed">
+                                {msg.content}
+                              </p>
+
+                              {msg.steps && msg.steps.length > 0 && (
+                                <div className="flex flex-col gap-1.5 pt-1">
+                                  {msg.steps.map((step) => (
+                                    <StatusMark
+                                      key={step.id}
+                                      status={step.status}
+                                      label={step.label}
+                                      size={14}
+                                      fontSize={11}
+                                      strike={false}
+                                      color="var(--text-muted)"
+                                      doneColor="var(--state-success)"
+                                      errorColor="var(--state-error)"
+                                    />
+                                  ))}
+                                </div>
+                              )}
+
+                              <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5 text-[10px] text-text-faint">
+                                <div className="flex items-center gap-1.5">
+                                  {msg.modelName && (
+                                    <span className="px-1.5 py-0.5 rounded-md bg-bg-subtle/70 text-text-muted">
+                                      {msg.modelName}
+                                    </span>
+                                  )}
+                                  {msg.effort && (
+                                    <span className="px-1.5 py-0.5 rounded-md bg-bg-subtle/70 text-text-muted">
+                                      {msg.effort}
+                                    </span>
+                                  )}
+                                  {msg.diffStats && (msg.diffStats.added > 0 || msg.diffStats.modified > 0) && (
+                                    <span className="px-1.5 py-0.5 rounded-md bg-accent-ai/15 text-accent-ai-text">
+                                      +{msg.diffStats.added} · ~{msg.diffStats.modified}
+                                    </span>
+                                  )}
+                                </div>
+                                <span className="flex items-center gap-1">
+                                  <Clock className="h-2.5 w-2.5" />
+                                  {msg.timestamp}
+                                </span>
+                              </div>
+                            </div>
                           )}
-                          <div
-                            className={cn(
-                              'rounded-2xl p-3 text-xs leading-relaxed shadow-sm',
-                              msg.sender === 'user'
-                                ? 'bg-accent-primary-dim border border-accent-primary/40 text-text-primary rounded-tr-sm'
-                                : msg.isError
-                                  ? 'bg-state-error/10 border border-state-error/30 text-state-error rounded-tl-sm'
-                                  : 'bg-bg-elevated border border-border-default text-text-secondary rounded-tl-sm'
-                            )}
-                          >
-                            {msg.content}
-                          </div>
-                          <div className="text-[10px] text-text-faint px-1 flex items-center gap-1">
-                            <Clock className="h-2.5 w-2.5" />
-                            <span>{msg.timestamp}</span>
-                          </div>
                         </div>
                       ))}
 
                       {isGeneratingDesign && (
-                        <div className="mr-auto items-start flex flex-col gap-1 max-w-[88%]">
-                          <div className="rounded-2xl p-3 text-xs bg-bg-elevated border border-accent-ai/40 text-accent-ai-text rounded-tl-sm flex items-center gap-2">
-                            <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                            <span>
-                              {canvasElements.nodes.length > 0
-                                ? 'Rearranging the boxes and wiring things up...'
-                                : 'Sketching out components and connections...'}
-                            </span>
-                          </div>
+                        <div className="w-full px-2 py-2 space-y-2.5">
+                          <ThoughtLine
+                            working
+                            steps={liveSteps}
+                            label="Architecting with Mistral…"
+                            glyph="sparkle"
+                            glyphColor="var(--accent-ai-text)"
+                            color="var(--text-primary)"
+                            fontSize={13}
+                            collapsible={false}
+                          />
+                          <StatusMark
+                            status="running"
+                            label="Executing canvas tools"
+                            size={15}
+                            fontSize={12}
+                            color="var(--accent-ai-text)"
+                          />
                         </div>
                       )}
 
                       <div ref={messagesEndRef} />
                     </div>
                   )}
-                </div>
+                </GhostScrollArea>
 
-                {/* Chat Input */}
-                <div className="mt-3 pt-2 border-t border-border-subtle flex-shrink-0">
-                  {canvasElements.nodes.length > 0 && (
-                    <div className="flex items-center gap-1.5 px-1 pb-1.5 text-[10px] text-accent-ai-text">
-                      <Sparkles className="h-3 w-3" />
-                      <span>
-                        Refining active canvas ({canvasElements.nodes.length} components,{' '}
-                        {canvasElements.edges.length} connections)
-                      </span>
+                {/* PromptBar Dock */}
+                <div className="mt-2 flex-shrink-0">
+                  {isReadOnly ? (
+                    <div className="rounded-2xl bg-bg-elevated p-3 text-xs text-text-muted">
+                      This room is view-only. Ask the owner for edit access to prompt AI Architect.
                     </div>
-                  )}
-                  <div className="relative rounded-xl bg-bg-elevated border border-border-default focus-within:border-accent-ai/60 focus-within:ring-1 focus-within:ring-accent-ai/40 transition-all p-2 flex flex-col gap-2 shadow-inner">
-                    <Textarea
-                      ref={textareaRef}
-                      value={inputPrompt}
-                      onChange={handleInputChange}
-                      onKeyDown={handleKeyDown}
+                  ) : (
+                    <PromptBar
                       placeholder={
-                        isReadOnly
-                          ? 'This room is view-only...'
-                          : isSomeoneElseThinking
-                            ? `${collaboratorThinkingName} is at the wheel...`
-                            : canvasElements.nodes.length > 0
-                              ? 'Tell Ghost AI what to tweak, add, or rip out...'
-                              : 'Describe what you want to build...'
+                        isSomeoneElseThinking
+                          ? `Waiting for ${collaboratorThinkingName}...`
+                          : canvasElements.nodes.length > 0
+                            ? 'Refine architecture or type / for tools...'
+                            : 'Describe the system you want to build...'
                       }
-                      disabled={isGeneratingDesign || isSomeoneElseThinking || isReadOnly}
-                      className="min-h-[72px] max-h-[160px] resize-none border-0 bg-transparent p-1 text-xs text-text-primary placeholder:text-text-muted focus-visible:ring-0 focus-visible:outline-none leading-relaxed disabled:opacity-50"
+                      sources={ARCHITECT_SOURCES}
+                      commands={ARCHITECT_COMMANDS}
+                      models={MISTRAL_MODELS}
+                      defaultModel="mistral-small-latest"
+                      efforts={EFFORT_LEVELS}
+                      defaultEffort="Medium"
+                      busy={isGeneratingDesign}
+                      onSend={handleSendMessage}
+                      onStop={handleStopGeneration}
+                      onAttach={handleAttachFile}
+                      background="var(--bg-elevated)"
+                      color="var(--text-primary)"
+                      menuBackground="var(--bg-subtle)"
+                      sparkColor="var(--accent-ai-text)"
+                      sparkBoost={1}
+                      width={396}
+                      radius={16}
+                      maxRows={5}
                     />
-                    <div className="flex items-center justify-between pt-1 border-t border-border-subtle/50">
-                      <span className="text-[10px] text-text-faint">
-                        <kbd className="px-1 py-0.5 rounded bg-bg-subtle text-text-muted font-mono text-[9px] border border-border-subtle">
-                          Enter
-                        </kbd>{' '}
-                        send •{' '}
-                        <kbd className="px-1 py-0.5 rounded bg-bg-subtle text-text-muted font-mono text-[9px] border border-border-subtle">
-                          Shift+Enter
-                        </kbd>{' '}
-                        newline
-                      </span>
-                      <EditorButton
-                        tone="ai"
-                        size="xs"
-                        onClick={() => handleSendMessage()}
-                        disabled={
-                          !inputPrompt.trim() ||
-                          isGeneratingDesign ||
-                          isSomeoneElseThinking ||
-                          isReadOnly
-                        }
-                        className="px-3"
-                      >
-                        {isGeneratingDesign ? (
-                          <Loader2 className="h-3 w-3 animate-spin" />
-                        ) : (
-                          <>
-                            <span>{canvasElements.nodes.length > 0 ? 'Refine' : 'Generate'}</span>
-                            <Send className="h-3 w-3" />
-                          </>
-                        )}
-                      </EditorButton>
-                    </div>
-                  </div>
+                  )}
                 </div>
               </TabsContent>
 
@@ -848,25 +1021,37 @@ export function AISidebar({ isOpen, onClose, projectId, isReadOnly = false }: AI
                 value="specs"
                 className="flex-1 flex flex-col overflow-hidden mt-3 p-0 data-active:flex"
               >
-                <ScrollArea className="flex-1 pr-1">
+                <GhostScrollArea
+                  orientation="vertical"
+                  className="flex-1 min-h-0"
+                  viewportClassName="pr-1.5"
+                >
                   <div className="space-y-4 py-1">
                     {/* Generate Spec Action */}
                     <div className="p-3.5 rounded-2xl bg-bg-subtle border border-border-subtle flex flex-col gap-3">
-                      <div>
-                        <h4 className="text-xs font-semibold text-text-primary font-heading flex items-center gap-1.5">
-                          <FileCode2 className="h-4 w-4 text-accent-primary" />
-                          Specification Generator
-                        </h4>
-                        <p className="text-[11px] text-text-muted mt-1 leading-relaxed">
-                          Turn whatever&apos;s on your canvas into a crisp Markdown spec you can
-                          preview, copy, or export.
-                        </p>
+                      <div className="flex items-start justify-between gap-2">
+                        <div>
+                          <h4 className="text-xs font-semibold text-text-primary font-heading flex items-center gap-1.5">
+                            <FileCode2 className="h-4 w-4 text-accent-primary" />
+                            Specification Generator
+                          </h4>
+                          <p className="text-[11px] text-text-muted mt-1 leading-relaxed">
+                            Synthesize a production Markdown spec from {canvasElements.nodes.length} canvas nodes.
+                          </p>
+                        </div>
+                        {isGeneratingSpec && (
+                          <StatusMark
+                            status="running"
+                            size={18}
+                            color="var(--accent-primary)"
+                          />
+                        )}
                       </div>
 
                       <EditorButton
                         tone="ai"
                         size="sm"
-                        onClick={handleGenerateSpec}
+                        onClick={() => handleGenerateSpec()}
                         disabled={
                           isGeneratingSpec ||
                           isSomeoneElseThinking ||
@@ -874,11 +1059,16 @@ export function AISidebar({ isOpen, onClose, projectId, isReadOnly = false }: AI
                           isReadOnly
                         }
                         className="w-full"
+                        title={
+                          isReadOnly
+                            ? 'You need edit access to generate a spec.'
+                            : `Generate a spec from ${canvasElements.nodes.length} nodes.`
+                        }
                       >
                         {isGeneratingSpec ? (
                           <>
                             <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                            <span>Drafting your spec...</span>
+                            <span>Drafting specification...</span>
                           </>
                         ) : isSomeoneElseThinking ? (
                           <>
@@ -886,24 +1076,14 @@ export function AISidebar({ isOpen, onClose, projectId, isReadOnly = false }: AI
                             <span>{collaboratorThinkingName} is generating...</span>
                           </>
                         ) : (
-                          <>
-                            <Sparkles className="h-3.5 w-3.5" />
-                            <span>
-                              {isReadOnly
-                                ? 'Spec Generation Locked (View Only)'
-                                : `Generate Spec (${canvasElements.nodes.length} nodes)`}
-                            </span>
-                          </>
+                          <span>{isReadOnly ? 'View only' : 'Generate spec'}</span>
                         )}
                       </EditorButton>
 
                       {canvasElements.nodes.length === 0 && (
                         <div className="flex items-center gap-1.5 text-[10px] text-state-warning">
                           <AlertTriangle className="h-3 w-3 flex-shrink-0" />
-                          <span>
-                            Drop at least one node on the board first so I have something to write
-                            about.
-                          </span>
+                          <span>Add a node before generating a spec.</span>
                         </div>
                       )}
                     </div>
@@ -911,9 +1091,9 @@ export function AISidebar({ isOpen, onClose, projectId, isReadOnly = false }: AI
                     {/* Generated Specs List */}
                     <div className="space-y-2">
                       <div className="text-[11px] font-medium text-text-faint uppercase tracking-wider px-1 flex items-center justify-between">
-                        <span>Generated Specs</span>
+                        <span>Specs</span>
                         <span className="text-[10px] lowercase font-normal">
-                          {specs.length} total
+                          {specs.length}
                         </span>
                       </div>
 
@@ -921,11 +1101,7 @@ export function AISidebar({ isOpen, onClose, projectId, isReadOnly = false }: AI
                         <div className="flex flex-col items-center justify-center text-center py-10 px-4">
                           <EmptyStateIllustration type="specs" className="mb-5" />
                           <p className="text-xs font-semibold text-text-primary">
-                            No specs written yet.
-                          </p>
-                          <p className="text-[11px] text-text-muted mt-1 max-w-[200px]">
-                            Hit &quot;Generate Spec&quot; above to turn your diagram into proper
-                            docs.
+                            No specs yet.
                           </p>
                         </div>
                       ) : (
@@ -962,6 +1138,7 @@ export function AISidebar({ isOpen, onClose, projectId, isReadOnly = false }: AI
                                     size="icon-sm"
                                     onClick={() => handleDeleteSpec(spec._id)}
                                     className="h-6 w-6 text-text-muted hover:text-state-error flex-shrink-0"
+                                    aria-label="Delete specification"
                                     title="Delete specification"
                                   >
                                     <Trash2 className="h-3 w-3" />
@@ -973,22 +1150,22 @@ export function AISidebar({ isOpen, onClose, projectId, isReadOnly = false }: AI
                               <div className="grid grid-cols-2 gap-2 pt-1 border-t border-border-subtle/50">
                                 <EditorButton
                                   tone="surface"
-                                  size="xs"
+                                  size="icon-md"
                                   onClick={() => handleOpenSpecPreview(spec)}
-                                  className="text-[11px] justify-center"
+                                  aria-label="View specification"
+                                  title="View specification"
                                 >
                                   <Eye className="h-3 w-3" />
-                                  <span>View Spec</span>
                                 </EditorButton>
 
                                 <EditorButton
                                   tone="primarySoft"
-                                  size="xs"
+                                  size="icon-md"
                                   onClick={() => handleDownloadSpec(spec)}
-                                  className="text-[11px] justify-center"
+                                  aria-label="Download specification"
+                                  title="Download specification"
                                 >
                                   <Download className="h-3 w-3" />
-                                  <span>Download</span>
                                 </EditorButton>
                               </div>
                             </div>
@@ -997,10 +1174,9 @@ export function AISidebar({ isOpen, onClose, projectId, isReadOnly = false }: AI
                       )}
                     </div>
                   </div>
-                </ScrollArea>
+                </GhostScrollArea>
               </TabsContent>
             </Tabs>
-          </div>
         </div>
       </aside>
 
@@ -1024,8 +1200,9 @@ export function AISidebar({ isOpen, onClose, projectId, isReadOnly = false }: AI
               <div className="flex flex-wrap items-center gap-2 shrink-0">
                 <EditorButton
                   tone="socket"
-                  size="sm"
+                  size="icon-md"
                   onClick={handleCopyMarkdown}
+                  aria-label={copiedSpec ? 'Copied Markdown' : 'Copy Markdown'}
                   title="Copy Markdown source to clipboard"
                 >
                   {copiedSpec ? (
@@ -1033,29 +1210,28 @@ export function AISidebar({ isOpen, onClose, projectId, isReadOnly = false }: AI
                   ) : (
                     <Copy className="h-3.5 w-3.5" />
                   )}
-                  <span>{copiedSpec ? 'Copied' : 'Copy'}</span>
                 </EditorButton>
 
                 {previewSpec && (
                   <>
                     <EditorButton
                       tone="socket"
-                      size="sm"
+                      size="icon-md"
                       onClick={handlePrintSpec}
+                      aria-label="Print or export PDF"
                       title="Export as PDF or print specification"
                     >
                       <Printer className="h-3.5 w-3.5" />
-                      <span>PDF / Print</span>
                     </EditorButton>
 
                     <EditorButton
                       tone="primarySoft"
-                      size="sm"
+                      size="icon-md"
                       onClick={() => handleDownloadSpec(previewSpec)}
+                      aria-label="Download Markdown file"
                       title="Download raw Markdown file"
                     >
                       <Download className="h-3.5 w-3.5" />
-                      <span>Download (.md)</span>
                     </EditorButton>
                   </>
                 )}
@@ -1063,11 +1239,15 @@ export function AISidebar({ isOpen, onClose, projectId, isReadOnly = false }: AI
             </div>
           </DialogHeader>
 
-          <div className="flex-1 min-h-0 overflow-y-auto py-2 pr-1">
+          <GhostScrollArea
+            orientation="vertical"
+            className="flex-1 min-h-0"
+            viewportClassName="py-2 pr-2"
+          >
             {isLoadingPreview ? (
               <div className="h-64 flex flex-col items-center justify-center gap-2 text-text-muted">
                 <Loader2 className="h-6 w-6 animate-spin text-accent-primary" />
-                <p className="text-xs">Fetching specification artifact...</p>
+                <p className="text-xs">Loading spec...</p>
               </div>
             ) : (
               <div
@@ -1078,7 +1258,7 @@ export function AISidebar({ isOpen, onClose, projectId, isReadOnly = false }: AI
                 <ReactMarkdown>{previewSpec?.content || ''}</ReactMarkdown>
               </div>
             )}
-          </div>
+          </GhostScrollArea>
         </DialogContent>
       </Dialog>
     </>

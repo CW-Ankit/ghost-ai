@@ -6,6 +6,7 @@ import { useOrganization, useOrganizationList, useUser } from '@clerk/nextjs'
 import { Check, ChevronsUpDown, Loader2, Plus, Settings } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { AnchoredPopup } from '@/components/editor/anchored-popup'
+import { GhostScrollArea } from '@/components/editor/ghost-scroll-area'
 import { extractClerkError, formatOrgRole, GhostAvatar } from './ghost-clerk-shared'
 import { EditorButton } from '@/components/editor/editor-button'
 import { GhostCreateOrgDialog, GhostOrgProfileDialog } from './ghost-org-dialogs'
@@ -34,7 +35,7 @@ export function GhostOrgSwitcher({ className }: { className?: string }) {
     return <div className="h-10 w-full rounded-xl bg-white/[0.04] animate-pulse" />
   }
 
-  const personalLabel = user?.fullName || user?.firstName || user?.username || 'Personal Studio'
+  const personalLabel = user?.fullName || user?.firstName || user?.username || 'Personal workspace'
   const activeName = organization ? organization.name : personalLabel
   const activeSubtitle = organization ? formatOrgRole(membership?.role) : 'Personal workspace'
   const orgMemberships = userMemberships.data || []
@@ -158,7 +159,7 @@ export function GhostOrgSwitcher({ className }: { className?: string }) {
               />
               <div className="min-w-0">
                 <div className="text-xs font-medium truncate">{personalLabel}</div>
-                <div className="text-[10px] text-text-muted">Personal Studio</div>
+                <div className="text-[10px] text-text-muted">Personal workspace</div>
               </div>
             </div>
             {switchingId === '__personal__' ? (
@@ -170,7 +171,12 @@ export function GhostOrgSwitcher({ className }: { className?: string }) {
 
           {/* Team Organizations */}
           {orgMemberships.length > 0 && (
-            <div className="max-h-48 overflow-y-auto space-y-0.5 pr-0.5">
+            <GhostScrollArea
+              orientation="vertical"
+              className="max-h-48"
+              viewportClassName="max-h-48 pr-1"
+            >
+              <div className="space-y-0.5">
               {orgMemberships.map((mem) => {
                 const org = mem.organization
                 const isCurrent = organization?.id === org.id
@@ -220,7 +226,8 @@ export function GhostOrgSwitcher({ className }: { className?: string }) {
                   Load more workspaces
                 </button>
               )}
-            </div>
+              </div>
+            </GhostScrollArea>
           )}
 
           {/* Pending Invites */}

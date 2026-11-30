@@ -1,14 +1,10 @@
-import { auth } from '@clerk/nextjs/server'
 import { BuiltWithMarquee } from '@/components/landing/built-with-marquee'
 import { FeaturesBento } from '@/components/landing/features-bento'
 import { HeroBackground } from '@/components/landing/hero-background'
 import { LandingNav } from '@/components/landing/landing-nav'
 import { PricingSection } from '@/components/landing/pricing-section'
 
-export default async function Home() {
-  const { userId } = await auth()
-  const isSignedIn = Boolean(userId)
-
+export default function Home() {
   return (
     <main className="relative min-h-screen w-full overflow-x-hidden bg-bg-base">
       <section
@@ -26,9 +22,9 @@ export default async function Home() {
 
       <BuiltWithMarquee />
 
-      <PricingSection isSignedIn={isSignedIn} />
+      <PricingSection />
 
-      <LandingNav initialSignedIn={isSignedIn} />
+      <LandingNav />
     </main>
   )
 }

@@ -2,6 +2,7 @@
 
 import type { ReactNode } from 'react'
 import Link from 'next/link'
+import { useAuth } from '@clerk/nextjs'
 import { Check, Rocket, Sparkles, Users } from 'lucide-react'
 import PixelCard from '@/components/pixel-card'
 import { cn } from '@/lib/utils'
@@ -30,7 +31,7 @@ const TIERS: PricingTier[] = [
   {
     id: 'starter',
     name: 'Starter',
-    tagline: 'For solo late-night builds',
+    tagline: 'For individuals',
     price: 0,
     ctaLabel: 'Open Studio',
     icon: <Sparkles className="h-5 w-5 text-text-primary" />,
@@ -47,7 +48,7 @@ const TIERS: PricingTier[] = [
   {
     id: 'pro',
     name: 'Pro',
-    tagline: 'For crews shipping fast',
+    tagline: 'For growing teams',
     price: 19,
     popular: true,
     featured: true,
@@ -66,7 +67,7 @@ const TIERS: PricingTier[] = [
   {
     id: 'team',
     name: 'Team',
-    tagline: 'For whole orgs & crews',
+    tagline: 'For organizations',
     price: 49,
     ctaLabel: 'Upgrade to Teams',
     icon: <Users className="h-5 w-5 text-text-primary" />,
@@ -86,8 +87,10 @@ interface PricingSectionProps {
   isSignedIn?: boolean
 }
 
-export function PricingSection({ isSignedIn = false }: PricingSectionProps) {
-  const ctaHref = isSignedIn ? '/editor' : '/sign-up'
+export function PricingSection({ isSignedIn: initialSignedIn = false }: PricingSectionProps) {
+  const { isLoaded, isSignedIn } = useAuth()
+  const showOpenStudio = isLoaded ? Boolean(isSignedIn) : initialSignedIn
+  const ctaHref = showOpenStudio ? '/editor' : '/sign-up'
 
   return (
     <section
@@ -100,10 +103,10 @@ export function PricingSection({ isSignedIn = false }: PricingSectionProps) {
           Pricing
         </p>
         <h2 className="font-heading text-3xl font-bold tracking-tight text-text-primary sm:text-4xl">
-          Pick a seat, start sketching.
+          Plans for every team.
         </h2>
         <p className="text-sm leading-relaxed text-text-secondary sm:text-base">
-          Free for solo late-night ideas. Ready whenever your whole engineering crew piles in.
+          Start free. Upgrade when your team needs more.
         </p>
       </div>
 

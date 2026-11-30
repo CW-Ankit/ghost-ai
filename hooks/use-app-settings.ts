@@ -6,7 +6,7 @@ export type GridStyle = 'dots' | 'lines' | 'crosses' | 'none'
 export type CanvasTheme = 'obsidian' | 'blueprint' | 'midnight'
 export type ConnectorStyle = 'bezier' | 'straight' | 'step'
 export type ArrowheadStyle = 'arrow' | 'open' | 'both' | 'none'
-export type AiModelPreference = 'mistral-large' | 'mistral-small' | 'gemini-flash'
+export type AiModelPreference = 'mistral-small' | 'magistral-small' | 'gemini-flash'
 export type AiDetailLevel = 'concise' | 'balanced' | 'comprehensive'
 export type ExportScale = 1 | 2 | 3
 export type ExportBackground = 'dark' | 'transparent'
@@ -62,7 +62,7 @@ export const DEFAULT_APP_SETTINGS: AppSettings = {
   autoPanOnSelect: false,
 
   // AI Architect Preferences
-  aiModel: 'mistral-large',
+  aiModel: 'mistral-small',
   aiDetailLevel: 'balanced',
   aiAutoFormat: true,
   aiStreamResponse: true,

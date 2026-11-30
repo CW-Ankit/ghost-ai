@@ -163,7 +163,7 @@ export function GhostEmptyState({
   const style = {
     ...PALETTES[theme],
     '--speed': speed,
-  } as React.CSSProperties
+  } as unknown as React.CSSProperties
 
   return (
     <svg
@@ -324,8 +324,6 @@ export function GhostEmptyState({
           strokeWidth="1.6"
         />
       </g>
-      ````
     </svg>
   )
 }
-;``

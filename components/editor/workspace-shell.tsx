@@ -72,7 +72,7 @@ function SaveStatusIndicator({ isReadOnly }: { isReadOnly?: boolean }) {
       onClick={() => triggerSave()}
       disabled={saveStatus === 'saving'}
       className={cn('px-2.5 text-xs', saveStatus === 'unsaved' && 'ring-1 ring-state-warning/50')}
-      title="Save Canvas to Blob Storage & Database"
+        title="Save canvas changes"
     >
       {saveStatus === 'saving' ? (
         <>
@@ -228,7 +228,7 @@ function WorkspaceShellInner({ children }: WorkspaceShellProps) {
     (template: CanvasTemplate) => {
       try {
         loadTemplate(template)
-        toast.success(`Loaded "${template.name}" template`)
+        toast.success(`Loaded ${template.name}`)
         setTimeout(() => {
           fitView({ duration: 400, padding: 0.2 })
         }, 100)
@@ -246,8 +246,8 @@ function WorkspaceShellInner({ children }: WorkspaceShellProps) {
     () => [
       {
         id: 'toggle-ai',
-        label: aiSidebarOpen ? 'Close AI Workspace' : 'Open AI Workspace',
-        description: 'Switch the Ghost AI panel on or off',
+        label: aiSidebarOpen ? 'Close AI tools' : 'Open AI tools',
+        description: 'Open or close the AI panel',
         keywords: ['ai', 'architect', 'spec', 'assistant'],
       },
       ...(!isReadOnly
@@ -255,27 +255,27 @@ function WorkspaceShellInner({ children }: WorkspaceShellProps) {
             {
               id: 'open-templates',
               label: 'Browse Starter Blueprints',
-              description: 'Drop in a prebuilt architecture template',
+              description: 'Create a project from a template',
               keywords: ['templates', 'blueprints', 'starter'],
             },
           ]
         : []),
       {
         id: 'open-share',
-        label: 'Invite Crew & Share Link',
-        description: 'Manage collaborators or public view link',
+        label: 'Share project',
+        description: 'Invite collaborators or copy a view-only link',
         keywords: ['share', 'invite', 'collaborators', 'link'],
       },
       {
         id: 'new-project',
-        label: 'Start a New Blueprint',
-        description: 'Create a fresh architecture canvas',
+        label: 'New project',
+        description: 'Create a project',
         keywords: ['new', 'create', 'project'],
       },
       {
         id: 'go-projects',
-        label: 'Back to Projects Dashboard',
-        description: 'Return to all workspace projects',
+        label: 'Projects',
+        description: 'Open all projects',
         keywords: ['dashboard', 'home', 'projects'],
       },
     ],
@@ -333,7 +333,7 @@ function WorkspaceShellInner({ children }: WorkspaceShellProps) {
         <div className="flex flex-col items-center gap-3">
           <Loader2 className="h-8 w-8 text-accent-primary animate-spin" />
           <p className="text-sm font-medium text-text-secondary">
-            Waking up the ghosts and wiring your canvas...
+            Loading project...
           </p>
         </div>
       </div>
@@ -391,7 +391,7 @@ function WorkspaceShellInner({ children }: WorkspaceShellProps) {
           }}
           quickActions={workspaceQuickActions}
           onRunQuickAction={handleQuickAction}
-          placeholder="Search nodes on board, projects, or commands..."
+          placeholder="Search canvas, projects, or commands..."
         />
       }
       actionsSlot={
@@ -401,45 +401,48 @@ function WorkspaceShellInner({ children }: WorkspaceShellProps) {
           {!isReadOnly && (
             <EditorButton
               tone="surface"
-              size="sm"
+              size="icon-md"
               onClick={() => setTemplatesModalOpen(true)}
               className="hover:text-accent-primary"
+              aria-label="Browse templates"
+              title="Browse templates"
             >
               <LayoutTemplate className="h-4 w-4" />
-              <span className="hidden md:inline">Templates</span>
             </EditorButton>
           )}
           <EditorButton
             tone="surface"
-            size="sm"
+            size="icon-md"
             onClick={handleExportPng}
             disabled={exportLoading}
-            title="Export canvas as PNG"
+            aria-label="Export canvas as PNG"
+            title="Download canvas as PNG"
           >
             {exportLoading ? (
               <Loader2 className="h-4 w-4 animate-spin" />
             ) : (
               <Download className="h-4 w-4" />
             )}
-            <span className="hidden md:inline">Export</span>
           </EditorButton>
           <EditorButton
             tone="surface"
-            size="sm"
+            size="icon-md"
             disabled={!project}
             onClick={() => project && actions.openShareDialog(project)}
+            aria-label="Share project"
+            title="Invite collaborators or manage link access"
           >
             <Share2 className="h-4 w-4" />
-            <span className="hidden md:inline">Share</span>
           </EditorButton>
           <EditorButton
             tone={aiSidebarOpen ? 'aiSoft' : 'surface'}
-            size="sm"
+            size="icon-md"
             onClick={() => setAiSidebarOpen(!aiSidebarOpen)}
             aria-pressed={aiSidebarOpen}
+            aria-label={aiSidebarOpen ? 'Close AI tools' : 'Open AI tools'}
+            title={aiSidebarOpen ? 'Close AI tools' : 'Open AI design and spec tools'}
           >
             <Bot className="h-4 w-4 text-accent-ai-text" />
-            <span className="hidden sm:inline">AI Workspace</span>
           </EditorButton>
         </div>
       }

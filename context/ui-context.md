@@ -38,6 +38,12 @@ Tailwind utility names map to these variables. Use `bg-base`, `bg-surface`, `tex
 
 Google Sans Flex is self-hosted locally via `next/font/local` (`app/fonts/GoogleSansFlex-Variable.woff2`), and JetBrains Mono is self-hosted via `@fontsource`, guaranteeing zero network waterfalls during compilation, maximum rendering crispness, antialiasing, and subpixel rendering.
 
+## Copy
+
+- Use short, direct labels and messages. Remove filler, metaphors, and repeated explanations.
+- Keep essential instructions visible. Put optional control details in hover tooltips when useful.
+- Use sentence case and plain language across the app.
+
 ## Border Radius
 
 Radius increases with surface depth — smaller for inner elements, larger for outer containers.

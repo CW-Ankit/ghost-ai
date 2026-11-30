@@ -3,12 +3,18 @@
 import React, { useMemo, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
+import { Select } from '@base-ui/react/select'
 import {
   Archive,
   ArrowUpRight,
+  ArrowUpDown,
+  Check,
+  ChevronDown,
   Clock,
   Folder,
+  Grid3X3,
   LayoutTemplate,
+  List,
   MoreVertical,
   Pencil,
   Pin,
@@ -18,8 +24,9 @@ import {
   Trash2,
   Users,
 } from 'lucide-react'
-import { EditorButton } from './editor-button'
+import { EditorButton, editorButtonClass } from './editor-button'
 import { AnchoredPopup } from './anchored-popup'
+import { GhostScrollArea } from './ghost-scroll-area'
 import { Checkbox } from '@/components/ui/checkbox'
 import { cn } from '@/lib/utils'
 import { CanvasPreview } from './project-dashboard/canvas-preview'
@@ -35,6 +42,15 @@ type ProjectWithMeta = Doc<'projects'> & {
   canManage?: boolean
   activeUsers?: number
 }
+
+type SortOption = 'recent' | 'oldest' | 'name-asc' | 'name-desc'
+
+const SORT_ITEMS: Array<{ value: SortOption; label: string }> = [
+  { value: 'recent', label: 'Recent' },
+  { value: 'oldest', label: 'Oldest' },
+  { value: 'name-asc', label: 'A–Z' },
+  { value: 'name-desc', label: 'Z–A' },
+] as const
 
 function formatRelativeTime(timestamp: number): string {
   const diffMs = Date.now() - timestamp
@@ -423,17 +439,17 @@ export function ProjectDashboard({
   searchQuery,
   setSearchQuery,
   sortBy,
-  setSortBy: _setSortBy,
+  setSortBy,
   viewMode,
-  setViewMode: _setViewMode,
+  setViewMode,
   actions,
 }: {
   onNewProject: () => void
   onBrowseTemplates?: () => void
   searchQuery: string
   setSearchQuery: (val: string) => void
-  sortBy: string
-  setSortBy: React.Dispatch<React.SetStateAction<'recent' | 'oldest' | 'name-asc' | 'name-desc'>>
+  sortBy: SortOption
+  setSortBy: React.Dispatch<React.SetStateAction<SortOption>>
   viewMode: 'grid' | 'list'
   setViewMode: (val: 'grid' | 'list') => void
   actions: ReturnType<typeof useProjectActions>
@@ -451,7 +467,11 @@ export function ProjectDashboard({
 
   if (projects === undefined) {
     return (
-      <div className="h-full w-full p-5 sm:p-8 space-y-6 overflow-y-auto">
+      <GhostScrollArea
+        orientation="vertical"
+        className="h-full w-full"
+        viewportClassName="p-5 sm:p-8 space-y-6"
+      >
         <div className="flex items-center justify-between">
           <div className="space-y-2">
             <div className="h-6 w-44 rounded-lg bg-white/[0.06] animate-pulse" />
@@ -471,7 +491,7 @@ export function ProjectDashboard({
             </div>
           ))}
         </div>
-      </div>
+      </GhostScrollArea>
     )
   }
 
@@ -522,12 +542,17 @@ export function ProjectDashboard({
   }
 
   return (
-    <div className="h-full w-full flex flex-col px-5 py-6 sm:px-8 sm:py-7 overflow-y-auto space-y-7">
+    <GhostScrollArea
+      orientation="vertical"
+      className="h-full w-full"
+      viewportClassName="px-5 py-6 sm:px-8 sm:py-7"
+    >
+      <div className="flex flex-col space-y-7">
       {/* Workspace Header & Segmented Switcher */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <h1 className="font-heading text-lg sm:text-xl font-semibold tracking-tight text-text-primary">
-            {isOrgMode ? 'Team Workspace' : 'Personal Studio'}
+            {isOrgMode ? 'Team workspace' : 'My workspace'}
           </h1>
           <p className="text-xs text-text-muted mt-0.5">
             {myProjects.length} {isOrgMode ? 'team' : 'owned'} blueprint
@@ -536,49 +561,121 @@ export function ProjectDashboard({
           </p>
         </div>
 
-        <div
-          role="tablist"
-          aria-label="Project collections"
-          className="inline-flex items-center gap-1 rounded-2xl bg-[#0e141c] border border-white/[0.07] p-1 w-full sm:w-fit"
-        >
-          <EditorButton
-            type="button"
-            role="tab"
-            aria-selected={activeTab === 'my-projects'}
-            tone={activeTab === 'my-projects' ? 'surface' : 'ghost3d'}
-            size="sm"
-            onClick={() => setActiveTab('my-projects')}
-            className="flex-1 sm:flex-initial px-3.5 text-xs"
+        <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:items-center">
+          <div
+            role="tablist"
+            aria-label="Project collections"
+            className="inline-flex items-center gap-1 rounded-2xl bg-[#0e141c] border border-white/[0.07] p-1 w-full sm:w-fit"
           >
-            <Folder
-              className={cn(
-                'h-3.5 w-3.5',
-                activeTab === 'my-projects' ? 'text-[#7ecbd4]' : 'text-text-muted'
-              )}
-            />
-            <span>{isOrgMode ? 'Team Projects' : 'My Projects'}</span>
-            <span className="ml-0.5 text-[11px] text-text-muted">{filteredMyProjects.length}</span>
-          </EditorButton>
-          <EditorButton
-            type="button"
-            role="tab"
-            aria-selected={activeTab === 'shared'}
-            tone={activeTab === 'shared' ? 'surface' : 'ghost3d'}
-            size="sm"
-            onClick={() => setActiveTab('shared')}
-            className="flex-1 sm:flex-initial px-3.5 text-xs"
-          >
-            <Users
-              className={cn(
-                'h-3.5 w-3.5',
-                activeTab === 'shared' ? 'text-[#7ecbd4]' : 'text-text-muted'
-              )}
-            />
-            <span>Shared</span>
-            <span className="ml-0.5 text-[11px] text-text-muted">
-              {filteredSharedProjects.length}
-            </span>
-          </EditorButton>
+            <EditorButton
+              type="button"
+              role="tab"
+              aria-selected={activeTab === 'my-projects'}
+              tone={activeTab === 'my-projects' ? 'surface' : 'ghost3d'}
+              size="sm"
+              onClick={() => setActiveTab('my-projects')}
+              className="flex-1 sm:flex-initial px-3.5 text-xs"
+            >
+              <Folder
+                className={cn(
+                  'h-3.5 w-3.5',
+                  activeTab === 'my-projects' ? 'text-[#7ecbd4]' : 'text-text-muted'
+                )}
+              />
+              <span>{isOrgMode ? 'Team Projects' : 'My Projects'}</span>
+              <span className="ml-0.5 text-[11px] text-text-muted">{filteredMyProjects.length}</span>
+            </EditorButton>
+            <EditorButton
+              type="button"
+              role="tab"
+              aria-selected={activeTab === 'shared'}
+              tone={activeTab === 'shared' ? 'surface' : 'ghost3d'}
+              size="sm"
+              onClick={() => setActiveTab('shared')}
+              className="flex-1 sm:flex-initial px-3.5 text-xs"
+            >
+              <Users
+                className={cn(
+                  'h-3.5 w-3.5',
+                  activeTab === 'shared' ? 'text-[#7ecbd4]' : 'text-text-muted'
+                )}
+              />
+              <span>Shared</span>
+              <span className="ml-0.5 text-[11px] text-text-muted">
+                {filteredSharedProjects.length}
+              </span>
+            </EditorButton>
+          </div>
+
+          <div className="flex items-center justify-end gap-2">
+            <div className="flex items-center gap-1 rounded-xl bg-black/25 p-1">
+              <EditorButton
+                tone={viewMode === 'grid' ? 'surface' : 'ghost3d'}
+                size="icon-sm"
+                onClick={() => setViewMode('grid')}
+                aria-label="Grid view"
+                title="Show projects as cards"
+                aria-pressed={viewMode === 'grid'}
+              >
+                <Grid3X3 className="h-3.5 w-3.5" />
+              </EditorButton>
+              <EditorButton
+                tone={viewMode === 'list' ? 'surface' : 'ghost3d'}
+                size="icon-sm"
+                onClick={() => setViewMode('list')}
+                aria-label="List view"
+                title="Show projects as a list"
+                aria-pressed={viewMode === 'list'}
+              >
+                <List className="h-3.5 w-3.5" />
+              </EditorButton>
+            </div>
+
+            <Select.Root
+              items={SORT_ITEMS}
+              value={sortBy}
+              onValueChange={(value) => {
+                if (value) setSortBy(value)
+              }}
+            >
+              <Select.Trigger
+                aria-label="Sort projects"
+                title="Change project order"
+                className={editorButtonClass({
+                  tone: 'surface',
+                  size: 'sm',
+                  className: 'px-2.5 text-xs text-text-secondary hover:text-text-primary gap-1.5',
+                })}
+              >
+                <ArrowUpDown className="h-3.5 w-3.5 text-text-muted" />
+                <Select.Value />
+                <Select.Icon className="text-text-muted">
+                  <ChevronDown className="h-3.5 w-3.5" />
+                </Select.Icon>
+              </Select.Trigger>
+
+              <Select.Portal>
+                <Select.Positioner sideOffset={8} align="end" className="z-[70]">
+                  <Select.Popup className="min-w-[168px] rounded-2xl bg-[#0e141c]/95 backdrop-blur-2xl border border-white/[0.08] p-1.5 shadow-[0_24px_64px_-12px_rgba(0,0,0,0.88),inset_0_1px_0_rgba(255,255,255,0.06)] outline-none transition-[opacity,transform] duration-150 data-[starting-style]:opacity-0 data-[starting-style]:-translate-y-1 data-[ending-style]:opacity-0 data-[ending-style]:-translate-y-1">
+                    <Select.List className="flex flex-col gap-0.5">
+                      {SORT_ITEMS.map((item) => (
+                        <Select.Item
+                          key={item.value}
+                          value={item.value}
+                          className="flex items-center justify-between gap-2 px-3 py-2 rounded-xl text-xs text-text-secondary cursor-pointer select-none outline-none transition-colors data-[highlighted]:bg-white/[0.08] data-[highlighted]:text-text-primary data-[selected]:text-text-primary data-[selected]:font-medium"
+                        >
+                          <Select.ItemText>{item.label}</Select.ItemText>
+                          <Select.ItemIndicator>
+                            <Check className="h-3.5 w-3.5 text-[#7ecbd4]" />
+                          </Select.ItemIndicator>
+                        </Select.Item>
+                      ))}
+                    </Select.List>
+                  </Select.Popup>
+                </Select.Positioner>
+              </Select.Portal>
+            </Select.Root>
+          </div>
         </div>
       </div>
 
@@ -587,7 +684,7 @@ export function ProjectDashboard({
         <section className="space-y-3">
           <h2 className="text-[11px] font-semibold text-text-muted uppercase tracking-[0.12em] flex items-center gap-2">
             <Clock className="h-3.5 w-3.5 text-[#7ecbd4]" />
-            <span>Fresh off the canvas</span>
+            <span>Recent projects</span>
           </h2>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
             {recentProjects.map((project) => (
@@ -622,28 +719,30 @@ export function ProjectDashboard({
 
       {/* Tag Filters */}
       {allTags.length > 0 && (
-        <div className="flex items-center gap-2 overflow-x-auto pb-1">
-          <span className="text-[11px] uppercase tracking-wider text-text-muted font-medium mr-1 shrink-0">
-            Tags
-          </span>
-          <EditorButton
-            tone={activeTag === null ? 'primarySoft' : 'socket'}
-            size="xs"
-            onClick={() => setActiveTag(null)}
-          >
-            All
-          </EditorButton>
-          {allTags.map((tag) => (
+        <GhostScrollArea orientation="horizontal" className="w-full" viewportClassName="pb-2">
+          <div className="flex items-center gap-2 w-max">
+            <span className="text-[11px] uppercase tracking-wider text-text-muted font-medium mr-1 shrink-0">
+              Tags
+            </span>
             <EditorButton
-              key={tag}
-              tone={activeTag === tag ? 'primarySoft' : 'socket'}
+              tone={activeTag === null ? 'primarySoft' : 'socket'}
               size="xs"
-              onClick={() => setActiveTag(activeTag === tag ? null : tag)}
+              onClick={() => setActiveTag(null)}
             >
-              #{tag}
+              All
             </EditorButton>
-          ))}
-        </div>
+            {allTags.map((tag) => (
+              <EditorButton
+                key={tag}
+                tone={activeTag === tag ? 'primarySoft' : 'socket'}
+                size="xs"
+                onClick={() => setActiveTag(activeTag === tag ? null : tag)}
+              >
+                #{tag}
+              </EditorButton>
+            ))}
+          </div>
+        </GhostScrollArea>
       )}
 
       {/* Bulk Action Floating Bar */}
@@ -670,7 +769,6 @@ export function ProjectDashboard({
               }}
               className="text-xs"
             >
-              <Archive className="h-3.5 w-3.5" />
               <span>Archive</span>
             </EditorButton>
             <EditorButton
@@ -682,7 +780,6 @@ export function ProjectDashboard({
               }}
               className="text-xs"
             >
-              <Trash2 className="h-3.5 w-3.5" />
               <span>Delete</span>
             </EditorButton>
           </div>
@@ -730,7 +827,7 @@ export function ProjectDashboard({
             {isFiltered ? (
               <>
                 <p className="text-sm font-semibold text-text-primary">
-                  No blueprints matched that filter.
+                  No projects found.
                 </p>
                 <p className="text-xs text-text-muted mt-1.5 max-w-sm">
                   Try another keyword, layer swatch, or reset active filters to see everything.
@@ -742,26 +839,24 @@ export function ProjectDashboard({
             ) : activeTab === 'shared' ? (
               <>
                 <p className="text-sm font-semibold text-text-primary">
-                  No invites in your inbox yet.
+                  No shared projects yet.
                 </p>
                 <p className="text-xs text-text-muted mt-1.5 max-w-sm">
-                  When someone shares a blueprint with you, it&apos;ll show up right here.
+                  Projects shared with you will appear here.
                 </p>
               </>
             ) : (
               <>
-                <p className="text-sm font-semibold text-text-primary">Spooky quiet in here.</p>
+                <p className="text-sm font-semibold text-text-primary">No projects yet</p>
                 <p className="text-xs text-text-muted mt-1.5 max-w-sm">
-                  Summon your first architecture diagram and let Ghost AI help wire the stack.
+                  Create a project or start from a template.
                 </p>
                 <div className="mt-5 flex flex-wrap items-center justify-center gap-2.5">
                   <EditorButton tone="primary" size="md" onClick={onNewProject}>
-                    <Plus className="h-4 w-4" />
-                    <span>New Project</span>
+                    <span>New project</span>
                   </EditorButton>
                   {onBrowseTemplates && (
                     <EditorButton tone="surface" size="md" onClick={onBrowseTemplates}>
-                      <LayoutTemplate className="h-4 w-4 text-[#7ecbd4]" />
                       <span>Browse Templates</span>
                     </EditorButton>
                   )}
@@ -771,6 +866,7 @@ export function ProjectDashboard({
           </div>
         )}
       </section>
-    </div>
+      </div>
+    </GhostScrollArea>
   )
 }

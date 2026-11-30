@@ -73,6 +73,7 @@ export default defineSchema({
       v.literal('failed')
     ),
     prompt: v.optional(v.string()),
+    initiatedByEmail: v.optional(v.string()),
     result: v.optional(v.any()),
     error: v.optional(v.string()),
     startedAt: v.number(),
@@ -90,6 +91,24 @@ export default defineSchema({
     status: v.union(v.literal('generating'), v.literal('ready'), v.literal('failed')),
     createdAt: v.number(),
   }).index('by_projectId', ['projectId']),
+
+  notifications: defineTable({
+    recipientEmail: v.string(),
+    type: v.union(
+      v.literal('collaborator_invited'),
+      v.literal('design_completed'),
+      v.literal('spec_completed'),
+      v.literal('ai_failed')
+    ),
+    title: v.string(),
+    message: v.string(),
+    projectId: v.optional(v.id('projects')),
+    roomId: v.optional(v.string()),
+    readAt: v.optional(v.number()),
+    createdAt: v.number(),
+  })
+    .index('by_recipientEmail_and_createdAt', ['recipientEmail', 'createdAt'])
+    .index('by_projectId', ['projectId']),
 
   templates: defineTable({
     slug: v.string(),

@@ -7,7 +7,7 @@
 | Framework        | Next.js 16 + TypeScript | Full-stack app with server/client boundaries                              |
 | UI               | Tailwind + shadcn/ui    | Component composition and styling                                         |
 | Auth             | Clerk                   | User identity and route protection                                        |
-| Database         | Convex                  | Relational metadata: projects, collaborators, specs, task runs, templates |
+| Database         | Convex                  | Relational metadata: projects, collaborators, specs, task runs, templates, notifications |
 | Canvas           | Liveblocks + React Flow | Real-time collaborative canvas, presence, and cursors                     |
 | Background tasks | Convex actions          | Durable AI generation workflows (design + spec)                           |
 | AI               | Mistral AI              | LLM-powered architecture and spec generation                              |
@@ -26,6 +26,7 @@
 - **Database**: metadata, ownership, relationships, and task run records (managed via Convex).
 - **Vercel Blob**: generated artifacts — canvas snapshots at `canvas/{projectId}.json` and specs at `specs/{projectId}/{specId}.md`.
 - Project records, spec records, and task run records belong in Convex.
+- Notification records belong in Convex, indexed by normalized recipient email and creation time; read state is per recipient.
 - Canvas content and Markdown output are stored in and retrieved from Vercel Blob.
 - The blob URL is stored in the database (`canvasJsonPath`, `filePath`) as the reference to the artifact.
 
@@ -48,6 +49,12 @@
 - Template data follows the same node/edge schema as user-created canvas content.
 
 ## AI Generation Model
+
+## Notifications
+
+- Notifications are persisted in Convex and addressed to normalized Clerk identity email addresses, matching the existing email-based collaborator model.
+- Collaborator invitations notify the invited address. AI design/spec terminal outcomes notify the initiating user and invited collaborators.
+- Authenticated users can only list and update notifications addressed to their verified identity email. The editor header exposes the unread count and a right-side notification panel.
 
 ### Design Generation
 

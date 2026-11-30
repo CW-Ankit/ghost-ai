@@ -160,6 +160,41 @@
   .font-mono {
     font-family: var(--font-mono);
   }
+
+  /* Custom scrollbar matching GhostScrollArea */
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: rgba(255, 255, 255, 0.14) transparent;
+  }
+
+  *::-webkit-scrollbar {
+    width: 10px;
+    height: 8px;
+  }
+
+  *::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  *::-webkit-scrollbar-thumb {
+    background-color: rgba(255, 255, 255, 0.14);
+    border-radius: 9999px;
+    border: 2px solid transparent;
+    background-clip: content-box;
+    transition: background-color 150ms ease;
+  }
+
+  *::-webkit-scrollbar-thumb:hover {
+    background-color: rgba(126, 203, 212, 0.45);
+  }
+
+  *::-webkit-scrollbar-thumb:active {
+    background-color: rgba(126, 203, 212, 0.6);
+  }
+
+  *::-webkit-scrollbar-corner {
+    background: transparent;
+  }
 }
 
 @keyframes marquee-scroll {

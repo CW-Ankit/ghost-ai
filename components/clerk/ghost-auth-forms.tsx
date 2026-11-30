@@ -511,7 +511,7 @@ export function GhostSignIn() {
                 required
                 value={identifier}
                 onChange={(e) => setIdentifier(e.target.value)}
-                placeholder="you@studio.dev or username"
+                placeholder="Email or username"
                 className={ghostAuthInputClass}
               />
             </div>
@@ -737,7 +737,7 @@ export function GhostSignIn() {
                   required
                   value={newPassword}
                   onChange={(e) => setNewPassword(e.target.value)}
-                  placeholder="Choose a strong password"
+                  placeholder="Create password"
                   className={cn(ghostAuthInputClass, 'pr-10')}
                 />
                 <button
@@ -999,7 +999,7 @@ export function GhostSignUp() {
       error={activeError}
       footer={
         <p className="text-xs text-text-muted">
-          Already have a studio pass?{' '}
+          Already have an account?{' '}
           <Link
             href="/sign-in"
             className="font-medium text-[#7ecbd4] hover:text-accent-primary transition-colors"
@@ -1034,7 +1034,7 @@ export function GhostSignUp() {
                 required
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                placeholder="you@studio.dev"
+                placeholder="Email address"
                 className={ghostAuthInputClass}
               />
             </div>
@@ -1078,7 +1078,7 @@ export function GhostSignUp() {
                   autoFocus
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
-                  placeholder="Create a strong password"
+                  placeholder="Create password"
                   className={cn(ghostAuthInputClass, 'pr-10')}
                 />
                 <button

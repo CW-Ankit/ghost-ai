@@ -30,6 +30,7 @@ function ShapeItem({ shape, icon, label }: ShapeItemProps) {
       size="icon-lg"
       draggable
       onDragStart={onDragStart}
+      aria-label={label}
       className="hover:text-accent-primary group relative"
       title={label}
     >

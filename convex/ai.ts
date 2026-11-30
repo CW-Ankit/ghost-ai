@@ -2,155 +2,32 @@ import { v, ConvexError } from 'convex/values'
 import { action } from './_generated/server'
 import { internal } from './_generated/api'
 import { Id } from './_generated/dataModel'
+import {
+  ARCHITECT_SYSTEM_PROMPT,
+  COMPACT_SPEC_SYSTEM_PROMPT,
+  MISTRAL_CANVAS_TOOLS,
+  executeCanvasToolCall,
+  getEffortConfig,
+  normalizeEdge,
+  normalizeNode,
+  serializeGraphCompact,
+  type CanvasToolStep,
+} from './lib/aiTools'
 
-const VALID_SHAPES = new Set(['rectangle', 'diamond', 'circle', 'pill', 'cylinder', 'hexagon'])
-const VALID_COLORS = new Set([
-  'default',
-  'blue',
-  'purple',
-  'orange',
-  'red',
-  'pink',
-  'green',
-  'teal',
+// Only models callable with a free Mistral API key ("Free mode"). Paid models
+// (mistral-medium-*, mistral-large-*) reject free keys with 403 "This model is
+// not available in your subscription tier". Verified against docs.mistral.ai
+// (Nov 2026): mistral-small-latest → Mistral Small 4, magistral-small-latest →
+// Magistral Small 1.2; both Apache 2.0 and both support function calling.
+const ALLOWED_MISTRAL_MODELS = new Set([
+  'mistral-small-latest',
+  'magistral-small-latest',
 ])
 
-function normalizeHandle(handle: string | undefined, kind: 'source' | 'target'): string {
-  const defaultSide = kind === 'source' ? 'bottom' : 'top'
-  if (!handle) return `${defaultSide}-${kind}`
-  if (handle.endsWith('-source') || handle.endsWith('-target')) return handle
-  if (handle === 'top' || handle === 'bottom' || handle === 'left' || handle === 'right') {
-    return `${handle}-${kind}`
-  }
-  return `${defaultSide}-${kind}`
+function resolveMistralModel(requested?: string, fallback = 'mistral-small-latest'): string {
+  if (requested && ALLOWED_MISTRAL_MODELS.has(requested)) return requested
+  return fallback
 }
-
-const DESIGN_SYSTEM_PROMPT = `You are Ghost AI, a system architecture design expert. Given a user's description of a system, generate a structured architecture diagram as a JSON object.
-
-OUTPUT FORMAT:
-Return ONLY a valid JSON object with this exact structure:
-{
-  "nodes": [
-    {
-      "id": "unique-id",
-      "label": "Node Label",
-      "shape": "rectangle|diamond|circle|pill|cylinder|hexagon",
-      "color": "default|blue|purple|orange|red|pink|green|teal",
-      "position": { "x": number, "y": number }
-    }
-  ],
-  "edges": [
-    {
-      "id": "unique-edge-id",
-      "source": "source-node-id",
-      "target": "target-node-id",
-      "sourceHandle": "bottom-source|top-source|left-source|right-source",
-      "targetHandle": "top-target|bottom-target|left-target|right-target",
-      "label": "optional edge label"
-    }
-  ]
-}
-
-SHAPE GUIDELINES:
-- "rectangle" — general-purpose services, components, modules
-- "diamond" — decision points, gateways, routers
-- "circle" — events, triggers, endpoints
-- "pill" — services, processes, microservices
-- "cylinder" — databases, storage, caches
-- "hexagon" — external systems, third-party APIs, boundaries
-
-COLOR GUIDELINES:
-- "default" (dark gray) — general nodes
-- "blue" — API layers, gateways, networking
-- "purple" — AI/ML services, processing
-- "orange" — messaging, queues, events
-- "red" — monitoring, alerting, error handling
-- "pink" — user-facing, frontend, UI
-- "green" — databases, storage, persistence
-- "teal" — infrastructure, DevOps, deployment
-
-LAYOUT RULES:
-- Position nodes in a logical flow (top-to-bottom or left-to-right)
-- Space nodes at least 250px apart horizontally and 150px apart vertically
-- Start the first node at position (100, 100)
-- Group related nodes together
-- Use edges to show data flow and dependencies
-- Prefer "bottom-source" to "top-target" for vertical flows
-- Prefer "right-source" to "left-target" for horizontal flows
-
-Generate a comprehensive but clear architecture. Aim for 6-15 nodes depending on complexity. Every node must have at least one edge connection.
-
-Return ONLY the JSON object, no markdown fences, no explanation.`
-
-const REFINEMENT_SYSTEM_PROMPT = `You are Ghost AI, a system architecture design expert. You are refining an EXISTING architecture diagram on the user's canvas based on their natural language instructions.
-
-TASK:
-Analyze the current canvas graph provided by the user, their recent chat history, and their latest prompt.
-Modify, extend, or refactor the architecture according to their prompt:
-- To ADD a component: add a new node with a descriptive unique ID, appropriate shape and color, and place it at logical unoccupied coordinates (space at least 250px horizontally or 150px vertically from connected nodes). Connect it to existing nodes with edges.
-- To MODIFY a component: update the label, color, or shape of the existing node while PRESERVING its existing "id".
-- To REMOVE a component: omit that node from the returned "nodes" list, and omit any connected edges.
-- To PRESERVE unchanged components: keep their exact existing "id", label, shape, color, and "position" coordinates intact.
-- If the user explicitly asks to "clear", "start over", or "create from scratch", you may generate a completely new architecture.
-
-OUTPUT FORMAT:
-Return ONLY a valid JSON object with this exact structure:
-{
-  "summary": "Short 1-sentence explanation of what you added, changed, or removed",
-  "nodes": [
-    {
-      "id": "existing-or-new-id",
-      "label": "Node Label",
-      "shape": "rectangle|diamond|circle|pill|cylinder|hexagon",
-      "color": "default|blue|purple|orange|red|pink|green|teal",
-      "position": { "x": number, "y": number }
-    }
-  ],
-  "edges": [
-    {
-      "id": "unique-edge-id",
-      "source": "source-node-id",
-      "target": "target-node-id",
-      "sourceHandle": "bottom-source|top-source|left-source|right-source",
-      "targetHandle": "top-target|bottom-target|left-target|right-target",
-      "label": "optional edge label"
-    }
-  ]
-}
-
-SHAPE GUIDELINES:
-- "rectangle" — general-purpose services, components, modules
-- "diamond" — decision points, gateways, routers
-- "circle" — events, triggers, endpoints
-- "pill" — services, processes, microservices
-- "cylinder" — databases, storage, caches
-- "hexagon" — external systems, third-party APIs, boundaries
-
-COLOR GUIDELINES:
-- "default" (dark gray) — general nodes
-- "blue" — API layers, gateways, networking
-- "purple" — AI/ML services, processing
-- "orange" — messaging, queues, events
-- "red" — monitoring, alerting, error handling
-- "pink" — user-facing, frontend, UI
-- "green" — databases, storage, persistence
-- "teal" — infrastructure, DevOps, deployment
-
-Return ONLY the JSON object, no markdown fences, no explanation.`
-
-const SPEC_SYSTEM_PROMPT = `You are Ghost AI, a technical specification writer. Given a system architecture graph (nodes and edges), generate a comprehensive Markdown technical specification document.
-
-The spec should include:
-
-1. **Executive Overview** — Brief summary of the system purpose and architecture style
-2. **System Components** — Detailed description of each component (node), its role, responsibilities, and technology recommendations
-3. **Data Flow & Integration** — How components connect (edges), data formats, protocols, and communication patterns
-4. **Infrastructure Requirements** — Deployment topology, scaling considerations, and resource estimates
-5. **Security Considerations** — Authentication, authorization, encryption, and network security
-6. **Non-Functional Requirements** — Performance targets, availability, monitoring, and observability
-
-Format the output as clean Markdown with proper headings, bullet points, and tables where appropriate.
-Do NOT include any JSON or code fences around the entire output. Return ONLY the Markdown content.`
 
 // Fallback offline architectures when MISTRAL_API_KEY is not set
 function generateOfflineArchitecture(
@@ -1095,17 +972,36 @@ ${edges
 `
 }
 
+interface MistralToolCall {
+  id: string
+  function: {
+    name: string
+    arguments: string
+  }
+}
+
+interface MistralChatResponse {
+  content: string
+  toolCalls: MistralToolCall[]
+}
+
 async function callMistralChat({
   model,
   messages,
-  temperature = 0.7,
+  temperature = 0.5,
+  maxTokens,
   responseFormat,
+  tools,
+  toolChoice,
 }: {
   model: string
   messages: Array<{ role: 'system' | 'user' | 'assistant'; content: string }>
   temperature?: number
+  maxTokens?: number
   responseFormat?: { type: 'json_object' }
-}): Promise<string> {
+  tools?: typeof MISTRAL_CANVAS_TOOLS
+  toolChoice?: 'auto' | 'any' | 'none'
+}): Promise<MistralChatResponse> {
   const apiKey = process.env.MISTRAL_API_KEY
   if (!apiKey) {
     throw new Error(
@@ -1113,19 +1009,21 @@ async function callMistralChat({
     )
   }
 
-  const payload: {
-    model: string
-    messages: Array<{ role: 'system' | 'user' | 'assistant'; content: string }>
-    temperature: number
-    response_format?: { type: 'json_object' }
-  } = {
+  const payload: Record<string, unknown> = {
     model,
     messages,
     temperature,
   }
 
+  if (typeof maxTokens === 'number') {
+    payload.max_tokens = maxTokens
+  }
   if (responseFormat) {
     payload.response_format = responseFormat
+  }
+  if (tools && tools.length > 0) {
+    payload.tools = tools
+    payload.tool_choice = toolChoice || 'auto'
   }
 
   const res = await fetch('https://api.mistral.ai/v1/chat/completions', {
@@ -1145,22 +1043,27 @@ async function callMistralChat({
   }
 
   const data = await res.json()
-  const content = data.choices?.[0]?.message?.content
-  if (typeof content !== 'string' || !content.trim()) {
+  const msg = data.choices?.[0]?.message
+  const content = typeof msg?.content === 'string' ? msg.content.trim() : ''
+  const toolCalls: MistralToolCall[] = Array.isArray(msg?.tool_calls) ? msg.tool_calls : []
+
+  if (!content && toolCalls.length === 0) {
     throw new Error('Mistral AI returned an empty response')
   }
 
-  return content.trim()
+  return { content, toolCalls }
 }
 
 function isMistralFallbackStatus(error: unknown): boolean {
   const status = (error as { statusCode?: number } | null)?.statusCode
-  if (status === 401 || status === 402 || status === 403 || status === 429) return true
+  // 404 covers retired model aliases; the free tier also rejects paid models with 403.
+  if (status === 401 || status === 402 || status === 403 || status === 404 || status === 429) return true
   const msg = error instanceof Error ? error.message : String(error)
   return (
     msg.includes('Mistral API error (401)') ||
     msg.includes('Mistral API error (402)') ||
     msg.includes('Mistral API error (403)') ||
+    msg.includes('Mistral API error (404)') ||
     msg.includes('Mistral API error (429)')
   )
 }
@@ -1169,6 +1072,8 @@ export const generateDesign = action({
   args: {
     projectId: v.id('projects'),
     prompt: v.string(),
+    model: v.optional(v.string()),
+    effort: v.optional(v.string()),
     currentNodes: v.optional(v.array(v.any())),
     currentEdges: v.optional(v.array(v.any())),
     history: v.optional(
@@ -1197,7 +1102,11 @@ export const generateDesign = action({
       projectId: args.projectId,
       type: 'design',
       prompt: cleanPrompt,
+      initiatedByEmail: (await ctx.auth.getUserIdentity())?.email,
     })
+
+    const selectedModel = resolveMistralModel(args.model, 'mistral-small-latest')
+    const effortConfig = getEffortConfig(args.effort)
 
     try {
       await ctx.runMutation(internal.taskRuns.patchTaskRun, {
@@ -1209,6 +1118,7 @@ export const generateDesign = action({
       let nodes: any[] = []
       let edges: any[] = []
       let summary = ''
+      let steps: CanvasToolStep[] = []
 
       if (!process.env.MISTRAL_API_KEY) {
         const offlineResult = generateOfflineArchitecture(
@@ -1219,107 +1129,139 @@ export const generateDesign = action({
         nodes = offlineResult.nodes
         edges = offlineResult.edges
         summary = offlineResult.summary
+        steps = [
+          {
+            id: 'offline-1',
+            tool: hasExistingNodes ? 'update_nodes' : 'set_architecture',
+            label: hasExistingNodes
+              ? `Refined canvas (${nodes.length} nodes)`
+              : `Synthesized ${nodes.length} nodes & ${edges.length} edges`,
+            status: 'done',
+          },
+        ]
       } else {
-        const systemPrompt = hasExistingNodes ? REFINEMENT_SYSTEM_PROMPT : DESIGN_SYSTEM_PROMPT
-
         const messages: Array<{ role: 'system' | 'user' | 'assistant'; content: string }> = [
           {
             role: 'system',
-            content: systemPrompt,
+            content: ARCHITECT_SYSTEM_PROMPT,
           },
         ]
 
         if (hasExistingNodes) {
-          const existingGraphText = serializeGraphForRefinement(
-            args.currentNodes!,
-            args.currentEdges || []
-          )
+          const compactGraph = serializeGraphCompact(args.currentNodes!, args.currentEdges || [])
           messages.push({
             role: 'user',
-            content: `Current Canvas Architecture:\n${existingGraphText}`,
-          })
-          messages.push({
-            role: 'assistant',
-            content:
-              'I understand the current system design and will refine, extend, or modify it according to your instructions while preserving unchanged components.',
+            content: `CANVAS:\n${compactGraph}`,
           })
         }
 
         if (args.history && args.history.length > 0) {
-          for (const msg of args.history.slice(-6)) {
+          for (const msg of args.history.slice(-4)) {
             if (msg.content && msg.content.trim()) {
               messages.push({
                 role: msg.role,
-                content: msg.content.trim(),
+                content: msg.content.trim().slice(0, 240),
               })
             }
           }
         }
 
+        const userInstruction = effortConfig.detailHint
+          ? `${cleanPrompt}\n[Guidance: ${effortConfig.detailHint}]`
+          : cleanPrompt
+
         messages.push({
           role: 'user',
-          content: cleanPrompt,
+          content: userInstruction,
         })
 
         try {
-          const text = await callMistralChat({
-            model: 'mistral-small-latest',
-            responseFormat: { type: 'json_object' },
+          const response = await callMistralChat({
+            model: selectedModel,
             messages,
-            temperature: 0.7,
+            temperature: effortConfig.temperature,
+            maxTokens: effortConfig.maxTokens,
+            tools: MISTRAL_CANVAS_TOOLS,
+            toolChoice: 'auto',
           })
 
-          let jsonText = text
-          if (jsonText.startsWith('```')) {
-            jsonText = jsonText.replace(/^```(?:json)?\n?/, '').replace(/\n?```$/, '')
+          let workingState = {
+            nodes: hasExistingNodes ? [...args.currentNodes!] : [],
+            edges: hasExistingNodes ? [...(args.currentEdges || [])] : [],
           }
 
-          const parsed = JSON.parse(jsonText)
+          if (response.toolCalls.length > 0) {
+            const summaries: string[] = []
+            response.toolCalls.forEach((tc, idx) => {
+              const executed = executeCanvasToolCall(
+                workingState,
+                tc.function.name,
+                tc.function.arguments,
+                idx
+              )
+              workingState = executed.state
+              steps.push(executed.step)
+              if (executed.summary) summaries.push(executed.summary)
+            })
+            nodes = workingState.nodes
+            edges = workingState.edges
+            summary =
+              response.content ||
+              summaries[0] ||
+              steps.map((s) => s.label).join('. ')
+          } else if (response.content) {
+            // Try JSON fallback first in case the model returned raw JSON instead of tool calls
+            let jsonText = response.content
+            if (jsonText.startsWith('```')) {
+              jsonText = jsonText.replace(/^```(?:json)?\n?/, '').replace(/\n?```$/, '')
+            }
 
-          if (!parsed.nodes || !Array.isArray(parsed.nodes)) {
-            throw new Error('AI response missing nodes array')
+            let parsed: any = null
+            if (jsonText.trim().startsWith('{')) {
+              try {
+                parsed = JSON.parse(jsonText)
+              } catch {
+                parsed = null
+              }
+            }
+
+            if (parsed && Array.isArray(parsed.nodes) && Array.isArray(parsed.edges)) {
+              nodes = parsed.nodes.map((node: any, index: number) => normalizeNode(node, index))
+              edges = parsed.edges.map((edge: any, index: number) => normalizeEdge(edge, index))
+              summary =
+                parsed.summary ||
+                (hasExistingNodes
+                  ? 'Updated canvas architecture'
+                  : 'Generated initial system architecture')
+              steps = [
+                {
+                  id: 'json-fallback',
+                  tool: 'set_architecture',
+                  label: `Applied ${nodes.length} nodes & ${edges.length} edges`,
+                  status: 'done',
+                },
+              ]
+            } else {
+              // Conversational response (e.g. "what can you do?" or explaining the diagram)
+              nodes = workingState.nodes
+              edges = workingState.edges
+              summary = response.content
+              steps = [
+                {
+                  id: 'chat-reply',
+                  tool: 'respond',
+                  label: 'Answered without modifying canvas',
+                  status: 'done',
+                },
+              ]
+            }
           }
-          if (!parsed.edges || !Array.isArray(parsed.edges)) {
-            throw new Error('AI response missing edges array')
-          }
-
-          summary =
-            parsed.summary ||
-            (hasExistingNodes
-              ? 'Updated canvas architecture'
-              : 'Generated initial system architecture')
-
-          nodes = parsed.nodes.map((node: any, index: number) => ({
-            id: node.id || `node-${index}-${Date.now()}`,
-            type: 'canvasNode',
-            position: node.position || {
-              x: 100 + (index % 4) * 300,
-              y: 100 + Math.floor(index / 4) * 200,
-            },
-            data: {
-              label: node.label || 'Untitled',
-              shape: VALID_SHAPES.has(node.shape) ? node.shape : 'rectangle',
-              color: VALID_COLORS.has(node.color) ? node.color : 'default',
-            },
-          }))
-
-          edges = parsed.edges.map((edge: any, index: number) => ({
-            id: edge.id || `edge-${index}-${Date.now()}`,
-            source: edge.source,
-            target: edge.target,
-            sourceHandle: normalizeHandle(edge.sourceHandle, 'source'),
-            targetHandle: normalizeHandle(edge.targetHandle, 'target'),
-            type: 'canvasEdge',
-            markerEnd: { type: 'arrowclosed' },
-            data: {
-              label: edge.label || '',
-            },
-          }))
         } catch (mistralErr) {
           if (!isMistralFallbackStatus(mistralErr)) throw mistralErr
+          const errMsg = mistralErr instanceof Error ? mistralErr.message : String(mistralErr)
           console.warn(
             'Mistral API unavailable, falling back to offline design generator:',
-            mistralErr
+            errMsg
           )
           const offlineResult = generateOfflineArchitecture(
             cleanPrompt,
@@ -1328,17 +1270,28 @@ export const generateDesign = action({
           )
           nodes = offlineResult.nodes
           edges = offlineResult.edges
-          summary = offlineResult.summary
+          summary = offlineResult.summary.replace(
+            /Note: Configure MISTRAL_API_KEY.*$/,
+            `Mistral API returned an error (${errMsg}). Used local fallback.`
+          )
+          steps = [
+            {
+              id: 'offline-fallback',
+              tool: 'set_architecture',
+              label: `Fallback: ${nodes.length} nodes & ${edges.length} edges`,
+              status: 'done',
+            },
+          ]
         }
       }
 
       await ctx.runMutation(internal.taskRuns.patchTaskRun, {
         taskRunId,
         status: 'completed',
-        result: { nodes, edges, summary },
+        result: { nodes, edges, summary, steps, model: selectedModel },
       })
 
-      return { taskRunId, nodes, edges, summary }
+      return { taskRunId, nodes, edges, summary, steps, model: selectedModel }
     } catch (error: any) {
       await ctx.runMutation(internal.taskRuns.patchTaskRun, {
         taskRunId,
@@ -1350,36 +1303,14 @@ export const generateDesign = action({
   },
 })
 
-function serializeGraphForRefinement(nodes: any[], edges: any[]): string {
-  const simplifiedNodes = nodes.map((n: any) => ({
-    id: n.id,
-    label: n.data?.label || n.label || 'Untitled',
-    shape: n.data?.shape || 'rectangle',
-    color: n.data?.color || 'default',
-    position: {
-      x: Math.round(n.position?.x ?? 0),
-      y: Math.round(n.position?.y ?? 0),
-    },
-  }))
-
-  const simplifiedEdges = edges.map((e: any) => ({
-    id: e.id,
-    source: e.source,
-    target: e.target,
-    sourceHandle: e.sourceHandle || 'bottom-source',
-    targetHandle: e.targetHandle || 'top-target',
-    label: e.data?.label || e.label || '',
-  }))
-
-  return JSON.stringify({ nodes: simplifiedNodes, edges: simplifiedEdges }, null, 2)
-}
-
 export const generateSpec = action({
   args: {
     projectId: v.id('projects'),
     nodes: v.array(v.any()),
     edges: v.array(v.any()),
     siteUrl: v.string(),
+    model: v.optional(v.string()),
+    effort: v.optional(v.string()),
   },
   handler: async (ctx, args) => {
     if (!args.nodes || args.nodes.length === 0) {
@@ -1397,7 +1328,11 @@ export const generateSpec = action({
       projectId: args.projectId,
       type: 'spec',
       prompt: 'Generate technical specification from canvas graph',
+      initiatedByEmail: (await ctx.auth.getUserIdentity())?.email,
     })
+
+    const primaryModel = resolveMistralModel(args.model, 'magistral-small-latest')
+    const effortConfig = getEffortConfig(args.effort)
 
     try {
       await ctx.runMutation(internal.taskRuns.patchTaskRun, {
@@ -1409,41 +1344,45 @@ export const generateSpec = action({
       if (!process.env.MISTRAL_API_KEY) {
         markdown = generateOfflineSpecMarkdown(args.nodes, args.edges)
       } else {
-        const graphDescription = serializeGraphForLLM(args.nodes, args.edges)
+        const graphDescription = serializeGraphCompact(args.nodes, args.edges)
 
         try {
-          markdown = await callMistralChat({
-            model: 'mistral-large-latest',
+          const res = await callMistralChat({
+            model: primaryModel,
             messages: [
               {
                 role: 'system',
-                content: SPEC_SYSTEM_PROMPT,
+                content: COMPACT_SPEC_SYSTEM_PROMPT,
               },
               {
                 role: 'user',
-                content: `Architecture Graph:\n${graphDescription}`,
+                content: `GRAPH:\n${graphDescription}`,
               },
             ],
-            temperature: 0.5,
+            temperature: 0.45,
+            maxTokens: Math.max(2048, effortConfig.maxTokens),
           })
+          markdown = res.content
         } catch (largeErr) {
           if (!isMistralFallbackStatus(largeErr)) throw largeErr
-          // Retry with mistral-small-latest if mistral-large-latest is restricted on the account tier
+          // Retry with mistral-small-latest if the reasoning model is restricted or unavailable on the account tier
           try {
-            markdown = await callMistralChat({
+            const res = await callMistralChat({
               model: 'mistral-small-latest',
               messages: [
                 {
                   role: 'system',
-                  content: SPEC_SYSTEM_PROMPT,
+                  content: COMPACT_SPEC_SYSTEM_PROMPT,
                 },
                 {
                   role: 'user',
-                  content: `Architecture Graph:\n${graphDescription}`,
+                  content: `GRAPH:\n${graphDescription}`,
                 },
               ],
-              temperature: 0.5,
+              temperature: 0.45,
+              maxTokens: Math.max(2048, effortConfig.maxTokens),
             })
+            markdown = res.content
           } catch (smallErr) {
             if (!isMistralFallbackStatus(smallErr)) throw smallErr
             console.warn(
@@ -1516,23 +1455,6 @@ export const generateSpec = action({
     }
   },
 })
-
-function serializeGraphForLLM(nodes: any[], edges: any[]): string {
-  const nodeLines = nodes.map((n: any) => {
-    const label = n.data?.label || n.label || 'Untitled'
-    const shape = n.data?.shape || 'rectangle'
-    const color = n.data?.color || 'default'
-    return `- [${shape.toUpperCase()}] "${label}" (color: ${color}, id: ${n.id})`
-  })
-
-  const edgeLines = edges.map((e: any) => {
-    const label = e.data?.label || e.label || ''
-    const labelStr = label ? ` — "${label}"` : ''
-    return `- ${e.source} -> ${e.target}${labelStr}`
-  })
-
-  return `NODES:\n${nodeLines.join('\n')}\n\nCONNECTIONS:\n${edgeLines.join('\n')}`
-}
 
 function extractSpecTitle(markdown: string): string {
   const match = markdown.match(/^#\s+(.+)$/m)

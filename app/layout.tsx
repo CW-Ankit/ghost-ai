@@ -17,7 +17,7 @@ const googleSansFlex = localFont({
 
 export const metadata: Metadata = {
   title: 'GHOST AI — Collaborative Architecture Canvas',
-  description: 'Next-generation AI architecture design and collaborative canvas',
+  description: 'Design system architectures together with AI.',
 }
 
 export default function RootLayout({

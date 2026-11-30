@@ -1,8 +1,9 @@
 'use client'
 
 import React, { useEffect } from 'react'
-import { ShieldAlert, RefreshCw, AlertTriangle, ArrowRight } from 'lucide-react'
+import { RefreshCw } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { GhostErrorTripped, GhostShieldBlocked } from '@/components/illustrations'
 
 export default function GlobalError({
   error,
@@ -24,17 +25,16 @@ export default function GlobalError({
     return (
       <div className="min-h-screen bg-bg-base text-text-primary flex items-center justify-center p-6 selection:bg-accent-primary/20">
         <div className="max-w-md w-full bg-bg-surface border border-border-default rounded-3xl p-8 shadow-2xl flex flex-col items-center text-center">
-          <div className="h-16 w-16 rounded-2xl bg-state-warning/10 border border-state-warning/30 text-state-warning flex items-center justify-center mb-5">
-            <ShieldAlert className="h-8 w-8" />
+          <div className="select-none mb-3">
+            <GhostShieldBlocked size={160} theme="dark" />
           </div>
 
           <h1 className="text-xl font-semibold font-heading text-text-primary mb-2">
-            Your ad-blocker is gatekeeping login
+            Sign-in script blocked
           </h1>
 
           <p className="text-xs text-text-secondary leading-relaxed mb-6">
-            Looks like <strong>Brave Shields</strong>, <strong>uBlock Origin</strong>, or a privacy
-            extension is blocking Clerk&apos;s auth script (
+            Your browser may be blocking the sign-in script (
             <code className="font-mono text-accent-primary bg-bg-elevated px-1.5 py-0.5 rounded text-[11px]">
               *.clerk.accounts.dev
             </code>
@@ -43,18 +43,17 @@ export default function GlobalError({
 
           <div className="w-full bg-bg-elevated/70 border border-border-subtle rounded-2xl p-4 text-left text-xs space-y-2.5 mb-6 text-text-secondary">
             <div className="font-semibold text-text-primary flex items-center gap-1.5">
-              <span>Quick Fix:</span>
+              <span>How to fix it</span>
             </div>
             <ol className="list-decimal pl-4 space-y-1.5 text-[11.5px] leading-relaxed text-text-muted">
               <li>
-                Click the <strong className="text-text-primary">Brave Shields (lion icon)</strong>{' '}
-                or ad-blocker icon in your browser address bar.
+                Open your browser&apos;s ad blocker.
               </li>
               <li>
-                Toggle Shields <strong className="text-state-warning">OFF</strong> for{' '}
+                Allow this site in the blocker for{' '}
                 <span className="font-mono text-text-primary">localhost:3000</span>.
               </li>
-              <li>Click the button below to reload the page.</li>
+              <li>Reload this page.</li>
             </ol>
           </div>
 
@@ -83,16 +82,16 @@ export default function GlobalError({
   return (
     <div className="min-h-screen bg-bg-base text-text-primary flex items-center justify-center p-6">
       <div className="max-w-md w-full bg-bg-surface border border-border-default rounded-3xl p-8 shadow-2xl flex flex-col items-center text-center">
-        <div className="h-14 w-14 rounded-2xl bg-state-error/10 border border-state-error/30 text-state-error flex items-center justify-center mb-4">
-          <AlertTriangle className="h-7 w-7" />
+        <div className="select-none mb-2">
+          <GhostErrorTripped size={160} theme="dark" accent="red" />
         </div>
 
         <h1 className="text-lg font-semibold font-heading text-text-primary mb-2">
-          Well, that wasn&apos;t supposed to happen.
+          Something went wrong
         </h1>
 
-        <p className="text-xs text-text-muted mb-6 leading-relaxed max-w-sm">
-          {error.message || 'Something tripped on a wire back here. Give it another shot.'}
+        <p title={error.message} className="text-xs text-text-muted mb-6 leading-relaxed max-w-sm">
+          Try again. If the problem continues, reload the page.
         </p>
 
         <Button

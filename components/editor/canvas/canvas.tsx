@@ -32,6 +32,7 @@ import { CanvasContextProvider, useCanvasContext } from './canvas-context'
 import { CanvasToolProvider, useCanvasTool } from './canvas-tool-context'
 import { PropertiesPanel } from './properties-panel'
 import { ContextMenu, ContextMenuState } from './context-menu'
+import { GhostConnecting, GhostEmptyCanvas } from '@/components/illustrations'
 import { useKeyboardShortcuts } from '@/hooks/use-keyboard-shortcuts'
 import { useCanvasAutosave } from '@/hooks/use-canvas-autosave'
 import { useAppSettings } from '@/hooks/use-app-settings'
@@ -561,8 +562,8 @@ function CanvasInner({ projectId }: { projectId: string }) {
   if (!nodes || !edges) {
     return (
       <div className="h-full w-full bg-base flex items-center justify-center text-text-secondary">
-        <div className="flex flex-col items-center gap-2">
-          <div className="h-8 w-8 border-2 border-accent-primary border-t-transparent rounded-full animate-spin" />
+        <div className="flex flex-col items-center gap-2 select-none">
+          <GhostConnecting size={140} theme="dark" />
           <p className="text-sm">Loading canvas...</p>
         </div>
       </div>
@@ -665,6 +666,16 @@ function CanvasInner({ projectId }: { projectId: string }) {
 
       {/* Left toolbar */}
       {!isReadOnly && <CanvasToolbar />}
+
+      {/* Empty canvas hint */}
+      {nodes.length === 0 && edges.length === 0 && !isReadOnly && (
+        <div className="pointer-events-none absolute inset-0 z-10 flex flex-col items-center justify-center text-center px-6 select-none">
+          <GhostEmptyCanvas size={160} theme="dark" className="mb-2 opacity-90" />
+          <p className="text-xs font-medium text-text-secondary">
+            Pick a shape on the left or ask Ghost AI on the right to start mapping.
+          </p>
+        </div>
+      )}
 
       {/* Floating properties panel */}
       <PropertiesPanel />

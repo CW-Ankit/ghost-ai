@@ -8,31 +8,39 @@
  * @module
  */
 
-import type * as ai from '../ai.js'
-import type * as crons from '../crons.js'
-import type * as http from '../http.js'
-import type * as lib_access from '../lib/access.js'
-import type * as lib_templateValidators from '../lib/templateValidators.js'
-import type * as presence from '../presence.js'
-import type * as projects from '../projects.js'
-import type * as specs from '../specs.js'
-import type * as taskRuns from '../taskRuns.js'
-import type * as templates from '../templates.js'
+import type * as ai from "../ai.js";
+import type * as crons from "../crons.js";
+import type * as http from "../http.js";
+import type * as lib_access from "../lib/access.js";
+import type * as lib_aiTools from "../lib/aiTools.js";
+import type * as lib_templateValidators from "../lib/templateValidators.js";
+import type * as notifications from "../notifications.js";
+import type * as presence from "../presence.js";
+import type * as projects from "../projects.js";
+import type * as specs from "../specs.js";
+import type * as taskRuns from "../taskRuns.js";
+import type * as templates from "../templates.js";
 
-import type { ApiFromModules, FilterApi, FunctionReference } from 'convex/server'
+import type {
+  ApiFromModules,
+  FilterApi,
+  FunctionReference,
+} from "convex/server";
 
 declare const fullApi: ApiFromModules<{
-  ai: typeof ai
-  crons: typeof crons
-  http: typeof http
-  'lib/access': typeof lib_access
-  'lib/templateValidators': typeof lib_templateValidators
-  presence: typeof presence
-  projects: typeof projects
-  specs: typeof specs
-  taskRuns: typeof taskRuns
-  templates: typeof templates
-}>
+  ai: typeof ai;
+  crons: typeof crons;
+  http: typeof http;
+  "lib/access": typeof lib_access;
+  "lib/aiTools": typeof lib_aiTools;
+  "lib/templateValidators": typeof lib_templateValidators;
+  notifications: typeof notifications;
+  presence: typeof presence;
+  projects: typeof projects;
+  specs: typeof specs;
+  taskRuns: typeof taskRuns;
+  templates: typeof templates;
+}>;
 
 /**
  * A utility for referencing Convex functions in your app's public API.
@@ -42,7 +50,10 @@ declare const fullApi: ApiFromModules<{
  * const myFunctionReference = api.myModule.myFunction;
  * ```
  */
-export declare const api: FilterApi<typeof fullApi, FunctionReference<any, 'public'>>
+export declare const api: FilterApi<
+  typeof fullApi,
+  FunctionReference<any, "public">
+>;
 
 /**
  * A utility for referencing Convex functions in your app's internal API.
@@ -52,6 +63,9 @@ export declare const api: FilterApi<typeof fullApi, FunctionReference<any, 'publ
  * const myFunctionReference = internal.myModule.myFunction;
  * ```
  */
-export declare const internal: FilterApi<typeof fullApi, FunctionReference<any, 'internal'>>
+export declare const internal: FilterApi<
+  typeof fullApi,
+  FunctionReference<any, "internal">
+>;
 
-export declare const components: {}
+export declare const components: {};

@@ -10,7 +10,7 @@ import { cn } from '@/lib/utils'
  */
 export function extractClerkError(
   err: unknown,
-  fallback = 'Something went wrong. Please try again.'
+  fallback = 'Something went wrong. Try again.'
 ): string {
   if (!err) return fallback
   if (typeof err === 'string') return err

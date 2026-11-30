@@ -2,11 +2,14 @@
 
 import React from 'react'
 import { GhostUserButton } from '@/components/clerk/ghost-user-button'
-import { Menu } from 'lucide-react'
+import { Bell, Menu } from 'lucide-react'
 import { EditorButton } from './editor-button'
 import { ProjectSidebar } from './project-sidebar'
 import { ClientOnly } from '@/components/ui/client-only'
 import { useProjectActions } from '@/hooks/use-project-actions'
+import { NotificationsPanel } from './notifications-panel'
+import { api } from '@/convex/_generated/api'
+import { useQuery } from 'convex/react'
 
 interface EditorShellProps {
   defaultDesktopSidebarOpen?: boolean
@@ -33,6 +36,17 @@ export function EditorShell({
 }: EditorShellProps) {
   const [desktopSidebarOpen, setDesktopSidebarOpen] = React.useState(defaultDesktopSidebarOpen)
   const [mobileSidebarOpen, setMobileSidebarOpen] = React.useState(false)
+  const [notificationsOpen, setNotificationsOpen] = React.useState(false)
+  const notifications = useQuery(api.notifications.listMine)
+
+  React.useEffect(() => {
+    if (!notificationsOpen) return
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setNotificationsOpen(false)
+    }
+    document.addEventListener('keydown', handleKeyDown)
+    return () => document.removeEventListener('keydown', handleKeyDown)
+  }, [notificationsOpen])
 
   const handleToggleSidebar = () => {
     if (typeof window !== 'undefined' && window.innerWidth < 1024) {
@@ -67,10 +81,22 @@ export function EditorShell({
         <div className="flex-1 flex justify-center min-w-0 px-1 sm:px-4">{searchSlot}</div>
 
         {/* Right: Contextual Page Quick Actions + AI Switch + Account */}
-        <div className="flex items-center gap-2 shrink-0">
+        <div className="flex items-center gap-3 shrink-0">
           {actionsSlot}
 
-          <div className="h-5 w-px bg-white/10 mx-0.5 hidden sm:block" />
+          <EditorButton
+            tone={notificationsOpen ? 'surface' : 'ghost3d'}
+            size="icon-md"
+            onClick={() => setNotificationsOpen((open) => !open)}
+            aria-label="Notifications"
+            aria-expanded={notificationsOpen}
+            className="relative"
+          >
+            <Bell className="h-4 w-4" />
+            {(notifications?.unreadCount ?? 0) > 0 && (
+              <span className="absolute right-1 top-1 h-2 w-2 rounded-sm bg-accent-primary ring-2 ring-[var(--bg-shell-deep)]" />
+            )}
+          </EditorButton>
 
           <ClientOnly>
             <div className="flex items-center">
@@ -81,7 +107,7 @@ export function EditorShell({
       </header>
 
       {/* Lower Body: Smooth Inline Sidebar + Rounded Work Box */}
-      <div className="flex-1 min-h-0 flex px-2.5 pb-2.5 sm:px-3.5 sm:pb-3.5">
+      <div className="relative flex-1 min-h-0 flex px-2.5 pb-2.5 sm:px-3.5 sm:pb-3.5">
         <ProjectSidebar
           id="editor-sidebar"
           isDesktopOpen={desktopSidebarOpen}
@@ -97,6 +123,7 @@ export function EditorShell({
         <main className="flex-1 min-w-0 h-full rounded-3xl bg-bg-base shadow-[0_24px_64px_-16px_rgba(0,0,0,0.85),inset_0_1px_0_rgba(255,255,255,0.06)] overflow-hidden relative flex flex-col">
           {children}
         </main>
+        <NotificationsPanel isOpen={notificationsOpen} onClose={() => setNotificationsOpen(false)} />
       </div>
     </div>
   )

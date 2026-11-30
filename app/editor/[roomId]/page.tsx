@@ -1,3 +1,4 @@
+import { Suspense } from 'react'
 import { redirect } from 'next/navigation'
 import { WorkspaceShell } from '@/components/editor/workspace-shell'
 import { auth } from '@clerk/nextjs/server'
@@ -5,7 +6,7 @@ import { CanvasProvider } from '@/components/editor/canvas/canvas-provider'
 import { Canvas } from '@/components/editor/canvas/canvas'
 import { checkProjectAccess } from '@/lib/project-access'
 
-export default async function EditorRoomPage({ params }: { params: Promise<{ roomId: string }> }) {
+async function EditorRoomContent({ params }: { params: Promise<{ roomId: string }> }) {
   const { roomId } = await params
 
   // 1. Auth & Public Access Check
@@ -24,5 +25,13 @@ export default async function EditorRoomPage({ params }: { params: Promise<{ roo
         <Canvas />
       </WorkspaceShell>
     </CanvasProvider>
+  )
+}
+
+export default function EditorRoomPage({ params }: { params: Promise<{ roomId: string }> }) {
+  return (
+    <Suspense fallback={<div className="h-dvh w-full bg-bg-base" />}>
+      <EditorRoomContent params={params} />
+    </Suspense>
   )
 }

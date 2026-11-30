@@ -56,7 +56,7 @@ describe('App Settings and Customizations', () => {
     expect(settings.snapToGrid).toBe(false)
     expect(settings.gridStyle).toBe('dots')
     expect(settings.canvasTheme).toBe('obsidian')
-    expect(settings.aiModel).toBe('mistral-large')
+    expect(settings.aiModel).toBe('mistral-small')
     expect(settings.aiAutoFormat).toBe(true)
     expect(settings.exportScale).toBe(2)
   })

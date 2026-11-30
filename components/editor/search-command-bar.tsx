@@ -7,6 +7,7 @@ import { Command, FileText, LayoutTemplate, Search, Sparkles, X } from 'lucide-r
 import { api } from '@/convex/_generated/api'
 import type { CanvasTemplate } from '@/lib/templates'
 import { CanvasPreview } from '@/components/editor/project-dashboard/canvas-preview'
+import { GhostScrollArea } from '@/components/editor/ghost-scroll-area'
 import { NODE_COLORS, type CanvasEdge, type CanvasNode } from '@/types/canvas'
 import {
   extractTopTags,
@@ -23,6 +24,7 @@ import {
   type SearchableProject,
 } from '@/lib/search-engine'
 import { cn } from '@/lib/utils'
+import { GhostEmptySearch } from '@/components/illustrations'
 
 interface SearchCommandBarProps {
   value?: string
@@ -357,8 +359,14 @@ export function SearchCommandBar({
             id={listboxId}
             role="listbox"
             aria-label="Search suggestions and results"
-            className="absolute left-1/2 -translate-x-1/2 w-[max(100%,min(92vw,600px))] max-w-[calc(100vw-1.5rem)] top-[calc(100%+8px)] rounded-2xl bg-[#0e141c]/95 backdrop-blur-2xl border border-white/[0.08] shadow-[0_28px_70px_-12px_rgba(0,0,0,0.92),inset_0_1px_0_rgba(255,255,255,0.06)] overflow-hidden p-4 space-y-4 max-h-[min(74vh,640px)] overflow-y-auto animate-in fade-in slide-in-from-top-1 duration-150"
+            className="absolute left-1/2 -translate-x-1/2 w-[max(100%,min(92vw,600px))] max-w-[calc(100vw-1.5rem)] top-[calc(100%+8px)] rounded-2xl bg-[#0e141c]/95 backdrop-blur-2xl border border-white/[0.08] shadow-[0_28px_70px_-12px_rgba(0,0,0,0.92),inset_0_1px_0_rgba(255,255,255,0.06)] overflow-hidden max-h-[min(74vh,640px)] flex flex-col animate-in fade-in slide-in-from-top-1 duration-150"
           >
+            <GhostScrollArea
+              orientation="vertical"
+              className="flex-1 min-h-0"
+              viewportClassName="max-h-[min(74vh,640px)] p-4"
+            >
+              <div className="space-y-4">
             {!isFiltering ? (
               <>
                 {/* Recent & Tags */}
@@ -379,12 +387,13 @@ export function SearchCommandBar({
                 </div>
               </>
             ) : flatOptions.length === 0 ? (
-              <div className="py-8 text-center space-y-1">
+              <div className="py-6 flex flex-col items-center justify-center text-center space-y-1">
+                <GhostEmptySearch size="sm" theme="dark" className="mb-1" />
                 <p className="text-xs font-medium text-text-secondary">
-                  Nothing popped up for that.
+                  No results
                 </p>
                 <p className="text-[11px] text-text-muted">
-                  Try another keyword, or use filters like{' '}
+                  Try another search or filter by{' '}
                   <code className="font-mono text-text-secondary">color:green</code> or{' '}
                   <code className="font-mono text-text-secondary">status:review</code>.
                 </p>
@@ -596,6 +605,8 @@ export function SearchCommandBar({
                 )}
               </div>
             )}
+              </div>
+            </GhostScrollArea>
           </div>
         )}
       </div>

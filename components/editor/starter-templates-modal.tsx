@@ -13,6 +13,7 @@ import {
 } from '@/components/ui/dialog'
 import { EditorButton } from './editor-button'
 import { GhostScrollArea } from './ghost-scroll-area'
+import { GhostEmptySearch } from '@/components/illustrations'
 import type { CanvasTemplate, TemplateComplexity } from '@/lib/templates'
 import { NODE_COLORS, NodeShape } from '@/types/canvas'
 import { cn } from '@/lib/utils'
@@ -882,9 +883,10 @@ export function StarterTemplatesModal({
                       }}
                       placeholder={
                         searchExpanded
-                          ? 'Search blueprints, services, or tags (e.g. rag, kafka, fintech)...'
+                          ? 'Search blueprints, services, or tags...'
                           : 'Search blueprints...'
                       }
+                      title="Search template names, services, and tags"
                       className="flex-1 min-w-0 h-full bg-transparent px-3 text-sm text-text-primary placeholder:text-text-muted outline-none"
                     />
 
@@ -1033,11 +1035,12 @@ export function StarterTemplatesModal({
                     })}
 
                   {!isLoading && filteredTemplates.length === 0 && (
-                    <div className="col-span-full py-12 text-center text-text-muted space-y-2">
+                    <div className="col-span-full py-12 flex flex-col items-center justify-center text-center text-text-muted space-y-2">
+                      <GhostEmptySearch size="md" theme="dark" className="mb-2" />
                       <p className="text-sm">
                         {templates.length === 0
-                          ? 'No starter blueprints found in the database yet.'
-                          : `Nothing matched "${search}" — try another keyword or browse all.`}
+                          ? 'No templates available.'
+                          : `No matches for "${search}". Try another search.`}
                       </p>
                     </div>
                   )}
@@ -1057,20 +1060,19 @@ export function StarterTemplatesModal({
             </div>
             <div>
               <DialogTitle className="text-base font-semibold">
-                Wipe the Current Canvas?
+                Replace canvas?
               </DialogTitle>
               <DialogDescription className="text-text-muted text-xs mt-1">
-                Dropping in &quot;{activePending?.name}&quot; clears whatever&apos;s on the board
-                right now. Sure you want a fresh slate?
+                This replaces the current canvas with &quot;{activePending?.name}&quot;.
               </DialogDescription>
             </div>
           </DialogHeader>
           <DialogFooter>
             <EditorButton tone="socket" size="md" onClick={dismissPending}>
-              Never Mind
+              Cancel
             </EditorButton>
             <EditorButton tone="destructive" size="md" onClick={confirmApply}>
-              Yep, Replace It
+              Replace canvas
             </EditorButton>
           </DialogFooter>
         </DialogContent>

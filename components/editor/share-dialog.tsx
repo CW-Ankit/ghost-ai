@@ -11,6 +11,8 @@ import {
   DialogFooter,
 } from '@/components/ui/dialog'
 import { EditorButton } from './editor-button'
+import { GhostScrollArea } from './ghost-scroll-area'
+import { GhostNoCollaborators } from '@/components/illustrations'
 import { Input } from '@/components/ui/input'
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
 import { Switch } from '@/components/ui/switch'
@@ -98,8 +100,8 @@ export function ShareDialog({
       setIsPublic(checked)
       toast.success(
         checked
-          ? 'Public link sharing enabled: Anyone with the link can view'
-          : 'Project set to private: Only invited collaborators can access'
+          ? 'View-only link enabled'
+          : 'Project access restricted'
       )
     } catch (error: unknown) {
       const message = error instanceof Error ? error.message : 'Failed to update access'
@@ -122,7 +124,7 @@ export function ShareDialog({
         const data = await res.json()
         throw new Error(data.error || 'Failed to invite collaborator')
       }
-      toast.success(`Invitation sent to ${email}`)
+      toast.success('Invitation sent')
       setEmail('')
       await fetchCollaborators()
     } catch (error: unknown) {
@@ -146,7 +148,7 @@ export function ShareDialog({
         const data = await res.json()
         throw new Error(data.error || 'Failed to remove collaborator')
       }
-      toast.success(`Removed ${email}`)
+      toast.success('Collaborator removed')
       await fetchCollaborators()
     } catch (error: unknown) {
       const message = error instanceof Error ? error.message : 'Failed to remove collaborator'
@@ -162,7 +164,7 @@ export function ShareDialog({
     await navigator.clipboard.writeText(url)
     setCopied(true)
     toast.success(
-      isPublic ? 'Public view link copied to clipboard' : 'Project link copied to clipboard'
+      isPublic ? 'View-only link copied' : 'Project link copied'
     )
     setTimeout(() => setCopied(false), 2000)
   }
@@ -171,13 +173,18 @@ export function ShareDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent showCloseButton className="sm:max-w-[520px] max-h-[85vh] overflow-hidden">
         <DialogHeader className="pr-8">
-          <DialogTitle className="text-lg font-semibold">Invite the Crew</DialogTitle>
+          <DialogTitle className="text-lg font-semibold">Share project</DialogTitle>
           <DialogDescription className="text-xs text-text-muted">
-            Bring teammates onto the canvas or flip on a read-only link for lurkers.
+            Invite collaborators or share a view-only link.
           </DialogDescription>
         </DialogHeader>
 
-        <div className="flex-1 min-h-0 overflow-y-auto pr-1 space-y-5 py-1">
+        <GhostScrollArea
+          orientation="vertical"
+          className="flex-1 min-h-0"
+          viewportClassName="pr-2 py-1"
+        >
+          <div className="space-y-5">
           {/* Public Link Sharing Toggle Card */}
           <div className="p-3.5 rounded-2xl bg-white/[0.03] border border-white/[0.06] space-y-2.5">
             <div className="flex items-center justify-between gap-3">
@@ -206,8 +213,8 @@ export function ShareDialog({
                   </div>
                   <p className="text-[11px] text-text-muted mt-0.5">
                     {isPublic
-                      ? 'Anyone with this link can peek (read-only).'
-                      : 'Locked down — invite-only access.'}
+                      ? 'Anyone with the link can view this project.'
+                      : 'Only invited collaborators can access this project.'}
                   </p>
                 </div>
               </div>
@@ -224,7 +231,7 @@ export function ShareDialog({
 
             {!isOwner && (
               <p className="text-[10px] text-text-faint italic pt-1 border-t border-white/[0.06]">
-                Only the project owner or an org admin can flip the public link switch.
+                Only the owner or an organization admin can change link access.
               </p>
             )}
           </div>
@@ -269,46 +276,57 @@ export function ShareDialog({
                 <Loader2 className="h-5 w-5 animate-spin text-text-muted" />
               </div>
             ) : collaborators.length === 0 ? (
-              <div className="text-center py-5 px-4">
-                <p className="text-xs text-text-muted">
-                  Just you in here right now. Drop an email above to bring in a teammate.
+              <div className="flex flex-col items-center justify-center text-center py-4 px-4 select-none">
+                <GhostNoCollaborators size={136} theme="dark" className="mb-2" />
+                <p className="text-xs font-medium text-text-secondary">
+                  No collaborators yet.
+                </p>
+                <p className="text-[11px] text-text-muted mt-0.5 max-w-[260px]">
+                  Invite teammates by email to co-edit this architecture in real time.
                 </p>
               </div>
             ) : (
-              <div className="space-y-1.5 max-h-48 overflow-y-auto pr-1">
-                {collaborators.map((collab) => (
-                  <div
-                    key={collab.email}
-                    className="flex items-center justify-between p-2 rounded-xl bg-white/[0.03] border border-white/[0.06] hover:border-white/[0.12] transition-colors"
-                  >
-                    <div className="flex items-center gap-2.5 min-w-0">
-                      <Avatar className="h-7 w-7 border border-white/10 shrink-0">
-                        <AvatarImage src={collab.avatarUrl || ''} />
-                        <AvatarFallback className="bg-bg-subtle text-text-secondary text-[10px]">
-                          {collab.email[0].toUpperCase()}
-                        </AvatarFallback>
-                      </Avatar>
-                      <div className="flex flex-col min-w-0">
-                        <span className="text-xs font-medium text-text-primary truncate">
-                          {collab.name || collab.email}
-                        </span>
-                        <span className="text-[10px] text-text-muted truncate">{collab.email}</span>
+              <GhostScrollArea
+                orientation="vertical"
+                className="max-h-48"
+                viewportClassName="max-h-48 pr-2"
+              >
+                <div className="space-y-1.5">
+                  {collaborators.map((collab) => (
+                    <div
+                      key={collab.email}
+                      className="flex items-center justify-between p-2 rounded-xl bg-white/[0.03] border border-white/[0.06] hover:border-white/[0.12] transition-colors"
+                    >
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <Avatar className="h-7 w-7 border border-white/10 shrink-0">
+                          <AvatarImage src={collab.avatarUrl || ''} />
+                          <AvatarFallback className="bg-bg-subtle text-text-secondary text-[10px]">
+                            {collab.email[0].toUpperCase()}
+                          </AvatarFallback>
+                        </Avatar>
+                        <div className="flex flex-col min-w-0">
+                          <span className="text-xs font-medium text-text-primary truncate">
+                            {collab.name || collab.email}
+                          </span>
+                          <span className="text-[10px] text-text-muted truncate">{collab.email}</span>
+                        </div>
                       </div>
+                      {isOwner && (
+                        <EditorButton
+                          tone="ghost3d"
+                          size="icon-sm"
+                          onClick={() => handleRemove(collab.email)}
+                          className="text-text-muted hover:text-state-error shrink-0"
+                          aria-label={`Remove ${collab.email}`}
+                          title={`Remove ${collab.email}`}
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </EditorButton>
+                      )}
                     </div>
-                    {isOwner && (
-                      <EditorButton
-                        tone="ghost3d"
-                        size="icon-sm"
-                        onClick={() => handleRemove(collab.email)}
-                        className="text-text-muted hover:text-state-error shrink-0"
-                        title={`Remove ${collab.email}`}
-                      >
-                        <Trash2 className="h-3.5 w-3.5" />
-                      </EditorButton>
-                    )}
-                  </div>
-                ))}
-              </div>
+                  ))}
+                </div>
+              </GhostScrollArea>
             )}
           </div>
 
@@ -332,7 +350,8 @@ export function ShareDialog({
               ) : null}
             </EditorButton>
           </div>
-        </div>
+          </div>
+        </GhostScrollArea>
 
         <DialogFooter>
           <EditorButton tone="socket" size="sm" onClick={() => onOpenChange(false)}>

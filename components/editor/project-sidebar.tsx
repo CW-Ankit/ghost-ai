@@ -4,13 +4,10 @@ import React from 'react'
 import Link from 'next/link'
 import { GhostOrgSwitcher } from '@/components/clerk/ghost-org-switcher'
 import {
-  Plus,
   X,
   MoreVertical,
   Pencil,
   Trash2,
-  Folder,
-  Users,
   FileText,
   Pin,
   PinOff,
@@ -18,7 +15,7 @@ import {
 } from 'lucide-react'
 import { EditorButton } from './editor-button'
 import { AnchoredPopup } from './anchored-popup'
-import { ScrollArea } from '@/components/ui/scroll-area'
+import { GhostScrollArea } from './ghost-scroll-area'
 import { ClientOnly } from '@/components/ui/client-only'
 import { cn } from '@/lib/utils'
 import { useProjectActions } from '../../hooks/use-project-actions'
@@ -220,9 +217,15 @@ export function ProjectSidebar({
               <Pin className="h-3 w-3 text-[#7ecbd4]" />
               <span>Pinned</span>
             </div>
-            <div className="flex flex-col gap-0.5 max-h-36 overflow-y-auto pr-0.5">
-              {pinnedProjects.map((p) => renderProjectRow(p, true))}
-            </div>
+            <GhostScrollArea
+              orientation="vertical"
+              className="max-h-36"
+              viewportClassName="max-h-36 pr-1"
+            >
+              <div className="flex flex-col gap-0.5">
+                {pinnedProjects.map((p) => renderProjectRow(p, true))}
+              </div>
+            </GhostScrollArea>
           </div>
         )}
 
@@ -236,24 +239,30 @@ export function ProjectSidebar({
                 tone={activeTab === 'primary' ? 'surface' : 'ghost3d'}
                 size="xs"
                 onClick={() => setActiveTab('primary')}
+                aria-label={isOrgMode ? 'Team projects' : 'My projects'}
+                title={isOrgMode ? 'Team projects' : 'My projects'}
                 className="h-6 px-2 text-[11px] rounded-lg"
               >
-                <Folder className="h-3 w-3" />
                 <span>{isOrgMode ? 'Team' : 'Mine'}</span>
               </EditorButton>
               <EditorButton
                 tone={activeTab === 'shared' ? 'surface' : 'ghost3d'}
                 size="xs"
                 onClick={() => setActiveTab('shared')}
+                aria-label="Shared projects"
+                title="Shared projects"
                 className="h-6 px-2 text-[11px] rounded-lg"
               >
-                <Users className="h-3 w-3" />
                 <span>Shared</span>
               </EditorButton>
             </div>
           </div>
 
-          <ScrollArea className="flex-1 min-h-0 pr-1">
+          <GhostScrollArea
+            orientation="vertical"
+            className="flex-1 min-h-0"
+            viewportClassName="pr-1.5"
+          >
             <div className="flex flex-col gap-0.5 pb-1">
               {visibleList.length > 0 ? (
                 visibleList.map((p) => renderProjectRow(p, activeTab === 'primary'))
@@ -261,13 +270,13 @@ export function ProjectSidebar({
                 <div className="py-6 px-3 text-center text-xs text-text-muted rounded-xl bg-white/[0.02]">
                   {activeTab === 'primary'
                     ? isOrgMode
-                      ? 'Pretty quiet in this org. Start something new below.'
-                      : 'Nothing on the shelf yet. Start something below.'
-                    : 'No shared rooms yet.'}
+                      ? 'No team projects yet.'
+                      : 'No projects yet.'
+                    : 'No shared projects.'}
                 </div>
               )}
             </div>
-          </ScrollArea>
+          </GhostScrollArea>
         </div>
 
         {/* Footer CTA */}
@@ -278,7 +287,6 @@ export function ProjectSidebar({
             onClick={() => actions.openCreateDialog()}
             className="w-full"
           >
-            <Plus className="h-4 w-4 text-[#7ecbd4]" />
             New Project
           </EditorButton>
         </div>

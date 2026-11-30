@@ -182,7 +182,7 @@ export function GhostUserButton({ variant = 'header', className }: GhostUserButt
               <div className="mt-1 flex items-center gap-1.5 text-[10px] text-[#7ecbd4] truncate">
                 <span className="h-1.5 w-1.5 rounded-full bg-[#7ecbd4] shrink-0" />
                 <span className="truncate">
-                  {organization ? organization.name : 'Personal Studio'}
+                  {organization ? organization.name : 'Personal workspace'}
                 </span>
               </div>
             </div>

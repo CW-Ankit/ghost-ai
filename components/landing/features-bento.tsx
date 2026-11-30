@@ -40,11 +40,10 @@ export function FeaturesBento() {
             The Studio
           </p>
           <h2 className="font-heading text-3xl font-bold tracking-tight text-text-primary sm:text-4xl">
-            Sketch systems like you actually talk about them.
+            Design systems together.
           </h2>
           <p className="text-sm leading-relaxed text-text-secondary sm:text-base">
-            Draw together on a live canvas, bounce ideas off Ghost AI, and walk away with a spec
-            your team will actually read.
+            Map your architecture, refine it with AI, and generate a technical spec.
           </p>
         </div>
 
@@ -76,8 +75,7 @@ export function FeaturesBento() {
                   Multiplayer Canvas
                 </h3>
                 <p className="max-w-md text-sm leading-relaxed text-text-secondary">
-                  Watch your teammates&apos; cursors fly around live with custom shapes and clean
-                  edge routing.
+                  Edit diagrams together in real time.
                 </p>
               </div>
             </div>
@@ -106,8 +104,7 @@ export function FeaturesBento() {
                   Starter Blueprints
                 </h3>
                 <p className="text-sm leading-relaxed text-text-secondary">
-                  Skip the blank-canvas stare. Drop in battle-tested patterns for microservices,
-                  serverless, or pipelines.
+                  Start with a blueprint for common system patterns.
                 </p>
               </div>
             </div>
@@ -141,8 +138,7 @@ export function FeaturesBento() {
                   AI Architect
                 </h3>
                 <p className="text-sm leading-relaxed text-text-secondary">
-                  Tell Ghost AI what you&apos;re building in plain English and watch visual diffs
-                  light up your board.
+                  Describe a system and generate its architecture.
                 </p>
               </div>
             </div>
@@ -171,8 +167,7 @@ export function FeaturesBento() {
                   Instant Specs
                 </h3>
                 <p className="text-sm leading-relaxed text-text-secondary">
-                  Turn all those boxes and arrows into clean Markdown docs and print-ready PDFs in
-                  one click.
+                  Generate a Markdown spec or PDF from your diagram.
                 </p>
               </div>
             </div>
@@ -201,8 +196,7 @@ export function FeaturesBento() {
                   Share &amp; Recover
                 </h3>
                 <p className="text-sm leading-relaxed text-text-secondary">
-                  Drop a read-only link for anyone to peek while cloud autosave quietly watches your
-                  back.
+                  Share a view-only link. Changes save automatically.
                 </p>
               </div>
             </div>

@@ -1,46 +1,56 @@
-import { clerkMiddleware, createRouteMatcher } from '@clerk/nextjs/server'
+import { clerkMiddleware } from '@clerk/nextjs/server'
 import { NextResponse } from 'next/server'
 
-const isPublicRoute = createRouteMatcher([
-  '/',
-  '/sign-in(.*)',
-  '/sign-up(.*)',
-  '/api/health(.*)',
-  '/api/specs/upload(.*)',
-  '/api/specs/(.+)',
-  '/api/liveblocks-auth(.*)',
-  '/__clerk(.*)',
-])
+const PUBLIC_ROUTE_PATTERNS = [
+  /^\/$/,
+  /^\/sign-in(?:\/.*)?$/,
+  /^\/sign-up(?:\/.*)?$/,
+  /^\/api\/health(?:\/.*)?$/,
+  /^\/api\/specs\/upload(?:\/.*)?$/,
+  /^\/api\/specs\/.+$/,
+  /^\/api\/liveblocks-auth(?:\/.*)?$/,
+  /^\/__clerk(?:\/.*)?$/,
+]
 
-const isEditorRoomRoute = createRouteMatcher(['/editor/(.+)'])
+const EDITOR_ROOM_PATTERN = /^\/editor\/.+$/
 
-export default clerkMiddleware(async (auth, req) => {
-  const { userId } = await auth()
+function isPublicRoute(pathname: string): boolean {
+  return PUBLIC_ROUTE_PATTERNS.some((pattern) => pattern.test(pathname))
+}
 
-  if (isPublicRoute(req)) {
-    if (
-      userId &&
-      (req.nextUrl.pathname.startsWith('/sign-in') || req.nextUrl.pathname.startsWith('/sign-up'))
-    ) {
-      const editorUrl = new URL('/editor', req.url)
-      return NextResponse.redirect(editorUrl)
+export default clerkMiddleware(
+  async (auth, req) => {
+    const { userId } = await auth()
+    const { pathname } = req.nextUrl
+
+    if (isPublicRoute(pathname)) {
+      if (userId && (pathname.startsWith('/sign-in') || pathname.startsWith('/sign-up'))) {
+        const editorUrl = new URL('/editor', req.url)
+        return NextResponse.redirect(editorUrl)
+      }
+      return
     }
-    return
-  }
 
-  // Allow editor room route through so public view access can be verified per room
-  if (isEditorRoomRoute(req)) {
-    return
-  }
-
-  if (!userId) {
-    if (req.nextUrl.pathname.startsWith('/api/')) {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+    // Allow editor room route through so public view access can be verified per room
+    if (EDITOR_ROOM_PATTERN.test(pathname)) {
+      return
     }
-    const signInUrl = new URL('/sign-in', req.url)
-    return NextResponse.redirect(signInUrl)
+
+    if (!userId) {
+      if (pathname.startsWith('/api/')) {
+        return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+      }
+      const signInUrl = new URL('/sign-in', req.url)
+      return NextResponse.redirect(signInUrl)
+    }
+  },
+  {
+    frontendApiProxy: {
+      enabled: true,
+      path: '/__clerk',
+    },
   }
-})
+)
 
 export const config = {
   matcher: [
