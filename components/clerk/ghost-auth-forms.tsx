@@ -76,7 +76,7 @@ function useLastAuthStrategy(): string | null {
 
 function LastUsedBadge() {
   return (
-    <span className="rounded-md bg-[#12303b] border border-[#7ecbd4]/25 px-1.5 py-0.5 text-[10px] font-medium text-[#8ee0ea] leading-none shrink-0">
+    <span className="rounded-md bg-accent-primary-dim border border-accent-primary/25 px-1.5 py-0.5 text-[10px] font-medium text-accent-primary leading-none shrink-0">
       Last used
     </span>
   )
@@ -129,7 +129,7 @@ function IdentifierSummaryChip({ value, onEdit }: { value: string; onEdit: () =>
       <button
         type="button"
         onClick={onEdit}
-        className="inline-flex items-center gap-1 text-[11px] font-medium text-[#7ecbd4] hover:text-accent-primary shrink-0 cursor-pointer"
+        className="inline-flex items-center gap-1 text-[11px] font-medium text-accent-primary hover:text-accent-primary shrink-0 cursor-pointer"
       >
         <Pencil className="h-3 w-3" />
         <span>Edit</span>
@@ -142,7 +142,7 @@ function SSOCallbackView() {
   return (
     <AuthCardShell title="Finishing sign-in">
       <div className="py-8 flex flex-col items-center justify-center gap-3 text-text-muted">
-        <Loader2 className="h-7 w-7 animate-spin text-[#7ecbd4]" />
+        <Loader2 className="h-7 w-7 animate-spin text-accent-primary" />
         <p className="text-xs">Redirecting to your workspace...</p>
       </div>
       <AuthenticateWithRedirectCallback
@@ -186,17 +186,17 @@ function OAuthButtonRow({
               onClick={() => onSelect(strategy)}
               className={cn(
                 'relative h-10 w-full justify-center gap-2 text-xs font-medium text-text-primary',
-                isLast && 'ring-1 ring-[#7ecbd4]/45'
+                isLast && 'ring-1 ring-accent-primary/45'
               )}
             >
               {isBusy ? (
-                <Loader2 className="h-4 w-4 animate-spin text-[#7ecbd4]" />
+                <Loader2 className="h-4 w-4 animate-spin text-accent-primary" />
               ) : (
                 <OAuthProviderIcon strategy={strategy} />
               )}
               <span>{meta.label}</span>
               {isLast && (
-                <span className="ml-0.5 rounded bg-[#12303b] px-1.5 py-0.5 text-[9px] font-medium text-[#8ee0ea] leading-none">
+                <span className="ml-0.5 rounded bg-accent-primary-dim px-1.5 py-0.5 text-[9px] font-medium text-accent-primary leading-none">
                   Last
                 </span>
               )}
@@ -239,6 +239,7 @@ export function GhostSignIn() {
   >('totp')
   const [localError, setLocalError] = useState<string | null>(null)
   const [loadingOAuth, setLoadingOAuth] = useState<GhostOAuthStrategy | null>(null)
+  const [resendingCode, setResendingCode] = useState(false)
 
   const identifierId = useId()
   const passwordId = useId()
@@ -303,10 +304,18 @@ export function GhostSignIn() {
 
       if (hasEmail) {
         setSecondFactorStrategy('email_code')
-        await signIn.mfa.sendEmailCode()
+        const { error } = await signIn.mfa.sendEmailCode()
+        if (error) {
+          setLocalError(extractClerkError(error))
+          return true
+        }
       } else if (hasPhone) {
         setSecondFactorStrategy('phone_code')
-        await signIn.mfa.sendPhoneCode()
+        const { error } = await signIn.mfa.sendPhoneCode()
+        if (error) {
+          setLocalError(extractClerkError(error))
+          return true
+        }
       } else if (hasTotp) {
         setSecondFactorStrategy('totp')
       } else {
@@ -391,6 +400,21 @@ export function GhostSignIn() {
     await finishIfComplete('email_code')
   }
 
+  const handleResendSignInCode = async () => {
+    if (!signIn) return
+    setLocalError(null)
+    setResendingCode(true)
+    try {
+      const { error } = await signIn.emailCode.sendCode()
+      if (error) {
+        setLocalError(extractClerkError(error))
+        return
+      }
+    } finally {
+      setResendingCode(false)
+    }
+  }
+
   const handleVerifySecondFactor = async (e: React.FormEvent) => {
     e.preventDefault()
     if (!signIn) return
@@ -413,6 +437,25 @@ export function GhostSignIn() {
       return
     }
     await finishIfComplete(lastStrategy || 'password')
+  }
+
+  const handleResendSecondFactorCode = async () => {
+    if (!signIn) return
+    if (secondFactorStrategy !== 'email_code' && secondFactorStrategy !== 'phone_code') return
+    setLocalError(null)
+    setResendingCode(true)
+    try {
+      const { error } =
+        secondFactorStrategy === 'email_code'
+          ? await signIn.mfa.sendEmailCode()
+          : await signIn.mfa.sendPhoneCode()
+      if (error) {
+        setLocalError(extractClerkError(error))
+        return
+      }
+    } finally {
+      setResendingCode(false)
+    }
   }
 
   const handleStartPasswordReset = async () => {
@@ -474,7 +517,7 @@ export function GhostSignIn() {
           New to Ghost AI?{' '}
           <Link
             href="/sign-up"
-            className="font-medium text-[#7ecbd4] hover:text-accent-primary transition-colors"
+            className="font-medium text-accent-primary hover:text-accent-primary transition-colors"
           >
             Create an account
           </Link>
@@ -547,7 +590,7 @@ export function GhostSignIn() {
                   type="button"
                   disabled={busy}
                   onClick={handleStartPasswordReset}
-                  className="text-[11px] font-medium text-[#7ecbd4] hover:text-accent-primary cursor-pointer"
+                  className="text-[11px] font-medium text-accent-primary hover:text-accent-primary cursor-pointer"
                 >
                   Forgot password?
                 </button>
@@ -654,11 +697,11 @@ export function GhostSignIn() {
             )}
             <button
               type="button"
-              disabled={busy}
-              onClick={() => signIn?.emailCode.sendCode()}
-              className="text-[#7ecbd4] hover:text-accent-primary cursor-pointer"
+              disabled={busy || resendingCode}
+              onClick={handleResendSignInCode}
+              className="text-accent-primary hover:text-accent-primary cursor-pointer disabled:cursor-not-allowed disabled:opacity-60"
             >
-              Resend code
+              {resendingCode ? 'Sending...' : 'Resend code'}
             </button>
           </div>
         </div>
@@ -689,6 +732,22 @@ export function GhostSignIn() {
             {busy && <Loader2 className="h-4 w-4 animate-spin" />}
             <span>Confirm &amp; Sign In</span>
           </EditorButton>
+          {(secondFactorStrategy === 'email_code' || secondFactorStrategy === 'phone_code') && (
+            <div className="flex items-center justify-center text-xs">
+              <button
+                type="button"
+                disabled={busy || resendingCode}
+                onClick={handleResendSecondFactorCode}
+                className="text-accent-primary hover:text-accent-primary cursor-pointer disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                {resendingCode
+                  ? 'Sending...'
+                  : secondFactorStrategy === 'email_code'
+                    ? 'Resend code to email'
+                    : 'Resend code to phone'}
+              </button>
+            </div>
+          )}
           <button
             type="button"
             onClick={handleResetToIdentifier}
@@ -824,6 +883,7 @@ export function GhostSignUp() {
   const [code, setCode] = useState('')
   const [localError, setLocalError] = useState<string | null>(null)
   const [loadingOAuth, setLoadingOAuth] = useState<GhostOAuthStrategy | null>(null)
+  const [resendingCode, setResendingCode] = useState(false)
 
   const emailId = useId()
   const passwordId = useId()
@@ -984,6 +1044,21 @@ export function GhostSignUp() {
     }
   }
 
+  const handleResendSignUpCode = async () => {
+    if (!signUp) return
+    setLocalError(null)
+    setResendingCode(true)
+    try {
+      const { error } = await signUp.verifications.sendEmailCode()
+      if (error) {
+        setLocalError(extractClerkError(error))
+        return
+      }
+    } finally {
+      setResendingCode(false)
+    }
+  }
+
   const signUpTitle =
     step === 'verify_email'
       ? 'Verify your email'
@@ -1002,7 +1077,7 @@ export function GhostSignUp() {
           Already have an account?{' '}
           <Link
             href="/sign-in"
-            className="font-medium text-[#7ecbd4] hover:text-accent-primary transition-colors"
+            className="font-medium text-accent-primary hover:text-accent-primary transition-colors"
           >
             Sign in
           </Link>
@@ -1102,7 +1177,7 @@ export function GhostSignUp() {
                         : strength.score === 2
                           ? 'bg-state-warning'
                           : strength.score === 3
-                            ? 'bg-[#7ecbd4]'
+                            ? 'bg-accent-primary'
                             : 'bg-state-success'
                     return (
                       <div
@@ -1123,7 +1198,7 @@ export function GhostSignUp() {
                       strength.score === 0 && 'text-text-faint',
                       strength.score === 1 && 'text-state-error',
                       strength.score === 2 && 'text-state-warning',
-                      strength.score === 3 && 'text-[#7ecbd4]',
+                      strength.score === 3 && 'text-accent-primary',
                       strength.score === 4 && 'text-state-success'
                     )}
                   >
@@ -1328,11 +1403,11 @@ export function GhostSignUp() {
           <div className="flex items-center justify-end text-xs">
             <button
               type="button"
-              disabled={busy}
-              onClick={() => signUp?.verifications.sendEmailCode()}
-              className="text-[#7ecbd4] hover:text-accent-primary cursor-pointer"
+              disabled={busy || resendingCode}
+              onClick={handleResendSignUpCode}
+              className="text-accent-primary hover:text-accent-primary cursor-pointer disabled:cursor-not-allowed disabled:opacity-60"
             >
-              Resend code
+              {resendingCode ? 'Sending...' : 'Resend code'}
             </button>
           </div>
         </div>

@@ -66,7 +66,9 @@ export function ShareDialog({
   }, [initialPublicAccess])
 
   const fetchCollaborators = React.useCallback(async () => {
-    if (!projectId) return
+    // The collaborators endpoint is owner/manage-only; view-only users get a
+    // 403 there, so never request it for them.
+    if (!projectId || !isOwner) return
     setIsFetching(true)
     try {
       const res = await fetch(`/api/projects/${projectId}/collaborators`)
@@ -79,13 +81,13 @@ export function ShareDialog({
     } finally {
       setIsFetching(false)
     }
-  }, [projectId])
+  }, [projectId, isOwner])
 
   useEffect(() => {
-    if (open) {
+    if (open && isOwner) {
       fetchCollaborators()
     }
-  }, [open, fetchCollaborators])
+  }, [open, isOwner, fetchCollaborators])
 
   async function handleTogglePublicAccess(checked: boolean) {
     if (!projectId || !isOwner) return
@@ -161,7 +163,13 @@ export function ShareDialog({
   async function handleCopyLink() {
     const roomSlug = propRoomId || window.location.pathname.split('/').pop()
     const url = `${window.location.origin}/editor/${roomSlug}`
-    await navigator.clipboard.writeText(url)
+    try {
+      await navigator.clipboard.writeText(url)
+    } catch (error: unknown) {
+      console.error('Failed to copy share link:', error)
+      toast.error('Could not copy link')
+      return
+    }
     setCopied(true)
     toast.success(
       isPublic ? 'View-only link copied' : 'Project link copied'
@@ -266,69 +274,71 @@ export function ShareDialog({
             </div>
           )}
 
-          {/* Collaborators List */}
-          <div className="space-y-2.5">
-            <h3 className="text-[11px] font-medium text-text-faint uppercase tracking-wider">
-              Collaborators
-            </h3>
-            {isFetching ? (
-              <div className="flex items-center justify-center py-4">
-                <Loader2 className="h-5 w-5 animate-spin text-text-muted" />
-              </div>
-            ) : collaborators.length === 0 ? (
-              <div className="flex flex-col items-center justify-center text-center py-4 px-4 select-none">
-                <GhostNoCollaborators size={136} theme="dark" className="mb-2" />
-                <p className="text-xs font-medium text-text-secondary">
-                  No collaborators yet.
-                </p>
-                <p className="text-[11px] text-text-muted mt-0.5 max-w-[260px]">
-                  Invite teammates by email to co-edit this architecture in real time.
-                </p>
-              </div>
-            ) : (
-              <GhostScrollArea
-                orientation="vertical"
-                className="max-h-48"
-                viewportClassName="max-h-48 pr-2"
-              >
-                <div className="space-y-1.5">
-                  {collaborators.map((collab) => (
-                    <div
-                      key={collab.email}
-                      className="flex items-center justify-between p-2 rounded-xl bg-white/[0.03] border border-white/[0.06] hover:border-white/[0.12] transition-colors"
-                    >
-                      <div className="flex items-center gap-2.5 min-w-0">
-                        <Avatar className="h-7 w-7 border border-white/10 shrink-0">
-                          <AvatarImage src={collab.avatarUrl || ''} />
-                          <AvatarFallback className="bg-bg-subtle text-text-secondary text-[10px]">
-                            {collab.email[0].toUpperCase()}
-                          </AvatarFallback>
-                        </Avatar>
-                        <div className="flex flex-col min-w-0">
-                          <span className="text-xs font-medium text-text-primary truncate">
-                            {collab.name || collab.email}
-                          </span>
-                          <span className="text-[10px] text-text-muted truncate">{collab.email}</span>
-                        </div>
-                      </div>
-                      {isOwner && (
-                        <EditorButton
-                          tone="ghost3d"
-                          size="icon-sm"
-                          onClick={() => handleRemove(collab.email)}
-                          className="text-text-muted hover:text-state-error shrink-0"
-                          aria-label={`Remove ${collab.email}`}
-                          title={`Remove ${collab.email}`}
-                        >
-                          <Trash2 className="h-3.5 w-3.5" />
-                        </EditorButton>
-                      )}
-                    </div>
-                  ))}
+          {/* Collaborators List (manage-only: the endpoint rejects view-only users) */}
+          {isOwner && (
+            <div className="space-y-2.5">
+              <h3 className="text-[11px] font-medium text-text-faint uppercase tracking-wider">
+                Collaborators
+              </h3>
+              {isFetching ? (
+                <div className="flex items-center justify-center py-4">
+                  <Loader2 className="h-5 w-5 animate-spin text-text-muted" />
                 </div>
-              </GhostScrollArea>
-            )}
-          </div>
+              ) : collaborators.length === 0 ? (
+                <div className="flex flex-col items-center justify-center text-center py-4 px-4 select-none">
+                  <GhostNoCollaborators size={136} theme="dark" className="mb-2" />
+                  <p className="text-xs font-medium text-text-secondary">
+                    No collaborators yet.
+                  </p>
+                  <p className="text-[11px] text-text-muted mt-0.5 max-w-[260px]">
+                    Invite teammates by email to co-edit this architecture in real time.
+                  </p>
+                </div>
+              ) : (
+                <GhostScrollArea
+                  orientation="vertical"
+                  className="max-h-48"
+                  viewportClassName="max-h-48 pr-2"
+                >
+                  <div className="space-y-1.5">
+                    {collaborators.map((collab) => (
+                      <div
+                        key={collab.email}
+                        className="flex items-center justify-between p-2 rounded-xl bg-white/[0.03] border border-white/[0.06] hover:border-white/[0.12] transition-colors"
+                      >
+                        <div className="flex items-center gap-2.5 min-w-0">
+                          <Avatar className="h-7 w-7 border border-white/10 shrink-0">
+                            <AvatarImage src={collab.avatarUrl || ''} />
+                            <AvatarFallback className="bg-bg-subtle text-text-secondary text-[10px]">
+                              {collab.email[0].toUpperCase()}
+                            </AvatarFallback>
+                          </Avatar>
+                          <div className="flex flex-col min-w-0">
+                            <span className="text-xs font-medium text-text-primary truncate">
+                              {collab.name || collab.email}
+                            </span>
+                            <span className="text-[10px] text-text-muted truncate">{collab.email}</span>
+                          </div>
+                        </div>
+                        {isOwner && (
+                          <EditorButton
+                            tone="ghost3d"
+                            size="icon-sm"
+                            onClick={() => handleRemove(collab.email)}
+                            className="text-text-muted hover:text-state-error shrink-0"
+                            aria-label={`Remove ${collab.email}`}
+                            title={`Remove ${collab.email}`}
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </EditorButton>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                </GhostScrollArea>
+              )}
+            </div>
+          )}
 
           {/* Copy Link Section */}
           <div className="pt-2 border-t border-white/[0.06]">

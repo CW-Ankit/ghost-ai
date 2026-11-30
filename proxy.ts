@@ -14,6 +14,10 @@ const PUBLIC_ROUTE_PATTERNS = [
 
 const EDITOR_ROOM_PATTERN = /^\/editor\/.+$/
 
+// OAuth callbacks host AuthenticateWithRedirectCallback and must be reachable
+// even for already signed-in users, or the SSO handshake dies silently.
+const SSO_CALLBACK_PATTERN = /^\/(?:sign-in|sign-up)\/sso-callback(?:\/.*)?$/
+
 function isPublicRoute(pathname: string): boolean {
   return PUBLIC_ROUTE_PATTERNS.some((pattern) => pattern.test(pathname))
 }
@@ -24,7 +28,11 @@ export default clerkMiddleware(
     const { pathname } = req.nextUrl
 
     if (isPublicRoute(pathname)) {
-      if (userId && (pathname.startsWith('/sign-in') || pathname.startsWith('/sign-up'))) {
+      if (
+        userId &&
+        !SSO_CALLBACK_PATTERN.test(pathname) &&
+        (pathname.startsWith('/sign-in') || pathname.startsWith('/sign-up'))
+      ) {
         const editorUrl = new URL('/editor', req.url)
         return NextResponse.redirect(editorUrl)
       }

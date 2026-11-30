@@ -4,6 +4,17 @@ interface PrintSpecOptions {
   createdAt?: number | string
 }
 
+// The title is user/AI-influenced text interpolated into a same-origin
+// document, so it must never contain raw markup.
+function escapeHtml(value: string): string {
+  return value
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;')
+}
+
 export function printSpecDocument({ title, htmlContent, createdAt }: PrintSpecOptions): void {
   if (typeof window === 'undefined') return
 
@@ -38,11 +49,12 @@ export function printSpecDocument({ title, htmlContent, createdAt }: PrintSpecOp
       })
 
   doc.open()
+  const safeTitle = escapeHtml(title)
   doc.write(`<!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="utf-8" />
-  <title>${title}</title>
+  <title>${safeTitle}</title>
   <style>
     @page {
       size: A4;
@@ -184,7 +196,7 @@ export function printSpecDocument({ title, htmlContent, createdAt }: PrintSpecOp
 <body>
   <div class="header-meta">
     <div class="brand-badge">Ghost AI Architecture Spec</div>
-    <h1>${title}</h1>
+    <h1>${safeTitle}</h1>
     <div class="spec-date">Generated on ${dateStr}</div>
   </div>
   <div class="spec-content">

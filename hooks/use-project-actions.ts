@@ -4,14 +4,35 @@ import { useState } from 'react'
 import { useRouter, usePathname } from 'next/navigation'
 import { useMutation } from 'convex/react'
 import { api } from '@/convex/_generated/api'
+import { Id } from '@/convex/_generated/dataModel'
 import { toast } from 'sonner'
 
 export type ProjectDialogType = 'create' | 'rename' | 'delete' | 'share' | null
 
-interface Project {
+export type ProjectStatus = 'DRAFT' | 'REVIEW' | 'ARCHIVED'
+
+export type ProjectAccess = 'PRIVATE' | 'VIEW_ONLY'
+
+// Minimal shape every caller passes when opening a dialog. Callers usually
+// pass richer Convex project docs (which always carry these extra fields),
+// and the ShareDialog needs them to act on the TARGET project.
+export interface ProjectActionTarget {
   _id: string
   name: string
   roomId: string
+  ownerId?: string
+  publicAccess?: ProjectAccess
+  canManage?: boolean
+}
+
+// Bulk mutations return { processed, skipped } from the backend; tolerate
+// older payloads that return a plain boolean.
+interface BulkResult {
+  processed?: number
+}
+
+function getErrorMessage(error: unknown, fallback: string): string {
+  return error instanceof Error && error.message ? error.message : fallback
 }
 
 export function useProjectActions() {
@@ -32,7 +53,7 @@ export function useProjectActions() {
   // Form state
   const [projectName, setProjectName] = useState('')
   const [selectedTemplateSlug, setSelectedTemplateSlug] = useState<string>('')
-  const [selectedProject, setSelectedProject] = useState<Project | null>(null)
+  const [selectedProject, setSelectedProject] = useState<ProjectActionTarget | null>(null)
 
   const openCreateDialog = (templateSlug?: string) => {
     setProjectName('')
@@ -41,18 +62,18 @@ export function useProjectActions() {
     setActiveDialog('create')
   }
 
-  const openRenameDialog = (project: Project) => {
+  const openRenameDialog = (project: ProjectActionTarget) => {
     setSelectedProject(project)
     setProjectName(project.name)
     setActiveDialog('rename')
   }
 
-  const openDeleteDialog = (project: Project) => {
+  const openDeleteDialog = (project: ProjectActionTarget) => {
     setSelectedProject(project)
     setActiveDialog('delete')
   }
 
-  const openShareDialog = (project: Project) => {
+  const openShareDialog = (project: ProjectActionTarget) => {
     setSelectedProject(project)
     setActiveDialog('share')
   }
@@ -97,9 +118,9 @@ export function useProjectActions() {
 
       closeDialog()
       router.push(`/editor/${roomId}`)
-    } catch (error: any) {
+    } catch (error: unknown) {
       console.error('Error creating project:', error)
-      toast.error(error.message || 'Could not create project')
+      toast.error(getErrorMessage(error, 'Could not create project'))
     } finally {
       setIsLoading(false)
     }
@@ -109,13 +130,13 @@ export function useProjectActions() {
     try {
       setIsLoading(true)
       await renameProject({
-        projectId: id as any,
+        projectId: id as Id<'projects'>,
         name: newName,
       })
       closeDialog()
-    } catch (error: any) {
+    } catch (error: unknown) {
       console.error('Error renaming project:', error)
-      toast.error(error.message || 'Could not rename project')
+      toast.error(getErrorMessage(error, 'Could not rename project'))
     } finally {
       setIsLoading(false)
     }
@@ -125,7 +146,7 @@ export function useProjectActions() {
     try {
       setIsLoading(true)
       await removeProject({
-        projectId: id as any,
+        projectId: id as Id<'projects'>,
       })
 
       const segments = pathname.split('/').filter(Boolean)
@@ -134,9 +155,9 @@ export function useProjectActions() {
       } else {
         closeDialog()
       }
-    } catch (error: any) {
+    } catch (error: unknown) {
       console.error('Error deleting project:', error)
-      toast.error(error.message || 'Could not delete project')
+      toast.error(getErrorMessage(error, 'Could not delete project'))
     } finally {
       setIsLoading(false)
     }
@@ -145,26 +166,27 @@ export function useProjectActions() {
   const handleTogglePin = async (id: string) => {
     try {
       await togglePinProject({
-        projectId: id as any,
+        projectId: id as Id<'projects'>,
       })
     } catch (error: unknown) {
       console.error('Error toggling pin:', error)
-      toast.error(String(error))
+      toast.error(getErrorMessage(error, 'Could not update pin'))
     }
   }
 
-  const handleBulkUpdateStatus = async (projectIds: string[], status: any) => {
+  const handleBulkUpdateStatus = async (projectIds: string[], status: ProjectStatus) => {
     if (projectIds.length === 0) return
     setIsLoading(true)
     try {
-      await bulkUpdateStatus({
-        projectIds: projectIds as any,
+      const result = await bulkUpdateStatus({
+        projectIds: projectIds as Id<'projects'>[],
         status,
       })
-      toast.success(`Updated ${projectIds.length} projects`)
+      const processed = (result as BulkResult | null)?.processed
+      toast.success(`Updated ${processed ?? projectIds.length} projects`)
     } catch (error: unknown) {
       console.error('Error bulk updating status:', error)
-      toast.error(String(error))
+      toast.error(getErrorMessage(error, 'Could not update projects'))
     } finally {
       setIsLoading(false)
     }
@@ -174,29 +196,30 @@ export function useProjectActions() {
     if (projectIds.length === 0) return
     setIsLoading(true)
     try {
-      await bulkDelete({
-        projectIds: projectIds as any,
+      const result = await bulkDelete({
+        projectIds: projectIds as Id<'projects'>[],
       })
-      toast.success(`Deleted ${projectIds.length} projects`)
+      const processed = (result as BulkResult | null)?.processed
+      toast.success(`Deleted ${processed ?? projectIds.length} projects`)
     } catch (error: unknown) {
       console.error('Error bulk deleting:', error)
-      toast.error(String(error))
+      toast.error(getErrorMessage(error, 'Could not delete projects'))
     } finally {
       setIsLoading(false)
     }
   }
 
-  const handleUpdateStatus = async (id: string, status: any) => {
+  const handleUpdateStatus = async (id: string, status: ProjectStatus) => {
     try {
       setIsLoading(true)
       await updateStatus({
-        projectId: id as any,
+        projectId: id as Id<'projects'>,
         status,
       })
       toast.success(`Project status updated to ${status}`)
-    } catch (error: any) {
+    } catch (error: unknown) {
       console.error('Error updating status:', error)
-      toast.error(error.message || 'Could not update project')
+      toast.error(getErrorMessage(error, 'Could not update project'))
     } finally {
       setIsLoading(false)
     }

@@ -24,7 +24,7 @@ export function AuthLayout({ children, title }: AuthLayoutProps) {
           href="/"
           className="inline-flex items-center gap-2.5 text-text-primary hover:opacity-90 transition-opacity"
         >
-          <Logo className="text-[#7ecbd4]" size={30} />
+          <Logo className="text-accent-primary" size={30} />
           <span className="font-heading text-xl font-bold tracking-tighter">GHOST AI</span>
         </Link>
 

@@ -45,7 +45,7 @@ export function HeroBackground() {
         size="icon"
         onClick={() => setPaused((prev) => !prev)}
         aria-label={paused ? 'Play background animation' : 'Pause background animation'}
-        className="fixed top-5 right-5 z-40 h-9 w-9 rounded-full border border-border-default bg-bg-surface/70 text-text-muted backdrop-blur-md hover:border-border-subtle hover:bg-bg-elevated hover:text-text-primary"
+        className="absolute top-5 right-5 z-40 h-9 w-9 rounded-full border border-border-default bg-bg-surface/70 text-text-muted backdrop-blur-md hover:border-border-subtle hover:bg-bg-elevated hover:text-text-primary"
       >
         {paused ? <Play className="h-4 w-4" /> : <Pause className="h-4 w-4" />}
       </Button>

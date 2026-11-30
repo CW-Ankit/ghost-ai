@@ -5,6 +5,7 @@ import {
   templateEdgeValidator,
   templateNodeValidator,
 } from './lib/templateValidators'
+import { canvasSnapshotValidator } from './lib/canvasSnapshot'
 
 export default defineSchema({
   projects: defineTable({
@@ -24,12 +25,7 @@ export default defineSchema({
     nodeCount: v.optional(v.number()),
     edgeCount: v.optional(v.number()),
     lastContributorId: v.optional(v.string()),
-    canvasSnapshot: v.optional(
-      v.object({
-        nodes: v.array(v.any()),
-        edges: v.array(v.any()),
-      })
-    ),
+    canvasSnapshot: v.optional(canvasSnapshotValidator),
     tags: v.optional(v.array(v.string())),
   })
     .index('by_ownerId', ['ownerId'])

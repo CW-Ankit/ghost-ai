@@ -82,12 +82,66 @@ export const DEFAULT_APP_SETTINGS: AppSettings = {
 const SETTINGS_STORAGE_KEY = 'ghost_ai_app_settings'
 const SETTINGS_CHANGE_EVENT = 'ghost_ai_settings_change'
 
+const GRID_STYLES: readonly GridStyle[] = ['dots', 'lines', 'crosses', 'none']
+const CANVAS_THEMES: readonly CanvasTheme[] = ['obsidian', 'blueprint', 'midnight']
+const CONNECTOR_STYLES: readonly ConnectorStyle[] = ['bezier', 'straight', 'step']
+const ARROWHEAD_STYLES: readonly ArrowheadStyle[] = ['arrow', 'open', 'both', 'none']
+const AI_MODELS: readonly AiModelPreference[] = ['mistral-small', 'magistral-small', 'gemini-flash']
+const AI_DETAIL_LEVELS: readonly AiDetailLevel[] = ['concise', 'balanced', 'comprehensive']
+const EXPORT_SCALES: readonly ExportScale[] = [1, 2, 3]
+const EXPORT_BACKGROUNDS: readonly ExportBackground[] = ['dark', 'transparent']
+
+// Union-valued settings must match their current allowed values; persisted
+// values from older versions that no longer belong to the union are dropped.
+const STRING_UNION_VALUES: Partial<Record<keyof AppSettings, readonly string[]>> = {
+  gridStyle: GRID_STYLES,
+  canvasTheme: CANVAS_THEMES,
+  defaultConnectorStyle: CONNECTOR_STYLES,
+  defaultArrowhead: ARROWHEAD_STYLES,
+  aiModel: AI_MODELS,
+  aiDetailLevel: AI_DETAIL_LEVELS,
+  exportBackground: EXPORT_BACKGROUNDS,
+}
+
+const NUMBER_UNION_VALUES: Partial<Record<keyof AppSettings, readonly number[]>> = {
+  exportScale: EXPORT_SCALES,
+}
+
+function isValidSettingValue(key: keyof AppSettings, value: unknown): boolean {
+  const allowedStrings = STRING_UNION_VALUES[key]
+  if (allowedStrings) {
+    return typeof value === 'string' && allowedStrings.includes(value)
+  }
+  const allowedNumbers = NUMBER_UNION_VALUES[key]
+  if (allowedNumbers) {
+    return typeof value === 'number' && allowedNumbers.includes(value)
+  }
+  return typeof value === typeof DEFAULT_APP_SETTINGS[key]
+}
+
+// Whitelist-merge: only known keys with valid values survive the merge, so
+// settings persisted by older versions cannot poison the current schema.
+function sanitizeStoredSettings(parsed: unknown): AppSettings {
+  if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) {
+    return DEFAULT_APP_SETTINGS
+  }
+  const source = parsed as Record<string, unknown>
+  const next = { ...DEFAULT_APP_SETTINGS }
+  const keys = Object.keys(DEFAULT_APP_SETTINGS) as Array<keyof AppSettings>
+  for (const key of keys) {
+    const value = source[key]
+    if (value === undefined || !isValidSettingValue(key, value)) continue
+    ;(next as Record<string, unknown>)[key] = value
+  }
+  return next
+}
+
 export function getStoredSettings(): AppSettings {
   if (typeof window === 'undefined') return DEFAULT_APP_SETTINGS
   try {
     const raw = localStorage.getItem(SETTINGS_STORAGE_KEY)
     if (!raw) return DEFAULT_APP_SETTINGS
-    return { ...DEFAULT_APP_SETTINGS, ...JSON.parse(raw) }
+    return sanitizeStoredSettings(JSON.parse(raw))
   } catch {
     return DEFAULT_APP_SETTINGS
   }

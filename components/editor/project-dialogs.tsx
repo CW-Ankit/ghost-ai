@@ -14,6 +14,7 @@ import {
 import { EditorButton } from './editor-button'
 import { GhostScrollArea } from './ghost-scroll-area'
 import { Input } from '@/components/ui/input'
+import { ShareDialog } from './share-dialog'
 import { useProjectActions } from '../../hooks/use-project-actions'
 import type { CanvasTemplate } from '@/lib/templates'
 import { cn } from '@/lib/utils'

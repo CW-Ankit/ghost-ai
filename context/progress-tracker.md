@@ -12,7 +12,7 @@ Update this file whenever the current phase, active feature, or implementation s
 
 ## In Progress
 
-- No active implementation items.
+- Awaiting user action: production `NEXT_PUBLIC_CLERK_PROXY_URL` in Vercel points at the unreachable `accounts.ghost-ai-zeta.vercel.app` host (baked into the deployed client bundle), breaking all client-side Clerk calls in production (sign-up button inert, org/user popovers stuck on skeletons). Fix: set it to `https://<actual-production-domain>/__clerk` (or remove it — dev-instance keys work with direct FAPI) and redeploy. `.env.example` corrected locally.
 
 ## Completed
 

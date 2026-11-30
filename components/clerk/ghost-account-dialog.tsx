@@ -289,17 +289,17 @@ export function GhostAccountDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
         showCloseButton
-        className="w-[calc(100vw-1.5rem)] sm:max-w-[960px] h-[min(88vh,760px)] p-0 gap-0 overflow-hidden bg-bg-base border border-surface-border shadow-2xl"
+        className="w-[calc(100vw-1.5rem)] sm:max-w-[960px] h-[min(88vh,760px)] p-0 gap-0 overflow-hidden bg-bg-base border border-border-default shadow-2xl"
       >
         <div className="flex h-full w-full flex-col overflow-hidden sm:flex-row">
           {/* Left Navigation Sidebar */}
-          <aside className="flex shrink-0 flex-col justify-between border-b border-surface-border bg-bg-surface p-3 sm:w-52 sm:border-b-0 sm:border-r sm:p-4">
+          <aside className="flex shrink-0 flex-col justify-between border-b border-border-default bg-bg-surface p-3 sm:w-52 sm:border-b-0 sm:border-r sm:p-4">
             <div className="space-y-3 sm:space-y-6">
               {/* Account Branding / Summary */}
               <div>
                 <div className="text-[10px] font-medium uppercase tracking-[0.18em] text-text-muted">Ghost AI</div>
-                <h2 className="text-lg font-semibold text-copy-primary tracking-tight mt-1">Settings</h2>
-                <p className="text-xs text-copy-muted mt-1">Shape your workspace</p>
+                <h2 className="text-lg font-semibold text-text-primary tracking-tight mt-1">Settings</h2>
+                <p className="text-xs text-text-muted mt-1">Shape your workspace</p>
               </div>
 
               {/* Vertical Navigation Tabs */}
@@ -317,14 +317,14 @@ export function GhostAccountDialog({
                       className={cn(
                         'flex shrink-0 items-center gap-2 rounded-xl px-3 py-2.5 text-left text-xs font-medium transition-colors cursor-pointer sm:w-full sm:gap-3',
                         isActive
-                          ? 'bg-accent-dim text-brand'
-                          : 'text-copy-muted hover:text-copy-primary hover:bg-bg-elevated'
+                          ? 'bg-accent-primary-dim text-accent-primary'
+                          : 'text-text-muted hover:text-text-primary hover:bg-bg-elevated'
                       )}
                     >
                       <Icon
                         className={cn(
                           'h-4 w-4 shrink-0',
-                          isActive ? 'text-brand' : 'text-copy-muted'
+                          isActive ? 'text-accent-primary' : 'text-text-muted'
                         )}
                       />
                       <span className="truncate">{item.label}</span>
@@ -335,7 +335,7 @@ export function GhostAccountDialog({
             </div>
 
             {/* Current Signed-In Identity footer */}
-            <div className="hidden pt-4 border-t border-surface-border sm:flex sm:items-center sm:gap-2.5">
+            <div className="hidden pt-4 border-t border-border-default sm:flex sm:items-center sm:gap-2.5">
               <GhostAvatar
                 imageUrl={user.imageUrl}
                 hasImage={user.hasImage}
@@ -344,10 +344,10 @@ export function GhostAccountDialog({
                 shape="circle"
               />
               <div className="min-w-0 flex-1">
-                <div className="text-xs font-medium text-copy-primary truncate">
+                <div className="text-xs font-medium text-text-primary truncate">
                   {displayName}
                 </div>
-                <div className="text-[10px] text-copy-muted truncate">{primaryEmail}</div>
+                <div className="text-[10px] text-text-muted truncate">{primaryEmail}</div>
               </div>
             </div>
           </aside>
@@ -505,7 +505,7 @@ export function GhostAccountDialog({
                         onOpenChange(false)
                         clerk.openUserProfile()
                       }}
-                      className="text-xs text-[#7ecbd4] hover:underline flex items-center gap-1 cursor-pointer"
+                      className="text-xs text-accent-primary hover:underline flex items-center gap-1 cursor-pointer"
                     >
                       <Plus className="h-3 w-3" />
                       <span>Add email</span>
@@ -532,7 +532,7 @@ export function GhostAccountDialog({
                               </span>
                             )}
                             {isPrimary && (
-                              <span className="rounded-md bg-[#7ecbd4]/15 px-1.5 py-0.5 text-[10px] font-medium text-[#7ecbd4]">
+                              <span className="rounded-md bg-[#7ecbd4]/15 px-1.5 py-0.5 text-[10px] font-medium text-accent-primary">
                                 Primary
                               </span>
                             )}
@@ -555,7 +555,7 @@ export function GhostAccountDialog({
                         onOpenChange(false)
                         clerk.openUserProfile()
                       }}
-                      className="text-xs text-[#7ecbd4] hover:underline flex items-center gap-1 cursor-pointer"
+                      className="text-xs text-accent-primary hover:underline flex items-center gap-1 cursor-pointer"
                     >
                       <Plus className="h-3 w-3" />
                       <span>Connect account</span>
@@ -610,7 +610,7 @@ export function GhostAccountDialog({
                   className="space-y-4 rounded-2xl bg-white/[0.025] border border-white/[0.06] p-4"
                 >
                   <div className="flex items-center gap-2 text-xs font-semibold text-text-primary">
-                    <KeyRound className="h-4 w-4 text-[#7ecbd4]" />
+                    <KeyRound className="h-4 w-4 text-accent-primary" />
                     <span>{user.passwordEnabled ? 'Change Password' : 'Set a Password'}</span>
                   </div>
 
@@ -704,7 +704,7 @@ export function GhostAccountDialog({
                 {/* 2FA & Passkeys */}
                 <div className="rounded-2xl bg-white/[0.025] border border-white/[0.06] p-4 flex items-center justify-between">
                   <div className="flex items-center gap-3">
-                    <div className="h-8 w-8 rounded-xl bg-accent-primary/10 flex items-center justify-center text-[#7ecbd4]">
+                    <div className="h-8 w-8 rounded-xl bg-accent-primary/10 flex items-center justify-center text-accent-primary">
                       <ShieldCheck className="h-4 w-4" />
                     </div>
                     <div>
@@ -737,7 +737,7 @@ export function GhostAccountDialog({
 
                   {loadingSessions ? (
                     <div className="py-8 flex items-center justify-center gap-2 text-xs text-text-muted">
-                      <Loader2 className="h-4 w-4 animate-spin text-[#7ecbd4]" />
+                      <Loader2 className="h-4 w-4 animate-spin text-accent-primary" />
                       <span>Loading active devices...</span>
                     </div>
                   ) : sessions.length === 0 ? (
@@ -768,7 +768,7 @@ export function GhostAccountDialog({
                             className="flex items-center justify-between gap-3 rounded-2xl bg-white/[0.025] border border-white/[0.06] px-4 py-3"
                           >
                             <div className="flex items-center gap-3 min-w-0">
-                              <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-white/[0.05] text-[#7ecbd4]">
+                              <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-white/[0.05] text-accent-primary">
                                 <DeviceIcon className="h-4 w-4" />
                               </div>
                               <div className="min-w-0">
@@ -777,7 +777,7 @@ export function GhostAccountDialog({
                                     {deviceLabel}
                                   </span>
                                   {isCurrent && (
-                                    <span className="rounded-md bg-accent-primary/15 px-1.5 py-0.5 text-[10px] font-medium text-[#7ecbd4]">
+                                    <span className="rounded-md bg-accent-primary/15 px-1.5 py-0.5 text-[10px] font-medium text-accent-primary">
                                       This device
                                     </span>
                                   )}
@@ -1004,7 +1004,7 @@ export function GhostAccountDialog({
                             className={cn(
                               'px-3 py-2 rounded-xl text-xs font-medium capitalize border transition-all cursor-pointer text-center',
                               settings.gridStyle === style
-                                ? 'bg-[#182d3b] text-[#7ecbd4] border-[#7ecbd4]/40 shadow-[inset_0_1px_0_rgba(255,255,255,0.1)]'
+                                ? 'bg-[#182d3b] text-accent-primary border-[#7ecbd4]/40 shadow-[inset_0_1px_0_rgba(255,255,255,0.1)]'
                                 : 'bg-white/[0.03] text-text-secondary border-white/[0.06] hover:bg-white/[0.06]'
                             )}
                           >
@@ -1030,7 +1030,7 @@ export function GhostAccountDialog({
                             className={cn(
                               'p-3 rounded-xl text-xs font-medium border text-left flex flex-col gap-1.5 transition-all cursor-pointer',
                               settings.canvasTheme === theme.id
-                                ? 'border-[#7ecbd4]/50 bg-white/[0.06] text-[#7ecbd4]'
+                                ? 'border-[#7ecbd4]/50 bg-white/[0.06] text-accent-primary'
                                 : 'border-white/[0.06] bg-white/[0.02] text-text-secondary hover:bg-white/[0.05]'
                             )}
                           >
@@ -1071,7 +1071,7 @@ export function GhostAccountDialog({
                             className={cn(
                               'px-3 py-2 rounded-xl text-xs font-medium border transition-all cursor-pointer text-center',
                               settings.defaultConnectorStyle === conn.id
-                                ? 'bg-[#182d3b] text-[#7ecbd4] border-[#7ecbd4]/40'
+                                ? 'bg-[#182d3b] text-accent-primary border-[#7ecbd4]/40'
                                 : 'bg-white/[0.03] text-text-secondary border-white/[0.06] hover:bg-white/[0.06]'
                             )}
                           >
@@ -1098,7 +1098,7 @@ export function GhostAccountDialog({
                             className={cn(
                               'px-3 py-2 rounded-xl text-xs font-medium border transition-all cursor-pointer text-center',
                               settings.defaultArrowhead === arrow.id
-                                ? 'bg-[#182d3b] text-[#7ecbd4] border-[#7ecbd4]/40'
+                                ? 'bg-[#182d3b] text-accent-primary border-[#7ecbd4]/40'
                                 : 'bg-white/[0.03] text-text-secondary border-white/[0.06] hover:bg-white/[0.06]'
                             )}
                           >
@@ -1184,7 +1184,7 @@ export function GhostAccountDialog({
                               className={cn(
                                 'text-xs font-semibold',
                                 settings.aiModel === model.id
-                                  ? 'text-[#7ecbd4]'
+                                  ? 'text-accent-primary'
                                   : 'text-text-primary'
                               )}
                             >
@@ -1217,7 +1217,7 @@ export function GhostAccountDialog({
                           className={cn(
                             'px-3 py-2 rounded-xl text-xs font-medium border transition-all cursor-pointer text-center',
                             settings.aiDetailLevel === lvl.id
-                              ? 'bg-[#182d3b] text-[#7ecbd4] border-[#7ecbd4]/40'
+                              ? 'bg-[#182d3b] text-accent-primary border-[#7ecbd4]/40'
                               : 'bg-white/[0.03] text-text-secondary border-white/[0.06] hover:bg-white/[0.06]'
                           )}
                         >
@@ -1309,7 +1309,7 @@ export function GhostAccountDialog({
                           className={cn(
                             'p-3 rounded-xl border text-center transition-all cursor-pointer',
                             settings.exportScale === item.scale
-                              ? 'bg-[#182d3b] border-[#7ecbd4]/50 text-[#7ecbd4]'
+                              ? 'bg-[#182d3b] border-[#7ecbd4]/50 text-accent-primary'
                               : 'bg-white/[0.03] border-white/[0.06] text-text-secondary hover:bg-white/[0.06]'
                           )}
                         >
@@ -1335,7 +1335,7 @@ export function GhostAccountDialog({
                           className={cn(
                             'px-3 py-2 rounded-xl text-xs font-medium border transition-all cursor-pointer text-center',
                             settings.exportBackground === bg.id
-                              ? 'bg-[#182d3b] text-[#7ecbd4] border-[#7ecbd4]/40'
+                              ? 'bg-[#182d3b] text-accent-primary border-[#7ecbd4]/40'
                               : 'bg-white/[0.03] text-text-secondary border-white/[0.06] hover:bg-white/[0.06]'
                           )}
                         >
@@ -1385,7 +1385,7 @@ export function GhostAccountDialog({
                   {/* Tactile Audio Feedback */}
                   <div className="p-4 flex items-center justify-between gap-4">
                     <div className="flex items-center gap-3">
-                      <div className="h-8 w-8 rounded-xl bg-white/[0.05] flex items-center justify-center text-[#7ecbd4]">
+                      <div className="h-8 w-8 rounded-xl bg-white/[0.05] flex items-center justify-center text-accent-primary">
                         {settings.soundEffects ? (
                           <Volume2 className="h-4 w-4" />
                         ) : (

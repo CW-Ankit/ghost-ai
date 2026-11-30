@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useRef, type HTMLAttributes } from 'react'
+import { useEffect, useRef, useState, type HTMLAttributes } from 'react'
 
 export type GhostFibersFiberStyle = 'dots' | 'dashes' | 'lines'
 

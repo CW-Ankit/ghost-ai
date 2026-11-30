@@ -5,14 +5,15 @@ export async function GET() {
   let convexReachable = false
 
   if (convexUrl) {
+    const controller = new AbortController()
+    const timer = setTimeout(() => controller.abort(), 2500)
     try {
-      const controller = new AbortController()
-      const timer = setTimeout(() => controller.abort(), 2500)
       const res = await fetch(convexUrl, { method: 'HEAD', signal: controller.signal })
-      clearTimeout(timer)
       convexReachable = res.status < 500
     } catch {
       convexReachable = false
+    } finally {
+      clearTimeout(timer)
     }
   }
 
@@ -28,8 +29,13 @@ export async function GET() {
     vercelBlobConfigured: Boolean(process.env.BLOB_READ_WRITE_TOKEN),
   }
 
+  // Convex is the primary datastore, so reachability is part of the health
+  // gate - "configured but unreachable" is degraded, not ok.
   const healthy =
-    services.convexConfigured && services.clerkConfigured && services.liveblocksConfigured
+    services.convexConfigured &&
+    services.convexReachable &&
+    services.clerkConfigured &&
+    services.liveblocksConfigured
 
   return NextResponse.json(
     {

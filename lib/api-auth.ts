@@ -13,8 +13,12 @@ export interface AuthenticatedConvexContext {
 
 /**
  * Resolves a Convex-ready JWT from Clerk, matching `ConvexProviderWithClerk`:
- * uses the default session token directly when Clerk's native Convex integration
- * is active (`aud === 'convex'`), falling back to the legacy `convex` JWT template.
+ * uses the default session token when Clerk's native Convex integration is
+ * active (`aud === 'convex'`), otherwise the legacy `convex` JWT template.
+ * There is deliberately no silent fallback between the two sources: if the
+ * expected token is unavailable this returns null so callers fail with an
+ * explicit 401 instead of sending a non-Convex token to the backend and
+ * masking a misconfiguration as generic auth failures.
  */
 export async function resolveConvexToken(
   sessionClaims: Record<string, unknown> | null | undefined,
@@ -23,15 +27,19 @@ export async function resolveConvexToken(
   const aud = sessionClaims?.aud
   const hasNativeConvexAud = aud === 'convex' || (Array.isArray(aud) && aud.includes('convex'))
 
-  if (hasNativeConvexAud) {
-    return await getToken().catch(() => null)
+  const token = hasNativeConvexAud
+    ? await getToken().catch(() => null)
+    : await getToken({ template: 'convex' }).catch(() => null)
+
+  if (!token) {
+    console.error(
+      `[resolveConvexToken] No Convex JWT available from Clerk (source: ${
+        hasNativeConvexAud ? 'default session token' : '"convex" JWT template'
+      }). Check the Clerk JWT template configuration.`
+    )
   }
 
-  try {
-    return await getToken({ template: 'convex' })
-  } catch {
-    return await getToken().catch(() => null)
-  }
+  return token
 }
 
 /**
@@ -274,12 +282,18 @@ export async function readVerifiedArtifact(
 
 /**
  * Maps ConvexError and application errors to predictable HTTP status codes.
+ * Messages matching known application-level error classes are passed through;
+ * anything unrecognized (e.g. raw upstream AI-provider errors) is logged in
+ * full server-side only and reduced to the generic fallback message so
+ * internal details never reach the client.
  */
 export function handleApiError(
   error: unknown,
   fallbackMessage = 'Internal server error'
 ): NextResponse {
-  const message = error instanceof Error ? error.message : fallbackMessage
+  console.error('[handleApiError]', error)
+
+  const message = error instanceof Error ? error.message : ''
   const lower = message.toLowerCase()
 
   if (lower.includes('unauthenticated')) {
@@ -313,5 +327,6 @@ export function handleApiError(
     return NextResponse.json({ error: message }, { status: 400 })
   }
 
-  return NextResponse.json({ error: message || fallbackMessage }, { status: 500 })
+  // Unknown or unclassified error: never echo upstream/internal messages.
+  return NextResponse.json({ error: fallbackMessage }, { status: 500 })
 }

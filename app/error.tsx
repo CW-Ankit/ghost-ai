@@ -21,6 +21,8 @@ export default function GlobalError({
     error.message?.includes('Failed to load Clerk JS') ||
     error.name === 'ClerkRuntimeError'
 
+  const siteOrigin = typeof window !== 'undefined' ? window.location.origin : 'this site'
+
   if (isClerkBlocked) {
     return (
       <div className="min-h-screen bg-bg-base text-text-primary flex items-center justify-center p-6 selection:bg-accent-primary/20">
@@ -51,7 +53,7 @@ export default function GlobalError({
               </li>
               <li>
                 Allow this site in the blocker for{' '}
-                <span className="font-mono text-text-primary">localhost:3000</span>.
+                <span className="font-mono text-text-primary">{siteOrigin}</span>.
               </li>
               <li>Reload this page.</li>
             </ol>

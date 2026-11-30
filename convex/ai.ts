@@ -11,6 +11,9 @@ import {
   normalizeEdge,
   normalizeNode,
   serializeGraphCompact,
+  withDefaultNodeStyles,
+  type CanvasEdgeLike,
+  type CanvasNodeLike,
   type CanvasToolStep,
 } from './lib/aiTools'
 
@@ -29,12 +32,19 @@ function resolveMistralModel(requested?: string, fallback = 'mistral-small-lates
   return fallback
 }
 
+function nodeLabel(node: CanvasNodeLike | undefined | null): string {
+  if (!node) return ''
+  if (typeof node.data?.label === 'string' && node.data.label) return node.data.label
+  if (typeof node.label === 'string' && node.label) return node.label
+  return ''
+}
+
 // Fallback offline architectures when MISTRAL_API_KEY is not set
-function generateOfflineArchitecture(
+function buildOfflineArchitecture(
   prompt: string,
-  currentNodes?: any[],
-  currentEdges?: any[]
-): { nodes: any[]; edges: any[]; summary: string } {
+  currentNodes?: CanvasNodeLike[],
+  currentEdges?: CanvasEdgeLike[]
+): { nodes: CanvasNodeLike[]; edges: CanvasEdgeLike[]; summary: string } {
   const cleanPrompt = prompt.trim()
   const lowerPrompt = cleanPrompt.toLowerCase()
   const hasExisting = Array.isArray(currentNodes) && currentNodes.length > 0
@@ -44,18 +54,22 @@ function generateOfflineArchitecture(
     const edges = [...(currentEdges || [])]
 
     if (lowerPrompt.includes('remove') || lowerPrompt.includes('delete')) {
+      // Handle removal explicitly: when nothing matches, return the canvas
+      // unchanged instead of falling through to the add-node heuristics (B11).
       const matchWord = lowerPrompt
         .replace(/(?:remove|delete)\s+(?:the\s+)?/i, '')
         .trim()
         .split(' ')[0]
-      const targetIndex = nodes.findIndex((n) => {
-        const label = (n.data?.label || n.label || '').toLowerCase()
-        return label.includes(matchWord) || String(n.id).toLowerCase().includes(matchWord)
-      })
+      const targetIndex = matchWord
+        ? nodes.findIndex((n) => {
+            const label = nodeLabel(n).toLowerCase()
+            return label.includes(matchWord) || String(n.id).toLowerCase().includes(matchWord)
+          })
+        : -1
 
       if (targetIndex >= 0) {
         const removedId = nodes[targetIndex].id
-        const removedLabel = nodes[targetIndex].data?.label || removedId
+        const removedLabel = nodeLabel(nodes[targetIndex]) || removedId
         nodes.splice(targetIndex, 1)
         const updatedEdges = edges.filter((e) => e.source !== removedId && e.target !== removedId)
         return {
@@ -63,6 +77,12 @@ function generateOfflineArchitecture(
           edges: updatedEdges,
           summary: `[Demo Mode] Removed "${removedLabel}" from the architecture. Note: Configure MISTRAL_API_KEY in Convex ('npx convex env set MISTRAL_API_KEY <key>') for full LLM-driven generation.`,
         }
+      }
+
+      return {
+        nodes,
+        edges,
+        summary: `[Demo Mode] Could not find a component matching "${matchWord || 'that request'}" to remove. Note: Configure MISTRAL_API_KEY in Convex ('npx convex env set MISTRAL_API_KEY <key>') for full LLM-driven generation.`,
       }
     }
 
@@ -162,7 +182,7 @@ function generateOfflineArchitecture(
 
     const primaryNode =
       nodes.find((n) => {
-        const label = (n.data?.label || '').toLowerCase()
+        const label = nodeLabel(n).toLowerCase()
         return label.includes('gateway') || label.includes('service') || label.includes('core')
       }) || nodes[nodes.length - 1]
 
@@ -180,7 +200,7 @@ function generateOfflineArchitecture(
     return {
       nodes: [...nodes, newNode],
       edges: [...edges, newEdge],
-      summary: `[Demo Mode] Added "${newLabel}" and connected it to "${primaryNode.data?.label || primaryNode.id}". Note: Configure MISTRAL_API_KEY in Convex ('npx convex env set MISTRAL_API_KEY <key>') for full LLM-driven generation.`,
+      summary: `[Demo Mode] Added "${newLabel}" and connected it to "${nodeLabel(primaryNode) || primaryNode.id}". Note: Configure MISTRAL_API_KEY in Convex ('npx convex env set MISTRAL_API_KEY <key>') for full LLM-driven generation.`,
     }
   }
 
@@ -916,8 +936,21 @@ function generateOfflineArchitecture(
   }
 }
 
-function generateOfflineSpecMarkdown(nodes: any[], edges: any[]): string {
-  const primaryService = nodes.find((n) => n.data?.color === 'purple' || n.data?.color === 'blue')
+// Wrapper that gives demo-built nodes the same per-shape default styles as
+// LLM-generated nodes so they do not render collapsed on the canvas (B4).
+function generateOfflineArchitecture(
+  prompt: string,
+  currentNodes?: CanvasNodeLike[],
+  currentEdges?: CanvasEdgeLike[]
+): { nodes: CanvasNodeLike[]; edges: CanvasEdgeLike[]; summary: string } {
+  const result = buildOfflineArchitecture(prompt, currentNodes, currentEdges)
+  return { ...result, nodes: withDefaultNodeStyles(result.nodes) }
+}
+
+function generateOfflineSpecMarkdown(nodes: CanvasNodeLike[], edges: CanvasEdgeLike[]): string {
+  const primaryService = nodes.find(
+    (n) => n.data?.color === 'purple' || n.data?.color === 'blue'
+  )
   const systemTitle = primaryService?.data?.label
     ? `${primaryService.data.label} Architecture`
     : 'Distributed System Architecture'
@@ -976,7 +1009,7 @@ interface MistralToolCall {
   id: string
   function: {
     name: string
-    arguments: string
+    arguments: unknown
   }
 }
 
@@ -1042,10 +1075,47 @@ async function callMistralChat({
     throw err
   }
 
-  const data = await res.json()
-  const msg = data.choices?.[0]?.message
-  const content = typeof msg?.content === 'string' ? msg.content.trim() : ''
-  const toolCalls: MistralToolCall[] = Array.isArray(msg?.tool_calls) ? msg.tool_calls : []
+  const data: unknown = await res.json()
+  const dataRecord =
+    data !== null && typeof data === 'object' && !Array.isArray(data)
+      ? (data as Record<string, unknown>)
+      : null
+  const choices = Array.isArray(dataRecord?.choices) ? dataRecord.choices : []
+  const choice =
+    choices[0] !== null && typeof choices[0] === 'object' && !Array.isArray(choices[0])
+      ? (choices[0] as Record<string, unknown>)
+      : null
+  const message =
+    choice?.message !== null && typeof choice?.message === 'object'
+      ? (choice.message as Record<string, unknown>)
+      : null
+  const finishReason = typeof choice?.finish_reason === 'string' ? choice.finish_reason : null
+
+  // A length-truncated response has cut-off tool-call JSON or markdown; treat
+  // it as a failed generation instead of processing garbage (B3).
+  if (finishReason === 'length') {
+    throw new Error(
+      'The AI response was cut off before completion (token limit reached). Try a lower effort level or a simpler request.'
+    )
+  }
+
+  const content = typeof message?.content === 'string' ? message.content.trim() : ''
+  const rawToolCalls = Array.isArray(message?.tool_calls) ? message.tool_calls : []
+  const toolCalls: MistralToolCall[] = []
+  for (const raw of rawToolCalls) {
+    if (raw === null || typeof raw !== 'object') continue
+    const record = raw as Record<string, unknown>
+    const fn =
+      record.function !== null && typeof record.function === 'object'
+        ? (record.function as Record<string, unknown>)
+        : null
+    const name = typeof fn?.name === 'string' ? fn.name : null
+    if (!name) continue
+    toolCalls.push({
+      id: typeof record.id === 'string' ? record.id : `call-${toolCalls.length}`,
+      function: { name, arguments: fn?.arguments },
+    })
+  }
 
   if (!content && toolCalls.length === 0) {
     throw new Error('Mistral AI returned an empty response')
@@ -1115,8 +1185,9 @@ export const generateDesign = action({
       })
 
       const hasExistingNodes = Array.isArray(args.currentNodes) && args.currentNodes.length > 0
-      let nodes: any[] = []
-      let edges: any[] = []
+      // Null means "nothing to apply" (chat-only reply); the client skips
+      // re-applying the canvas when nodes/edges are absent (B10).
+      let graph: { nodes: CanvasNodeLike[]; edges: CanvasEdgeLike[] } | null = null
       let summary = ''
       let steps: CanvasToolStep[] = []
 
@@ -1126,16 +1197,15 @@ export const generateDesign = action({
           args.currentNodes,
           args.currentEdges
         )
-        nodes = offlineResult.nodes
-        edges = offlineResult.edges
+        graph = { nodes: offlineResult.nodes, edges: offlineResult.edges }
         summary = offlineResult.summary
         steps = [
           {
             id: 'offline-1',
             tool: hasExistingNodes ? 'update_nodes' : 'set_architecture',
             label: hasExistingNodes
-              ? `Refined canvas (${nodes.length} nodes)`
-              : `Synthesized ${nodes.length} nodes & ${edges.length} edges`,
+              ? `Refined canvas (${offlineResult.nodes.length} nodes)`
+              : `Synthesized ${offlineResult.nodes.length} nodes & ${offlineResult.edges.length} edges`,
             status: 'done',
           },
         ]
@@ -1185,26 +1255,39 @@ export const generateDesign = action({
             toolChoice: 'auto',
           })
 
-          let workingState = {
+          let workingState: { nodes: CanvasNodeLike[]; edges: CanvasEdgeLike[] } = {
             nodes: hasExistingNodes ? [...args.currentNodes!] : [],
             edges: hasExistingNodes ? [...(args.currentEdges || [])] : [],
           }
 
           if (response.toolCalls.length > 0) {
             const summaries: string[] = []
+            // Each tool call is isolated: one malformed or failing step is
+            // marked failed and generation continues with the valid steps (B3).
             response.toolCalls.forEach((tc, idx) => {
-              const executed = executeCanvasToolCall(
-                workingState,
-                tc.function.name,
-                tc.function.arguments,
-                idx
-              )
-              workingState = executed.state
-              steps.push(executed.step)
-              if (executed.summary) summaries.push(executed.summary)
+              const toolName = tc.function?.name || `unknown-${idx}`
+              try {
+                const executed = executeCanvasToolCall(
+                  workingState,
+                  toolName,
+                  tc.function?.arguments,
+                  idx
+                )
+                workingState = executed.state
+                steps.push(executed.step)
+                if (executed.summary) summaries.push(executed.summary)
+              } catch (toolErr) {
+                const detail = toolErr instanceof Error ? toolErr.message : String(toolErr)
+                steps.push({
+                  id: `step-${idx}-${toolName}`,
+                  tool: toolName,
+                  label: `Tool call ${toolName} failed`,
+                  status: 'failed',
+                  detail,
+                })
+              }
             })
-            nodes = workingState.nodes
-            edges = workingState.edges
+            graph = { nodes: workingState.nodes, edges: workingState.edges }
             summary =
               response.content ||
               summaries[0] ||
@@ -1216,20 +1299,29 @@ export const generateDesign = action({
               jsonText = jsonText.replace(/^```(?:json)?\n?/, '').replace(/\n?```$/, '')
             }
 
-            let parsed: any = null
+            let parsed: Record<string, unknown> | null = null
             if (jsonText.trim().startsWith('{')) {
               try {
-                parsed = JSON.parse(jsonText)
+                const untyped: unknown = JSON.parse(jsonText)
+                parsed =
+                  untyped !== null && typeof untyped === 'object' && !Array.isArray(untyped)
+                    ? (untyped as Record<string, unknown>)
+                    : null
               } catch {
                 parsed = null
               }
             }
 
             if (parsed && Array.isArray(parsed.nodes) && Array.isArray(parsed.edges)) {
-              nodes = parsed.nodes.map((node: any, index: number) => normalizeNode(node, index))
-              edges = parsed.edges.map((edge: any, index: number) => normalizeEdge(edge, index))
+              const parsedNodes = (parsed.nodes as unknown[]).map((node, index) =>
+                normalizeNode(node, index)
+              )
+              const parsedEdges = (parsed.edges as unknown[]).map((edge, index) =>
+                normalizeEdge(edge, index)
+              )
+              graph = { nodes: parsedNodes, edges: parsedEdges }
               summary =
-                parsed.summary ||
+                (typeof parsed.summary === 'string' && parsed.summary) ||
                 (hasExistingNodes
                   ? 'Updated canvas architecture'
                   : 'Generated initial system architecture')
@@ -1237,14 +1329,14 @@ export const generateDesign = action({
                 {
                   id: 'json-fallback',
                   tool: 'set_architecture',
-                  label: `Applied ${nodes.length} nodes & ${edges.length} edges`,
+                  label: `Applied ${parsedNodes.length} nodes & ${parsedEdges.length} edges`,
                   status: 'done',
                 },
               ]
             } else {
-              // Conversational response (e.g. "what can you do?" or explaining the diagram)
-              nodes = workingState.nodes
-              edges = workingState.edges
+              // Conversational response (e.g. "what can you do?" or explaining the
+              // diagram): return without nodes/edges so the client does not
+              // re-apply the unchanged canvas (B10).
               summary = response.content
               steps = [
                 {
@@ -1268,8 +1360,7 @@ export const generateDesign = action({
             args.currentNodes,
             args.currentEdges
           )
-          nodes = offlineResult.nodes
-          edges = offlineResult.edges
+          graph = { nodes: offlineResult.nodes, edges: offlineResult.edges }
           summary = offlineResult.summary.replace(
             /Note: Configure MISTRAL_API_KEY.*$/,
             `Mistral API returned an error (${errMsg}). Used local fallback.`
@@ -1278,25 +1369,30 @@ export const generateDesign = action({
             {
               id: 'offline-fallback',
               tool: 'set_architecture',
-              label: `Fallback: ${nodes.length} nodes & ${edges.length} edges`,
+              label: `Fallback: ${offlineResult.nodes.length} nodes & ${offlineResult.edges.length} edges`,
               status: 'done',
             },
           ]
         }
       }
 
+      const baseResult = { summary, steps, model: selectedModel }
+      const resultPayload = graph ? { ...baseResult, ...graph } : baseResult
+
       await ctx.runMutation(internal.taskRuns.patchTaskRun, {
         taskRunId,
         status: 'completed',
-        result: { nodes, edges, summary, steps, model: selectedModel },
+        result: resultPayload,
       })
 
-      return { taskRunId, nodes, edges, summary, steps, model: selectedModel }
-    } catch (error: any) {
+      return { taskRunId, ...resultPayload }
+    } catch (error: unknown) {
+      const errorMessage =
+        error instanceof Error ? error.message : 'Unknown error during design generation'
       await ctx.runMutation(internal.taskRuns.patchTaskRun, {
         taskRunId,
         status: 'failed',
-        error: error?.message || 'Unknown error during design generation',
+        error: errorMessage,
       })
       throw error
     }

@@ -10,6 +10,8 @@ interface Particle {
   size: number
 }
 
+const MAX_PARTICLES = 140
+
 export function AuthBackground() {
   const canvasRef = useRef<HTMLCanvasElement>(null)
 
@@ -21,18 +23,25 @@ export function AuthBackground() {
     if (!ctx) return
 
     let particles: Particle[] = []
-    let animationFrameId: number
+    let animationFrameId = 0
+    let running = false
     const mouse = { x: -1000, y: -1000 }
+    const reducedQuery = window.matchMedia('(prefers-reduced-motion: reduce)')
+    let reduced = reducedQuery.matches
 
     const resize = () => {
       canvas.width = window.innerWidth
       canvas.height = window.innerHeight
       initParticles()
+      if (!running) draw()
     }
 
     const initParticles = () => {
       particles = []
-      const particleCount = Math.floor((canvas.width * canvas.height) / 15000)
+      const particleCount = Math.min(
+        MAX_PARTICLES,
+        Math.floor((canvas.width * canvas.height) / 15000)
+      )
       for (let i = 0; i < particleCount; i++) {
         particles.push({
           x: Math.random() * canvas.width,
@@ -44,35 +53,16 @@ export function AuthBackground() {
       }
     }
 
-    const animate = () => {
+    const draw = () => {
       ctx.clearRect(0, 0, canvas.width, canvas.height)
 
-      // Update and draw particles
       particles.forEach((p) => {
-        p.x += p.vx
-        p.y += p.vy
-
-        if (p.x < 0 || p.x > canvas.width) p.vx *= -1
-        if (p.y < 0 || p.y > canvas.height) p.vy *= -1
-
-        // Mouse interaction
-        const dx = mouse.x - p.x
-        const dy = mouse.y - p.y
-        const dist = Math.sqrt(dx * dx + dy * dy)
-        if (dist < 150) {
-          const angle = Math.atan2(dy, dx)
-          const force = (150 - dist) / 150
-          p.x -= Math.cos(angle) * force * 0.5
-          p.y -= Math.sin(angle) * force * 0.5
-        }
-
         ctx.beginPath()
         ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2)
         ctx.fillStyle = 'rgba(0, 200, 212, 0.3)'
         ctx.fill()
       })
 
-      // Draw connections
       ctx.lineWidth = 0.5
       for (let i = 0; i < particles.length; i++) {
         for (let j = i + 1; j < particles.length; j++) {
@@ -91,8 +81,43 @@ export function AuthBackground() {
           }
         }
       }
+    }
+
+    const animate = () => {
+      // Update particles
+      particles.forEach((p) => {
+        p.x += p.vx
+        p.y += p.vy
+
+        if (p.x < 0 || p.x > canvas.width) p.vx *= -1
+        if (p.y < 0 || p.y > canvas.height) p.vy *= -1
+
+        // Mouse interaction
+        const dx = mouse.x - p.x
+        const dy = mouse.y - p.y
+        const dist = Math.sqrt(dx * dx + dy * dy)
+        if (dist < 150) {
+          const angle = Math.atan2(dy, dx)
+          const force = (150 - dist) / 150
+          p.x -= Math.cos(angle) * force * 0.5
+          p.y -= Math.sin(angle) * force * 0.5
+        }
+      })
+
+      draw()
 
       animationFrameId = requestAnimationFrame(animate)
+    }
+
+    const startAnimation = () => {
+      if (running || reduced || document.hidden) return
+      running = true
+      animationFrameId = requestAnimationFrame(animate)
+    }
+
+    const stopAnimation = () => {
+      running = false
+      cancelAnimationFrame(animationFrameId)
     }
 
     const handleMouseMove = (e: MouseEvent) => {
@@ -100,15 +125,37 @@ export function AuthBackground() {
       mouse.y = e.clientY
     }
 
+    const handleVisibilityChange = () => {
+      if (document.hidden) {
+        stopAnimation()
+      } else {
+        startAnimation()
+      }
+    }
+
+    const handleReducedMotionChange = (event: MediaQueryListEvent) => {
+      reduced = event.matches
+      if (reduced) {
+        stopAnimation()
+        draw()
+      } else {
+        startAnimation()
+      }
+    }
+
     window.addEventListener('resize', resize)
     window.addEventListener('mousemove', handleMouseMove)
+    document.addEventListener('visibilitychange', handleVisibilityChange)
+    reducedQuery.addEventListener('change', handleReducedMotionChange)
     resize()
-    animate()
+    startAnimation()
 
     return () => {
+      stopAnimation()
       window.removeEventListener('resize', resize)
       window.removeEventListener('mousemove', handleMouseMove)
-      cancelAnimationFrame(animationFrameId)
+      document.removeEventListener('visibilitychange', handleVisibilityChange)
+      reducedQuery.removeEventListener('change', handleReducedMotionChange)
     }
   }, [])
 

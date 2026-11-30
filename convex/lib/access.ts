@@ -5,6 +5,18 @@ import type { MutationCtx, QueryCtx } from '../_generated/server'
 
 export type ProjectRole = 'owner' | 'editor' | 'viewer'
 
+/**
+ * Minimal identity shape trusted from a server-side caller that has already
+ * verified the user (e.g. `projects.getByRoomId` with a matching internal
+ * secret). It carries only the fields ownership checks need.
+ */
+export interface MinimalUserIdentity {
+  tokenIdentifier: string
+  subject: string
+}
+
+export type IdentityLike = UserIdentity | MinimalUserIdentity | null
+
 export interface ProjectAccessResult {
   role: ProjectRole
   isReadOnly: boolean
@@ -27,7 +39,7 @@ function readNonEmptyString(value: unknown): string | null {
  * Supports both standard JWT template claims (`org_id`, `org_role`) and
  * Clerk Session Token v2 compact organization claims (`o.id`, `o.rol`).
  */
-export function extractOrgContext(identity: UserIdentity | null): OrgContext {
+export function extractOrgContext(identity: IdentityLike): OrgContext {
   if (!identity) {
     return { orgId: null, orgRole: null, isOrgAdmin: false }
   }
@@ -59,7 +71,7 @@ export function extractOrgContext(identity: UserIdentity | null): OrgContext {
  */
 export function isOwnerIdentity(
   project: Doc<'projects'>,
-  identity: UserIdentity | null,
+  identity: IdentityLike,
   fallbackUserId?: string | null
 ): boolean {
   if (identity) {
@@ -87,7 +99,7 @@ export function isOwnerIdentity(
  */
 export function canManageProject(
   project: Doc<'projects'>,
-  identity: UserIdentity,
+  identity: UserIdentity | MinimalUserIdentity,
   fallbackUserId?: string | null
 ): boolean {
   const isOwner = isOwnerIdentity(project, identity, fallbackUserId)
@@ -251,60 +263,93 @@ export async function requireProjectOwner(
 }
 
 /**
+ * Upper bound on dependent rows removed by a single cascade. Sized so one
+ * invocation stays well inside Convex's per-transaction document limits
+ * (reads and writes are each capped around 8192): 6000 deletes plus index
+ * scans leaves headroom for the project document itself.
+ */
+const CASCADE_BATCH_SIZE = 100
+const CASCADE_MAX_DELETES = 6000
+
+interface DeletableRow {
+  _id: Id<TableNames>
+}
+
+/**
  * Deletes a project and all dependent records across collaborators, favorites,
- * presence, taskRuns, and specs using indexed queries.
+ * presence, taskRuns, specs, and notifications. Each table is drained in
+ * indexed batches until empty, bounded by CASCADE_MAX_DELETES per invocation.
+ * If a project still has dependents when the budget is spent, the mutation
+ * throws so the transaction rolls back atomically - rows are never orphaned.
+ * Retrying the delete then removes a further batch.
  */
 export async function cascadeDeleteProject(
   ctx: MutationCtx,
   projectId: Id<'projects'>
 ): Promise<void> {
-  const collaborators = await ctx.db
-    .query('projectCollaborators')
-    .withIndex('by_projectId_and_email', (q) => q.eq('projectId', projectId))
-    .take(500)
-  for (const collab of collaborators) {
-    await ctx.db.delete(collab._id)
+  let budget = CASCADE_MAX_DELETES
+
+  const drain = async (fetchBatch: (size: number) => Promise<DeletableRow[]>) => {
+    while (budget > 0) {
+      const size = Math.min(CASCADE_BATCH_SIZE, budget)
+      const batch = await fetchBatch(size)
+      if (batch.length === 0) return
+      for (const row of batch) {
+        await ctx.db.delete(row._id)
+      }
+      budget -= batch.length
+      if (batch.length < size) return
+    }
+    // Budget exhausted mid-table: confirm rows actually remain before failing.
+    const leftover = await fetchBatch(1)
+    if (leftover.length > 0) {
+      throw new ConvexError(
+        'Project has too many dependent records to delete in one operation'
+      )
+    }
   }
 
-  const favorites = await ctx.db
-    .query('favorites')
-    .withIndex('by_projectId', (q) => q.eq('projectId', projectId))
-    .take(500)
-  for (const fav of favorites) {
-    await ctx.db.delete(fav._id)
-  }
+  await drain((size) =>
+    ctx.db
+      .query('projectCollaborators')
+      .withIndex('by_projectId_and_email', (q) => q.eq('projectId', projectId))
+      .take(size)
+  )
 
-  const presenceRecords = await ctx.db
-    .query('presence')
-    .withIndex('by_projectId', (q) => q.eq('projectId', projectId))
-    .take(500)
-  for (const record of presenceRecords) {
-    await ctx.db.delete(record._id)
-  }
+  await drain((size) =>
+    ctx.db
+      .query('favorites')
+      .withIndex('by_projectId', (q) => q.eq('projectId', projectId))
+      .take(size)
+  )
 
-  const taskRuns = await ctx.db
-    .query('taskRuns')
-    .withIndex('by_projectId', (q) => q.eq('projectId', projectId))
-    .take(500)
-  for (const run of taskRuns) {
-    await ctx.db.delete(run._id)
-  }
+  await drain((size) =>
+    ctx.db
+      .query('presence')
+      .withIndex('by_projectId', (q) => q.eq('projectId', projectId))
+      .take(size)
+  )
 
-  const specs = await ctx.db
-    .query('specs')
-    .withIndex('by_projectId', (q) => q.eq('projectId', projectId))
-    .take(500)
-  for (const spec of specs) {
-    await ctx.db.delete(spec._id)
-  }
+  await drain((size) =>
+    ctx.db
+      .query('taskRuns')
+      .withIndex('by_projectId', (q) => q.eq('projectId', projectId))
+      .take(size)
+  )
 
-  const notifications = await ctx.db
-    .query('notifications')
-    .withIndex('by_projectId', (q) => q.eq('projectId', projectId))
-    .take(500)
-  for (const notification of notifications) {
-    await ctx.db.delete(notification._id)
-  }
+  await drain((size) =>
+    ctx.db
+      .query('specs')
+      .withIndex('by_projectId', (q) => q.eq('projectId', projectId))
+      .take(size)
+  )
+
+  await drain((size) =>
+    ctx.db
+      .query('notifications')
+      .withIndex('by_projectId', (q) => q.eq('projectId', projectId))
+      .take(size)
+  )
 
   await ctx.db.delete(projectId)
 }

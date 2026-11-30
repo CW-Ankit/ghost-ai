@@ -48,7 +48,7 @@ import {
 import { cn } from '@/lib/utils'
 import { useAction, useQuery, useMutation } from 'convex/react'
 import { api } from '@/convex/_generated/api'
-import { Id } from '@/convex/_generated/dataModel'
+import { Doc, Id } from '@/convex/_generated/dataModel'
 import {
   useMutation as useLiveblocksMutation,
   useStorage,
@@ -56,6 +56,7 @@ import {
   useOthers,
 } from '@liveblocks/react'
 import { LiveObject, LiveMap } from '@liveblocks/client'
+import type { JsonObject, Json, LsonObject } from '@liveblocks/client'
 import { useReactFlow } from '@xyflow/react'
 import { toast } from 'sonner'
 import ReactMarkdown from 'react-markdown'
@@ -91,6 +92,257 @@ interface ChatMessage {
   steps?: ToolStepItem[]
   diffStats?: { added: number; modified: number }
   attachments?: string[]
+}
+
+interface PreviewSpecState {
+  _id: Id<'specs'>
+  title: string
+  content: string
+  filePath: string
+}
+
+// Canvas elements as returned by the AI design action. The backend normalizer
+// guarantees ids for generated elements.
+interface AiCanvasNodeData {
+  label?: string
+  shape?: string
+  color?: string
+  fontSize?: string
+  borderStyle?: string
+  locked?: boolean
+  diff?: 'added' | 'modified' | null
+  pathData?: string
+  [key: string]: Json | undefined
+}
+
+interface AiCanvasEdgeData {
+  label?: string
+  lineStyle?: string
+  lineType?: string
+  arrowType?: string
+  strokeColor?: string
+  [key: string]: Json | undefined
+}
+
+interface AiGeneratedNode {
+  id: string
+  type?: string
+  position?: { x?: number; y?: number }
+  data?: AiCanvasNodeData
+  style?: JsonObject
+}
+
+interface AiGeneratedEdge {
+  id: string
+  source?: string
+  target?: string
+  sourceHandle?: string | null
+  targetHandle?: string | null
+  type?: string
+  markerEnd?: JsonObject | string
+  data?: AiCanvasEdgeData
+}
+
+// Pre-generation snapshot of the elements stored in the Liveblocks room.
+interface AiSnapshotNode {
+  id?: string
+  type?: string
+  position?: { x?: number; y?: number }
+  data?: AiCanvasNodeData
+  style?: JsonObject
+}
+
+interface AiSnapshotEdge {
+  id?: string
+  source?: string
+  target?: string
+  sourceHandle?: string | null
+  targetHandle?: string | null
+  type?: string
+  markerEnd?: JsonObject | string
+  data?: AiCanvasEdgeData
+}
+
+interface AiCanvasSnapshot {
+  nodes: AiSnapshotNode[]
+  edges: AiSnapshotEdge[]
+}
+
+// Result of the generateDesign action. Absent nodes/edges means the model
+// answered conversationally and nothing should be applied to the canvas.
+interface AiDesignResult {
+  nodes?: AiGeneratedNode[]
+  edges?: AiGeneratedEdge[]
+  summary?: string
+  steps?: ToolStepItem[]
+}
+
+type LiveElementObject = LiveObject<LsonObject>
+type LiveElementMap = LiveMap<string, LiveElementObject>
+type LiveFlowObject = LiveObject<{ nodes: LiveElementMap; edges: LiveElementMap }>
+
+const EMPTY_CANVAS_SNAPSHOT: AiCanvasSnapshot = { nodes: [], edges: [] }
+const NODE_DATA_FIELDS = ['label', 'shape', 'color', 'fontSize', 'borderStyle', 'locked', 'diff'] as const
+const EDGE_DATA_FIELDS = ['label', 'lineStyle', 'lineType', 'arrowType'] as const
+const DIFF_CLEAR_DELAY_MS = 12000
+
+function isPlainRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
+
+function toSnapshotList<T>(source: unknown): T[] {
+  if (source instanceof Map) {
+    return Array.from(source.values(), (value) => value as T)
+  }
+  if (isPlainRecord(source)) {
+    return Object.values(source).map((value) => value as T)
+  }
+  return []
+}
+
+function readCanvasSnapshot(root: unknown): AiCanvasSnapshot {
+  if (!isPlainRecord(root) || !isPlainRecord(root.flow)) return EMPTY_CANVAS_SNAPSHOT
+  return {
+    nodes: toSnapshotList<AiSnapshotNode>(root.flow.nodes),
+    edges: toSnapshotList<AiSnapshotEdge>(root.flow.edges),
+  }
+}
+
+function toLiveFlow(value: unknown): LiveFlowObject | undefined {
+  if (!(value instanceof LiveObject)) return undefined
+  if (!(value.get('nodes') instanceof LiveMap)) return undefined
+  if (!(value.get('edges') instanceof LiveMap)) return undefined
+  return value as LiveFlowObject
+}
+
+function jsonEquals(a: unknown, b: unknown): boolean {
+  if (a === b) return true
+  return JSON.stringify(a ?? null) === JSON.stringify(b ?? null)
+}
+
+function createLiveNode(node: AiGeneratedNode): LiveElementObject {
+  return new LiveObject<LsonObject>({
+    id: node.id,
+    type: node.type || 'canvasNode',
+    position: { x: node.position?.x ?? 0, y: node.position?.y ?? 0 },
+    data: new LiveObject<LsonObject>({ ...(node.data || {}) }),
+    ...(node.style ? { style: node.style } : {}),
+  })
+}
+
+function createLiveEdge(edge: AiGeneratedEdge): LiveElementObject {
+  return new LiveObject<LsonObject>({
+    id: edge.id,
+    source: edge.source ?? '',
+    target: edge.target ?? '',
+    sourceHandle: edge.sourceHandle ?? null,
+    targetHandle: edge.targetHandle ?? null,
+    type: edge.type || 'canvasEdge',
+    ...(edge.markerEnd ? { markerEnd: edge.markerEnd } : {}),
+    data: new LiveObject<LsonObject>({ ...(edge.data || {}) }),
+  })
+}
+
+function isFreehandElement(nodeObj: LiveElementObject): boolean {
+  if (nodeObj.get('type') === 'freehandNode') return true
+  const dataObj = nodeObj.get('data')
+  if (!(dataObj instanceof LiveObject)) return false
+  return dataObj.get('shape') === 'freehand' || Boolean(dataObj.get('pathData'))
+}
+
+/**
+ * Writes only the fields whose values differ between the AI result and the
+ * pre-generation snapshot, so concurrent collaborator edits of fields the
+ * model did not change are not reverted.
+ */
+function reconcileElementData(
+  dataObj: LiveObject<LsonObject>,
+  generatedData: AiCanvasNodeData | AiCanvasEdgeData | undefined,
+  snapshotData: AiCanvasNodeData | AiCanvasEdgeData | undefined,
+  fields: readonly string[]
+): void {
+  if (!generatedData) return
+  for (const field of fields) {
+    const value = generatedData[field]
+    if (value === undefined) continue
+    const snapshotValue = snapshotData ? snapshotData[field] : undefined
+    if (jsonEquals(value, snapshotValue)) continue
+    dataObj.set(field, value)
+  }
+}
+
+function reconcileLiveNode(
+  existing: LiveElementObject,
+  node: AiGeneratedNode,
+  snapshotNode: AiSnapshotNode | undefined
+): void {
+  const nextType = node.type || 'canvasNode'
+  if (snapshotNode?.type !== nextType) {
+    existing.set('type', nextType)
+  }
+
+  if (node.position) {
+    const nextPosition = { x: node.position.x ?? 0, y: node.position.y ?? 0 }
+    const snapshotPosition = snapshotNode?.position
+    if (
+      !snapshotPosition ||
+      snapshotPosition.x !== nextPosition.x ||
+      snapshotPosition.y !== nextPosition.y
+    ) {
+      existing.set('position', nextPosition)
+    }
+  }
+
+  const dataObj = existing.get('data')
+  if (dataObj instanceof LiveObject) {
+    reconcileElementData(dataObj, node.data, snapshotNode?.data, NODE_DATA_FIELDS)
+  } else {
+    existing.set('data', new LiveObject<LsonObject>({ ...(node.data || {}) }))
+  }
+}
+
+function reconcileLiveEdge(
+  existing: LiveElementObject,
+  edge: AiGeneratedEdge,
+  snapshotEdge: AiSnapshotEdge | undefined
+): void {
+  const nextSource = edge.source ?? ''
+  const nextTarget = edge.target ?? ''
+  const nextSourceHandle = edge.sourceHandle ?? null
+  const nextTargetHandle = edge.targetHandle ?? null
+  if ((snapshotEdge?.source ?? '') !== nextSource) existing.set('source', nextSource)
+  if ((snapshotEdge?.target ?? '') !== nextTarget) existing.set('target', nextTarget)
+  if ((snapshotEdge?.sourceHandle ?? null) !== nextSourceHandle) {
+    existing.set('sourceHandle', nextSourceHandle)
+  }
+  if ((snapshotEdge?.targetHandle ?? null) !== nextTargetHandle) {
+    existing.set('targetHandle', nextTargetHandle)
+  }
+
+  if (edge.markerEnd && !jsonEquals(edge.markerEnd, snapshotEdge?.markerEnd)) {
+    existing.set('markerEnd', edge.markerEnd)
+  }
+
+  const dataObj = existing.get('data')
+  if (dataObj instanceof LiveObject) {
+    reconcileElementData(dataObj, edge.data, snapshotEdge?.data, EDGE_DATA_FIELDS)
+  } else {
+    existing.set('data', new LiveObject<LsonObject>({ ...(edge.data || {}) }))
+  }
+}
+
+// Blob-hosted specs are private; their content must be read through the
+// authenticated server route, which verifies the record before streaming it.
+async function fetchSpecMarkdown(specId: Id<'specs'>, filePath: string): Promise<string> {
+  const response = await fetch(`/api/specs/${specId}?url=${encodeURIComponent(filePath)}`)
+  if (!response.ok) {
+    throw new Error(
+      response.status === 401 || response.status === 403
+        ? 'Not authorized to load this specification'
+        : `Failed to load specification content (${response.status})`
+    )
+  }
+  return response.text()
 }
 
 const MISTRAL_MODELS: PromptBarModel[] = [
@@ -182,11 +434,7 @@ export function AISidebar({ isOpen, onClose, projectId, isReadOnly = false }: AI
   const [isGeneratingSpec, setIsGeneratingSpec] = useState(false)
   const [liveSteps, setLiveSteps] = useState<string[]>([])
   const [attachedContext, setAttachedContext] = useState<Record<string, string>>({})
-  const [previewSpec, setPreviewSpec] = useState<{
-    title: string
-    content: string
-    filePath: string
-  } | null>(null)
+  const [previewSpec, setPreviewSpec] = useState<PreviewSpecState | null>(null)
   const [isLoadingPreview, setIsLoadingPreview] = useState(false)
   const [copiedSpec, setCopiedSpec] = useState(false)
 
@@ -195,6 +443,7 @@ export function AISidebar({ isOpen, onClose, projectId, isReadOnly = false }: AI
   const fileInputRef = useRef<HTMLInputElement>(null)
   const fileResolveRef = useRef<((files: string[]) => void) | null>(null)
   const generationSeqRef = useRef(0)
+  const diffClearTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
 
   const { fitView } = useReactFlow()
   const updateMyPresence = useUpdateMyPresence()
@@ -208,66 +457,64 @@ export function AISidebar({ isOpen, onClose, projectId, isReadOnly = false }: AI
   const generateSpecAction = useAction(api.ai.generateSpec)
   const removeSpecMutation = useMutation(api.specs.remove)
 
-  const specs =
-    useQuery(
-      api.specs.listByProject,
-      projectId ? { projectId: projectId as Id<'projects'> } : 'skip'
-    ) || []
+  // undefined (with a project id) means the query is still loading.
+  const specsQuery = useQuery(
+    api.specs.listByProject,
+    projectId ? { projectId: projectId as Id<'projects'> } : 'skip'
+  )
+  const specs: Doc<'specs'>[] = specsQuery ?? []
+  const isSpecsLoading = Boolean(projectId) && specsQuery === undefined
 
-  const canvasElements = useStorage((root: any) => {
-    const flow = root?.flow
-    if (!flow) return { nodes: [], edges: [] }
-
-    const nodesMap = flow.nodes
-    const edgesMap = flow.edges
-
-    const nodes = nodesMap
-      ? nodesMap.values
-        ? Array.from(nodesMap.values())
-        : Object.values(nodesMap)
-      : []
-    const edges = edgesMap
-      ? edgesMap.values
-        ? Array.from(edgesMap.values())
-        : Object.values(edgesMap)
-      : []
-
-    return { nodes, edges }
-  }) || { nodes: [], edges: [] }
+  const canvasElements = useStorage(readCanvasSnapshot) ?? EMPTY_CANVAS_SNAPSHOT
 
   const applyGeneratedArchitecture = useLiveblocksMutation(
-    ({ storage }, generated: { nodes: any[]; edges: any[] }) => {
-      const flow = storage.get('flow') as any
+    (
+      { storage },
+      payload: {
+        generated: { nodes: AiGeneratedNode[]; edges: AiGeneratedEdge[] }
+        snapshotNodes: AiSnapshotNode[]
+        snapshotEdges: AiSnapshotEdge[]
+      }
+    ) => {
+      const generatedNodes = payload.generated.nodes || []
+      const generatedEdges = payload.generated.edges || []
+      const generatedNodeIds = new Set(generatedNodes.map((node) => node.id))
+      const generatedEdgeIds = new Set(generatedEdges.map((edge) => edge.id))
+      const snapshotNodeIds = new Set(
+        payload.snapshotNodes
+          .map((node) => node.id)
+          .filter((id): id is string => typeof id === 'string')
+      )
+      const snapshotEdgeIds = new Set(
+        payload.snapshotEdges
+          .map((edge) => edge.id)
+          .filter((id): id is string => typeof id === 'string')
+      )
+      const snapshotNodesById = new Map(
+        payload.snapshotNodes
+          .filter((node): node is AiSnapshotNode & { id: string } => typeof node.id === 'string')
+          .map((node) => [node.id, node])
+      )
+      const snapshotEdgesById = new Map(
+        payload.snapshotEdges
+          .filter((edge): edge is AiSnapshotEdge & { id: string } => typeof edge.id === 'string')
+          .map((edge) => [edge.id, edge])
+      )
+
+      const flow = toLiveFlow(storage.get('flow'))
+
       if (!flow) {
-        const nodesMap = new LiveMap()
-        const edgesMap = new LiveMap()
-        generated.nodes.forEach((n) => {
-          nodesMap.set(
-            n.id,
-            new LiveObject<any>({
-              id: n.id,
-              type: n.type || 'canvasNode',
-              position: n.position,
-              data: new LiveObject(n.data as any),
-              ...(n.style ? { style: n.style } : {}),
-            })
-          )
-        })
-        generated.edges.forEach((e) => {
-          edgesMap.set(
-            e.id,
-            new LiveObject<any>({
-              id: e.id,
-              source: e.source,
-              target: e.target,
-              sourceHandle: e.sourceHandle,
-              targetHandle: e.targetHandle,
-              type: e.type || 'canvasEdge',
-              ...(e.markerEnd ? { markerEnd: e.markerEnd } : {}),
-              data: new LiveObject((e.data || {}) as any),
-            })
-          )
-        })
+        // A malformed pre-existing flow is left untouched rather than clobbered.
+        if (storage.get('flow') !== undefined) return
+
+        const nodesMap = new LiveMap<string, LiveElementObject>()
+        const edgesMap = new LiveMap<string, LiveElementObject>()
+        for (const node of generatedNodes) {
+          nodesMap.set(node.id, createLiveNode(node))
+        }
+        for (const edge of generatedEdges) {
+          edgesMap.set(edge.id, createLiveEdge(edge))
+        }
         storage.set('flow', new LiveObject({ nodes: nodesMap, edges: edgesMap }))
         return
       }
@@ -275,88 +522,42 @@ export function AISidebar({ isOpen, onClose, projectId, isReadOnly = false }: AI
       const nodesMap = flow.get('nodes')
       const edgesMap = flow.get('edges')
 
-      if (nodesMap) {
-        const incomingNodeIds = new Set(generated.nodes.map((n) => n.id))
-        const existingNodeKeys = Array.from(nodesMap.keys())
-        for (const key of existingNodeKeys) {
-          if (!incomingNodeIds.has(key)) {
-            nodesMap.delete(key)
-          }
-        }
+      // Removal pass: only drop elements that existed before generation started
+      // and that the AI result no longer contains. Elements created after the
+      // snapshot (collaborator additions) and freehand sketches, which are not
+      // representable in the AI graph, are always preserved.
+      for (const key of Array.from(nodesMap.keys())) {
+        if (generatedNodeIds.has(key)) continue
+        if (!snapshotNodeIds.has(key)) continue
+        const nodeObj = nodesMap.get(key)
+        if (!nodeObj || isFreehandElement(nodeObj)) continue
+        nodesMap.delete(key)
+      }
 
-        for (const node of generated.nodes) {
-          const existing = nodesMap.get(node.id)
-          if (existing) {
-            existing.set('type', node.type || 'canvasNode')
-            existing.set('position', node.position)
-            const dataObj = existing.get('data')
-            if (dataObj) {
-              dataObj.set('label', node.data.label)
-              dataObj.set('shape', node.data.shape)
-              dataObj.set('color', node.data.color)
-              if (node.data.fontSize !== undefined) dataObj.set('fontSize', node.data.fontSize)
-              if (node.data.borderStyle !== undefined) dataObj.set('borderStyle', node.data.borderStyle)
-              if (node.data.locked !== undefined) dataObj.set('locked', node.data.locked)
-              if (node.data.diff !== undefined) dataObj.set('diff', node.data.diff)
-            } else {
-              existing.set('data', new LiveObject(node.data as any))
-            }
-          } else {
-            nodesMap.set(
-              node.id,
-              new LiveObject<any>({
-                id: node.id,
-                type: node.type || 'canvasNode',
-                position: node.position,
-                data: new LiveObject(node.data as any),
-                ...(node.style ? { style: node.style } : {}),
-              })
-            )
-          }
+      for (const key of Array.from(edgesMap.keys())) {
+        if (generatedEdgeIds.has(key)) continue
+        if (!snapshotEdgeIds.has(key)) continue
+        edgesMap.delete(key)
+      }
+
+      // Reconcile pass: write only fields whose values differ between the AI
+      // result and the pre-generation snapshot, so concurrent edits of fields
+      // the model did not change are not reverted.
+      for (const node of generatedNodes) {
+        const existing = nodesMap.get(node.id)
+        if (existing) {
+          reconcileLiveNode(existing, node, snapshotNodesById.get(node.id))
+        } else {
+          nodesMap.set(node.id, createLiveNode(node))
         }
       }
 
-      if (edgesMap) {
-        const incomingEdgeIds = new Set(generated.edges.map((e) => e.id))
-        const existingEdgeKeys = Array.from(edgesMap.keys())
-        for (const key of existingEdgeKeys) {
-          if (!incomingEdgeIds.has(key)) {
-            edgesMap.delete(key)
-          }
-        }
-
-        for (const edge of generated.edges) {
-          const existing = edgesMap.get(edge.id)
-          if (existing) {
-            existing.set('source', edge.source)
-            existing.set('target', edge.target)
-            existing.set('sourceHandle', edge.sourceHandle)
-            existing.set('targetHandle', edge.targetHandle)
-            if (edge.markerEnd) existing.set('markerEnd', edge.markerEnd)
-            const dataObj = existing.get('data')
-            if (dataObj) {
-              dataObj.set('label', edge.data?.label || '')
-              if (edge.data?.lineStyle !== undefined) dataObj.set('lineStyle', edge.data.lineStyle)
-              if (edge.data?.lineType !== undefined) dataObj.set('lineType', edge.data.lineType)
-              if (edge.data?.arrowType !== undefined) dataObj.set('arrowType', edge.data.arrowType)
-            } else {
-              existing.set('data', new LiveObject((edge.data || {}) as any))
-            }
-          } else {
-            edgesMap.set(
-              edge.id,
-              new LiveObject<any>({
-                id: edge.id,
-                source: edge.source,
-                target: edge.target,
-                sourceHandle: edge.sourceHandle,
-                targetHandle: edge.targetHandle,
-                type: edge.type || 'canvasEdge',
-                ...(edge.markerEnd ? { markerEnd: edge.markerEnd } : {}),
-                data: new LiveObject((edge.data || {}) as any),
-              })
-            )
-          }
+      for (const edge of generatedEdges) {
+        const existing = edgesMap.get(edge.id)
+        if (existing) {
+          reconcileLiveEdge(existing, edge, snapshotEdgesById.get(edge.id))
+        } else {
+          edgesMap.set(edge.id, createLiveEdge(edge))
         }
       }
     },
@@ -364,14 +565,34 @@ export function AISidebar({ isOpen, onClose, projectId, isReadOnly = false }: AI
   )
 
   const clearDiffFlags = useLiveblocksMutation(({ storage }) => {
-    const flow = storage.get('flow') as any
-    const nodesMap = flow?.get('nodes')
-    if (!nodesMap) return
-    for (const nodeKey of Array.from(nodesMap.keys())) {
-      const nodeObj = nodesMap.get(nodeKey) as any
-      const dataObj = nodeObj?.get('data')
-      if (dataObj && dataObj.get('diff')) {
+    const flow = toLiveFlow(storage.get('flow'))
+    if (!flow) return
+    const nodesMap = flow.get('nodes')
+    for (const nodeObj of nodesMap.values()) {
+      const dataObj = nodeObj.get('data')
+      if (dataObj instanceof LiveObject && dataObj.get('diff')) {
         dataObj.set('diff', null)
+      }
+    }
+  }, [])
+
+  // Cancels and replaces any pending clear on every generation so a quick
+  // re-run's fresh diff tags are not wiped early.
+  const scheduleDiffClear = useCallback(() => {
+    if (diffClearTimerRef.current) {
+      clearTimeout(diffClearTimerRef.current)
+    }
+    diffClearTimerRef.current = setTimeout(() => {
+      diffClearTimerRef.current = null
+      clearDiffFlags()
+    }, DIFF_CLEAR_DELAY_MS)
+  }, [clearDiffFlags])
+
+  useEffect(() => {
+    return () => {
+      if (diffClearTimerRef.current) {
+        clearTimeout(diffClearTimerRef.current)
+        diffClearTimerRef.current = null
       }
     }
   }, [])
@@ -469,10 +690,14 @@ export function AISidebar({ isOpen, onClose, projectId, isReadOnly = false }: AI
       toast.dismiss('spec-gen')
       toast.success(`Generated "${result.title}"`)
       setActiveTab('specs')
-    } catch (error: any) {
+    } catch (error: unknown) {
       toast.dismiss('spec-gen')
       console.error('Spec generation failed:', error)
-      toast.error(error?.message || 'Failed to generate specification')
+      toast.error(
+        error instanceof Error && error.message
+          ? error.message
+          : 'Failed to generate specification'
+      )
     } finally {
       setIsGeneratingSpec(false)
       updateMyPresence({ thinking: false })

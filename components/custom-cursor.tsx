@@ -199,7 +199,7 @@ function isTextInputElement(el: Element | null): boolean {
   if (!el) return false
   const tag = el.tagName?.toLowerCase()
 
-  if (tag === 'textarea' || (el as HTMLElement).isContentEditable) return true
+  if (tag === 'textarea' || tag === 'select' || (el as HTMLElement).isContentEditable) return true
   if (tag === 'input') {
     const type = (el as HTMLInputElement).type?.toLowerCase()
 
