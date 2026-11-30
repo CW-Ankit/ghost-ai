@@ -15,7 +15,8 @@ import {
   Eye,
   Download,
 } from 'lucide-react'
-import { EditorButton, editorButtonClass } from './editor-button'
+import { EditorButton } from './editor-button'
+import { editorButtonClass } from './editor-button-styles'
 import { EditorShell } from './editor-shell'
 import { SearchCommandBar } from './search-command-bar'
 import { useProjectActions } from '../../hooks/use-project-actions'

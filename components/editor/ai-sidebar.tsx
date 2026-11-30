@@ -26,7 +26,8 @@ import {
   Cursor01Icon,
   Layers01Icon,
 } from '@hugeicons/core-free-icons'
-import { EditorButton, editorButtonClass } from './editor-button'
+import { EditorButton } from './editor-button'
+import { editorButtonClass } from './editor-button-styles'
 import { GhostScrollArea } from './ghost-scroll-area'
 import PromptBar, {
   type PromptBarCommand,

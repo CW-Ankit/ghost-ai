@@ -16,6 +16,8 @@ Update this file whenever the current phase, active feature, or implementation s
 
 ## Completed
 
+- [x] Fixed Vercel production build failure on `/_not-found`: extracted server-safe button style helpers (`editorButtonClass`, cva variants, tone/size types) into `components/editor/editor-button-styles.ts`, kept the interactive `EditorButton` in `editor-button.tsx`, and repointed all class-helper imports. Full `next build` now prerenders all 16 routes.
+
 - [x] Fixed AI Architect failures on free Mistral accounts: restricted `convex/ai.ts` to free-mode models (Mistral Small 4 via `mistral-small-latest`, Magistral Small 1.2 via `magistral-small-latest`), made Magistral Small the spec-generation primary with Small 4 retry, added HTTP 404 to the Mistral fallback statuses, updated the AI sidebar model picker, the AI Architect settings preference (default `mistral-small`), and the settings test.
 
 - [x] Redesigned the account settings experience: clarified category names, aligned the navigation shell with the app's dark token system, expanded the dialog for readable settings content, and made category navigation adapt to narrow screens. Existing settings, Clerk actions, and local preference persistence remain wired as before.

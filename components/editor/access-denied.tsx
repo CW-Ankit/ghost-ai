@@ -3,7 +3,7 @@
 import React from 'react'
 import Link from 'next/link'
 import { GhostLockedRoom } from '@/components/illustrations'
-import { editorButtonClass } from './editor-button'
+import { editorButtonClass } from './editor-button-styles'
 
 export function AccessDenied() {
   return (

@@ -351,3 +351,11 @@ This document serves as the project's engineering memory, recording mistakes, bu
 - **Solution**:
   1. Removed server-side `await auth()` from `app/page.tsx` and read auth state on the client via `useAuth()` in `PricingSection` (matching `LandingNav`), keeping `/` 100% static.
   2. Wrapped `<GhostSignIn />`, `<GhostSignUp />`, and `EditorRoomContent` (`await params` + `await auth()`) in `<Suspense>` boundaries so their routes prerender cleanly with Partial Prerendering (`◐`).
+
+### 16.2 Calling `"use client"` Module Functions from Server Components During Prerender
+
+- **Mistake**: `app/not-found.tsx` (a server component) imported and *called* `editorButtonClass()` from `components/editor/editor-button.tsx`, a `'use client'` module.
+- **Symptom**: Vercel production build failed during static generation: `Attempted to call editorButtonClass() from the server but editorButtonClass is on the client. It's not possible to invoke a client function from the server...` — `next build` aborted on `/_not-found`.
+- **Root Cause**: Under the RSC model, every export of a `'use client'` module becomes a client reference on the server. Rendering a client *component* from a server component is fine, but *invoking* an exported function (even a pure className helper) during prerender throws.
+- **Solution**: Split pure style helpers into a server-safe module without `'use client'` (`components/editor/editor-button-styles.ts` holds the `cva` variants, size/tone types, and `editorButtonClass()`); `editor-button.tsx` keeps only the interactive `EditorButton` component and re-exports the types. All callers import the class helper from the styles module.
+- **Preventative Pattern**: Server components may import client modules only to render components or pass props — never to call functions. Keep shared className/variant helpers in plain modules (`cn`, `cva` are isomorphic); reserve `'use client'` for modules with hooks, events, or browser-only primitives.

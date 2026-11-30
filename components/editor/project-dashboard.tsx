@@ -24,7 +24,8 @@ import {
   Trash2,
   Users,
 } from 'lucide-react'
-import { EditorButton, editorButtonClass } from './editor-button'
+import { EditorButton } from './editor-button'
+import { editorButtonClass } from './editor-button-styles'
 import { AnchoredPopup } from './anchored-popup'
 import { GhostScrollArea } from './ghost-scroll-area'
 import { Checkbox } from '@/components/ui/checkbox'

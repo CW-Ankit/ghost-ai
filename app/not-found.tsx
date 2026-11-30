@@ -1,7 +1,7 @@
 import Link from 'next/link'
 import { ArrowLeft } from 'lucide-react'
 import { GhostNotFound } from '@/components/illustrations'
-import { editorButtonClass } from '@/components/editor/editor-button'
+import { editorButtonClass } from '@/components/editor/editor-button-styles'
 
 export default function NotFound() {
   return (
