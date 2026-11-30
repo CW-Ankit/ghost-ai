@@ -3,20 +3,10 @@
 import React, { useId, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { useOrganization, useOrganizationList, useUser } from '@clerk/nextjs'
-import {
-  Check,
-  ChevronsUpDown,
-  Loader2,
-  Plus,
-  Settings,
-} from 'lucide-react'
+import { Check, ChevronsUpDown, Loader2, Plus, Settings } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { AnchoredPopup } from '@/components/editor/anchored-popup'
-import {
-  extractClerkError,
-  formatOrgRole,
-  GhostAvatar,
-} from './ghost-clerk-shared'
+import { extractClerkError, formatOrgRole, GhostAvatar } from './ghost-clerk-shared'
 import { EditorButton } from '@/components/editor/editor-button'
 import { GhostCreateOrgDialog, GhostOrgProfileDialog } from './ghost-org-dialogs'
 import { toast } from 'sonner'

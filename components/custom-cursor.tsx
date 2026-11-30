@@ -472,7 +472,9 @@ export const CustomCursor: React.FC<CustomCursorProps> = ({
 
       const insideScope = isInsideScope(target)
       const isOverInput = isTextInputElement(target)
-      const hasIgnoreAttr = Boolean(target && typeof target.closest === 'function' && target.closest('[data-cursor-ignore]'))
+      const hasIgnoreAttr = Boolean(
+        target && typeof target.closest === 'function' && target.closest('[data-cursor-ignore]')
+      )
       const isOverTop = hideOnTop && event.clientY < topOffset
 
       const shouldBeVisible = insideScope && !isOverInput && !hasIgnoreAttr && !isOverTop

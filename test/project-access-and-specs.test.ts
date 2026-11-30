@@ -4,19 +4,17 @@ describe('Project Access & Liveblocks Session Auth', () => {
   it('gracefully handles timeout when Convex query exceeds timeout threshold', async () => {
     // Simulate Promise.race with delayed query
     const delayedQuery = new Promise((resolve) => setTimeout(() => resolve({ _id: 'proj-1' }), 100))
-    const timeoutPromise = new Promise((resolve) =>
-      setTimeout(() => resolve(null), 20)
-    )
+    const timeoutPromise = new Promise((resolve) => setTimeout(() => resolve(null), 20))
 
     const result = await Promise.race([delayedQuery, timeoutPromise])
     expect(result).toBeNull()
   })
 
   it('resolves project access when Convex returns within timeout limit', async () => {
-    const fastQuery = new Promise((resolve) => setTimeout(() => resolve({ _id: 'proj-fast', name: 'Fast Project' }), 10))
-    const timeoutPromise = new Promise((resolve) =>
-      setTimeout(() => resolve(null), 100)
+    const fastQuery = new Promise((resolve) =>
+      setTimeout(() => resolve({ _id: 'proj-fast', name: 'Fast Project' }), 10)
     )
+    const timeoutPromise = new Promise((resolve) => setTimeout(() => resolve(null), 100))
 
     const result = (await Promise.race([fastQuery, timeoutPromise])) as any
     expect(result).not.toBeNull()

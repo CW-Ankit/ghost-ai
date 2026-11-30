@@ -1,16 +1,7 @@
 'use client'
 
 import React, { useEffect, useRef } from 'react'
-import {
-  Copy,
-  Trash2,
-  Square,
-  ArrowUp,
-  ArrowDown,
-  Lock,
-  Unlock,
-  MousePointer2,
-} from 'lucide-react'
+import { Copy, Trash2, Square, ArrowUp, ArrowDown, Lock, Unlock, MousePointer2 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { useReactFlow } from '@xyflow/react'
 import { LiveObject } from '@liveblocks/client'
@@ -170,39 +161,75 @@ export function ContextMenu({ menu, onClose }: ContextMenuProps) {
     >
       {node && (
         <>
-          <MenuItem label="Duplicate" icon={<Copy className="h-3.5 w-3.5" />} onClick={duplicateNode} />
-          <MenuItem label="Bring to Front" icon={<ArrowUp className="h-3.5 w-3.5" />} onClick={bringToFront} />
-          <MenuItem label="Send to Back" icon={<ArrowDown className="h-3.5 w-3.5" />} onClick={sendToBack} />
+          <MenuItem
+            label="Duplicate"
+            icon={<Copy className="h-3.5 w-3.5" />}
+            onClick={duplicateNode}
+          />
+          <MenuItem
+            label="Bring to Front"
+            icon={<ArrowUp className="h-3.5 w-3.5" />}
+            onClick={bringToFront}
+          />
+          <MenuItem
+            label="Send to Back"
+            icon={<ArrowDown className="h-3.5 w-3.5" />}
+            onClick={sendToBack}
+          />
           <MenuItem
             label={(node.data as any).locked ? 'Unlock' : 'Lock'}
-            icon={(node.data as any).locked ? <Unlock className="h-3.5 w-3.5" /> : <Lock className="h-3.5 w-3.5" />}
+            icon={
+              (node.data as any).locked ? (
+                <Unlock className="h-3.5 w-3.5" />
+              ) : (
+                <Lock className="h-3.5 w-3.5" />
+              )
+            }
             onClick={toggleLock}
           />
           <MenuSeparator />
-          <MenuItem label="Delete" icon={<Trash2 className="h-3.5 w-3.5" />} onClick={deleteNode} danger />
+          <MenuItem
+            label="Delete"
+            icon={<Trash2 className="h-3.5 w-3.5" />}
+            onClick={deleteNode}
+            danger
+          />
         </>
       )}
       {edge && (
         <>
-          <MenuItem label="Delete Edge" icon={<Trash2 className="h-3.5 w-3.5" />} onClick={deleteEdge} danger />
+          <MenuItem
+            label="Delete Edge"
+            icon={<Trash2 className="h-3.5 w-3.5" />}
+            onClick={deleteEdge}
+            danger
+          />
         </>
       )}
       {!node && !edge && (
         <>
-          <MenuItem label="Select All" icon={<MousePointer2 className="h-3.5 w-3.5" />} onClick={selectAll} />
-          <MenuItem label="Add Rectangle" icon={<Square className="h-3.5 w-3.5" />} onClick={() => {
-            const pos = screenToFlowPosition({ x: menu.x, y: menu.y })
-            setNodes((nds) => [
-              ...nds,
-              {
-                id: `rectangle-${Date.now()}`,
-                type: 'canvasNode',
-                position: pos,
-                data: { label: '', shape: 'rectangle', color: 'default' },
-              },
-            ])
-            onClose()
-          }} />
+          <MenuItem
+            label="Select All"
+            icon={<MousePointer2 className="h-3.5 w-3.5" />}
+            onClick={selectAll}
+          />
+          <MenuItem
+            label="Add Rectangle"
+            icon={<Square className="h-3.5 w-3.5" />}
+            onClick={() => {
+              const pos = screenToFlowPosition({ x: menu.x, y: menu.y })
+              setNodes((nds) => [
+                ...nds,
+                {
+                  id: `rectangle-${Date.now()}`,
+                  type: 'canvasNode',
+                  position: pos,
+                  data: { label: '', shape: 'rectangle', color: 'default' },
+                },
+              ])
+              onClose()
+            }}
+          />
         </>
       )}
     </div>

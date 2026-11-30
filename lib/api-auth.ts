@@ -21,8 +21,7 @@ export async function resolveConvexToken(
   getToken: (options?: { template?: string }) => Promise<string | null>
 ): Promise<string | null> {
   const aud = sessionClaims?.aud
-  const hasNativeConvexAud =
-    aud === 'convex' || (Array.isArray(aud) && aud.includes('convex'))
+  const hasNativeConvexAud = aud === 'convex' || (Array.isArray(aud) && aud.includes('convex'))
 
   if (hasNativeConvexAud) {
     return await getToken().catch(() => null)
@@ -41,8 +40,7 @@ export async function resolveConvexToken(
  * Returns either the authenticated context or a ready-to-return 401/500 NextResponse.
  */
 export async function getAuthenticatedConvex(): Promise<
-  | { ok: true; ctx: AuthenticatedConvexContext }
-  | { ok: false; response: NextResponse }
+  { ok: true; ctx: AuthenticatedConvexContext } | { ok: false; response: NextResponse }
 > {
   const convexUrl = process.env.NEXT_PUBLIC_CONVEX_URL
   if (!convexUrl) {
@@ -139,7 +137,10 @@ export async function parseJsonBody<T = Record<string, unknown>>(
     if (!data || typeof data !== 'object' || Array.isArray(data)) {
       return {
         ok: false,
-        response: NextResponse.json({ error: 'Request body must be a JSON object' }, { status: 400 }),
+        response: NextResponse.json(
+          { error: 'Request body must be a JSON object' },
+          { status: 400 }
+        ),
       }
     }
     return { ok: true, data }
@@ -274,7 +275,10 @@ export async function readVerifiedArtifact(
 /**
  * Maps ConvexError and application errors to predictable HTTP status codes.
  */
-export function handleApiError(error: unknown, fallbackMessage = 'Internal server error'): NextResponse {
+export function handleApiError(
+  error: unknown,
+  fallbackMessage = 'Internal server error'
+): NextResponse {
   const message = error instanceof Error ? error.message : fallbackMessage
   const lower = message.toLowerCase()
 

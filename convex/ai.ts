@@ -4,7 +4,16 @@ import { internal } from './_generated/api'
 import { Id } from './_generated/dataModel'
 
 const VALID_SHAPES = new Set(['rectangle', 'diamond', 'circle', 'pill', 'cylinder', 'hexagon'])
-const VALID_COLORS = new Set(['default', 'blue', 'purple', 'orange', 'red', 'pink', 'green', 'teal'])
+const VALID_COLORS = new Set([
+  'default',
+  'blue',
+  'purple',
+  'orange',
+  'red',
+  'pink',
+  'green',
+  'teal',
+])
 
 function normalizeHandle(handle: string | undefined, kind: 'source' | 'target'): string {
   const defaultSide = kind === 'source' ? 'bottom' : 'top'
@@ -190,7 +199,11 @@ function generateOfflineArchitecture(
       newShape = 'cylinder'
       newColor = 'red'
       edgeLabel = 'Cache Read/Write'
-    } else if (lowerPrompt.includes('auth') || lowerPrompt.includes('clerk') || lowerPrompt.includes('jwt')) {
+    } else if (
+      lowerPrompt.includes('auth') ||
+      lowerPrompt.includes('clerk') ||
+      lowerPrompt.includes('jwt')
+    ) {
       newLabel = 'Auth Service'
       newShape = 'pill'
       newColor = 'purple'
@@ -225,7 +238,11 @@ function generateOfflineArchitecture(
       newShape = 'rectangle'
       newColor = 'red'
       edgeLabel = 'Telemetry'
-    } else if (lowerPrompt.includes('worker') || lowerPrompt.includes('cron') || lowerPrompt.includes('job')) {
+    } else if (
+      lowerPrompt.includes('worker') ||
+      lowerPrompt.includes('cron') ||
+      lowerPrompt.includes('job')
+    ) {
       newLabel = 'Background Worker'
       newShape = 'pill'
       newColor = 'orange'
@@ -240,7 +257,9 @@ function generateOfflineArchitecture(
         .replace(/^add\s+(?:a\s+|an\s+)?/i, '')
         .replace(/\s+(?:to|into)\s+.*$/i, '')
         .trim()
-      newLabel = extracted ? extracted.charAt(0).toUpperCase() + extracted.slice(1) : 'Additional Service'
+      newLabel = extracted
+        ? extracted.charAt(0).toUpperCase() + extracted.slice(1)
+        : 'Additional Service'
     }
 
     let maxX = 100
@@ -298,21 +317,110 @@ function generateOfflineArchitecture(
   ) {
     return {
       nodes: [
-        { id: 'client-ui', type: 'canvasNode', position: { x: 80, y: 180 }, data: { label: 'Web & Chat Interface', shape: 'rectangle', color: 'pink' } },
-        { id: 'api-gw', type: 'canvasNode', position: { x: 340, y: 180 }, data: { label: 'API Gateway & Router', shape: 'diamond', color: 'blue' } },
-        { id: 'agent-core', type: 'canvasNode', position: { x: 600, y: 180 }, data: { label: 'AI Orchestrator Agent', shape: 'pill', color: 'purple' } },
-        { id: 'vector-db', type: 'canvasNode', position: { x: 860, y: 60 }, data: { label: 'Vector Store (pgvector)', shape: 'cylinder', color: 'green' } },
-        { id: 'llm-provider', type: 'canvasNode', position: { x: 860, y: 280 }, data: { label: 'LLM Engine (Mistral)', shape: 'hexagon', color: 'purple' } },
-        { id: 'cache-svc', type: 'canvasNode', position: { x: 600, y: 360 }, data: { label: 'Prompt & Context Cache', shape: 'cylinder', color: 'red' } },
-        { id: 'eval-trace', type: 'canvasNode', position: { x: 1100, y: 180 }, data: { label: 'Observability & Evals', shape: 'rectangle', color: 'orange' } },
+        {
+          id: 'client-ui',
+          type: 'canvasNode',
+          position: { x: 80, y: 180 },
+          data: { label: 'Web & Chat Interface', shape: 'rectangle', color: 'pink' },
+        },
+        {
+          id: 'api-gw',
+          type: 'canvasNode',
+          position: { x: 340, y: 180 },
+          data: { label: 'API Gateway & Router', shape: 'diamond', color: 'blue' },
+        },
+        {
+          id: 'agent-core',
+          type: 'canvasNode',
+          position: { x: 600, y: 180 },
+          data: { label: 'AI Orchestrator Agent', shape: 'pill', color: 'purple' },
+        },
+        {
+          id: 'vector-db',
+          type: 'canvasNode',
+          position: { x: 860, y: 60 },
+          data: { label: 'Vector Store (pgvector)', shape: 'cylinder', color: 'green' },
+        },
+        {
+          id: 'llm-provider',
+          type: 'canvasNode',
+          position: { x: 860, y: 280 },
+          data: { label: 'LLM Engine (Mistral)', shape: 'hexagon', color: 'purple' },
+        },
+        {
+          id: 'cache-svc',
+          type: 'canvasNode',
+          position: { x: 600, y: 360 },
+          data: { label: 'Prompt & Context Cache', shape: 'cylinder', color: 'red' },
+        },
+        {
+          id: 'eval-trace',
+          type: 'canvasNode',
+          position: { x: 1100, y: 180 },
+          data: { label: 'Observability & Evals', shape: 'rectangle', color: 'orange' },
+        },
       ],
       edges: [
-        { id: 'e1', source: 'client-ui', target: 'api-gw', sourceHandle: 'right-source', targetHandle: 'left-target', type: 'canvasEdge', markerEnd: { type: 'arrowclosed' }, data: { label: 'Prompt' } },
-        { id: 'e2', source: 'api-gw', target: 'agent-core', sourceHandle: 'right-source', targetHandle: 'left-target', type: 'canvasEdge', markerEnd: { type: 'arrowclosed' }, data: { label: 'Inference' } },
-        { id: 'e3', source: 'agent-core', target: 'vector-db', sourceHandle: 'top-source', targetHandle: 'left-target', type: 'canvasEdge', markerEnd: { type: 'arrowclosed' }, data: { label: 'Similarity Search' } },
-        { id: 'e4', source: 'agent-core', target: 'llm-provider', sourceHandle: 'bottom-source', targetHandle: 'left-target', type: 'canvasEdge', markerEnd: { type: 'arrowclosed' }, data: { label: 'Chat Completion' } },
-        { id: 'e5', source: 'agent-core', target: 'cache-svc', sourceHandle: 'bottom-source', targetHandle: 'top-target', type: 'canvasEdge', markerEnd: { type: 'arrowclosed' }, data: { label: 'Session Cache' } },
-        { id: 'e6', source: 'llm-provider', target: 'eval-trace', sourceHandle: 'right-source', targetHandle: 'left-target', type: 'canvasEdge', markerEnd: { type: 'arrowclosed' }, data: { label: 'Trace Spans' } },
+        {
+          id: 'e1',
+          source: 'client-ui',
+          target: 'api-gw',
+          sourceHandle: 'right-source',
+          targetHandle: 'left-target',
+          type: 'canvasEdge',
+          markerEnd: { type: 'arrowclosed' },
+          data: { label: 'Prompt' },
+        },
+        {
+          id: 'e2',
+          source: 'api-gw',
+          target: 'agent-core',
+          sourceHandle: 'right-source',
+          targetHandle: 'left-target',
+          type: 'canvasEdge',
+          markerEnd: { type: 'arrowclosed' },
+          data: { label: 'Inference' },
+        },
+        {
+          id: 'e3',
+          source: 'agent-core',
+          target: 'vector-db',
+          sourceHandle: 'top-source',
+          targetHandle: 'left-target',
+          type: 'canvasEdge',
+          markerEnd: { type: 'arrowclosed' },
+          data: { label: 'Similarity Search' },
+        },
+        {
+          id: 'e4',
+          source: 'agent-core',
+          target: 'llm-provider',
+          sourceHandle: 'bottom-source',
+          targetHandle: 'left-target',
+          type: 'canvasEdge',
+          markerEnd: { type: 'arrowclosed' },
+          data: { label: 'Chat Completion' },
+        },
+        {
+          id: 'e5',
+          source: 'agent-core',
+          target: 'cache-svc',
+          sourceHandle: 'bottom-source',
+          targetHandle: 'top-target',
+          type: 'canvasEdge',
+          markerEnd: { type: 'arrowclosed' },
+          data: { label: 'Session Cache' },
+        },
+        {
+          id: 'e6',
+          source: 'llm-provider',
+          target: 'eval-trace',
+          sourceHandle: 'right-source',
+          targetHandle: 'left-target',
+          type: 'canvasEdge',
+          markerEnd: { type: 'arrowclosed' },
+          data: { label: 'Trace Spans' },
+        },
       ],
       summary: `[Demo Mode] Generated AI & Agentic system architecture. Note: Configure MISTRAL_API_KEY in Convex ('npx convex env set MISTRAL_API_KEY <key>') for full LLM-driven generation.`,
     }
@@ -330,31 +438,190 @@ function generateOfflineArchitecture(
   ) {
     return {
       nodes: [
-        { id: 'client', type: 'canvasNode', position: { x: 380, y: 40 }, data: { label: 'Web & Mobile Clients', shape: 'rectangle', color: 'pink' } },
-        { id: 'cdn', type: 'canvasNode', position: { x: 380, y: 160 }, data: { label: 'Cloudflare CDN / Edge', shape: 'hexagon', color: 'teal' } },
-        { id: 'gateway', type: 'canvasNode', position: { x: 380, y: 280 }, data: { label: 'API Gateway', shape: 'diamond', color: 'blue' } },
-        { id: 'auth-service', type: 'canvasNode', position: { x: 120, y: 420 }, data: { label: 'Auth Service', shape: 'pill', color: 'purple' } },
-        { id: 'order-service', type: 'canvasNode', position: { x: 380, y: 420 }, data: { label: 'Order Service', shape: 'pill', color: 'green' } },
-        { id: 'product-service', type: 'canvasNode', position: { x: 640, y: 420 }, data: { label: 'Product Service', shape: 'pill', color: 'blue' } },
-        { id: 'auth-db', type: 'canvasNode', position: { x: 120, y: 560 }, data: { label: 'Auth DB (Postgres)', shape: 'cylinder', color: 'purple' } },
-        { id: 'order-db', type: 'canvasNode', position: { x: 380, y: 560 }, data: { label: 'Order DB (Postgres)', shape: 'cylinder', color: 'green' } },
-        { id: 'cache', type: 'canvasNode', position: { x: 640, y: 560 }, data: { label: 'Redis Cache', shape: 'cylinder', color: 'red' } },
-        { id: 'event-bus', type: 'canvasNode', position: { x: 380, y: 700 }, data: { label: 'Event Bus (Kafka)', shape: 'rectangle', color: 'orange' } },
-        { id: 'notification-svc', type: 'canvasNode', position: { x: 120, y: 700 }, data: { label: 'Notification Svc', shape: 'pill', color: 'pink' } },
-        { id: 'analytics-svc', type: 'canvasNode', position: { x: 640, y: 700 }, data: { label: 'Analytics Engine', shape: 'pill', color: 'teal' } },
+        {
+          id: 'client',
+          type: 'canvasNode',
+          position: { x: 380, y: 40 },
+          data: { label: 'Web & Mobile Clients', shape: 'rectangle', color: 'pink' },
+        },
+        {
+          id: 'cdn',
+          type: 'canvasNode',
+          position: { x: 380, y: 160 },
+          data: { label: 'Cloudflare CDN / Edge', shape: 'hexagon', color: 'teal' },
+        },
+        {
+          id: 'gateway',
+          type: 'canvasNode',
+          position: { x: 380, y: 280 },
+          data: { label: 'API Gateway', shape: 'diamond', color: 'blue' },
+        },
+        {
+          id: 'auth-service',
+          type: 'canvasNode',
+          position: { x: 120, y: 420 },
+          data: { label: 'Auth Service', shape: 'pill', color: 'purple' },
+        },
+        {
+          id: 'order-service',
+          type: 'canvasNode',
+          position: { x: 380, y: 420 },
+          data: { label: 'Order Service', shape: 'pill', color: 'green' },
+        },
+        {
+          id: 'product-service',
+          type: 'canvasNode',
+          position: { x: 640, y: 420 },
+          data: { label: 'Product Service', shape: 'pill', color: 'blue' },
+        },
+        {
+          id: 'auth-db',
+          type: 'canvasNode',
+          position: { x: 120, y: 560 },
+          data: { label: 'Auth DB (Postgres)', shape: 'cylinder', color: 'purple' },
+        },
+        {
+          id: 'order-db',
+          type: 'canvasNode',
+          position: { x: 380, y: 560 },
+          data: { label: 'Order DB (Postgres)', shape: 'cylinder', color: 'green' },
+        },
+        {
+          id: 'cache',
+          type: 'canvasNode',
+          position: { x: 640, y: 560 },
+          data: { label: 'Redis Cache', shape: 'cylinder', color: 'red' },
+        },
+        {
+          id: 'event-bus',
+          type: 'canvasNode',
+          position: { x: 380, y: 700 },
+          data: { label: 'Event Bus (Kafka)', shape: 'rectangle', color: 'orange' },
+        },
+        {
+          id: 'notification-svc',
+          type: 'canvasNode',
+          position: { x: 120, y: 700 },
+          data: { label: 'Notification Svc', shape: 'pill', color: 'pink' },
+        },
+        {
+          id: 'analytics-svc',
+          type: 'canvasNode',
+          position: { x: 640, y: 700 },
+          data: { label: 'Analytics Engine', shape: 'pill', color: 'teal' },
+        },
       ],
       edges: [
-        { id: 'e1', source: 'client', target: 'cdn', sourceHandle: 'bottom-source', targetHandle: 'top-target', type: 'canvasEdge', markerEnd: { type: 'arrowclosed' }, data: { label: 'HTTPS' } },
-        { id: 'e2', source: 'cdn', target: 'gateway', sourceHandle: 'bottom-source', targetHandle: 'top-target', type: 'canvasEdge', markerEnd: { type: 'arrowclosed' }, data: { label: 'Reverse Proxy' } },
-        { id: 'e3', source: 'gateway', target: 'auth-service', sourceHandle: 'left-source', targetHandle: 'top-target', type: 'canvasEdge', markerEnd: { type: 'arrowclosed' }, data: { label: 'Validate' } },
-        { id: 'e4', source: 'gateway', target: 'order-service', sourceHandle: 'bottom-source', targetHandle: 'top-target', type: 'canvasEdge', markerEnd: { type: 'arrowclosed' }, data: { label: 'Orders API' } },
-        { id: 'e5', source: 'gateway', target: 'product-service', sourceHandle: 'right-source', targetHandle: 'top-target', type: 'canvasEdge', markerEnd: { type: 'arrowclosed' }, data: { label: 'Catalog API' } },
-        { id: 'e6', source: 'auth-service', target: 'auth-db', sourceHandle: 'bottom-source', targetHandle: 'top-target', type: 'canvasEdge', markerEnd: { type: 'arrowclosed' }, data: { label: 'User Data' } },
-        { id: 'e7', source: 'order-service', target: 'order-db', sourceHandle: 'bottom-source', targetHandle: 'top-target', type: 'canvasEdge', markerEnd: { type: 'arrowclosed' }, data: { label: 'Transactions' } },
-        { id: 'e8', source: 'product-service', target: 'cache', sourceHandle: 'bottom-source', targetHandle: 'top-target', type: 'canvasEdge', markerEnd: { type: 'arrowclosed' }, data: { label: 'Read / Cache' } },
-        { id: 'e9', source: 'order-service', target: 'event-bus', sourceHandle: 'bottom-source', targetHandle: 'top-target', type: 'canvasEdge', markerEnd: { type: 'arrowclosed' }, data: { label: 'OrderPlaced' } },
-        { id: 'e10', source: 'event-bus', target: 'notification-svc', sourceHandle: 'left-source', targetHandle: 'right-target', type: 'canvasEdge', markerEnd: { type: 'arrowclosed' }, data: { label: 'Subscribe' } },
-        { id: 'e11', source: 'event-bus', target: 'analytics-svc', sourceHandle: 'right-source', targetHandle: 'left-target', type: 'canvasEdge', markerEnd: { type: 'arrowclosed' }, data: { label: 'Telemetry' } },
+        {
+          id: 'e1',
+          source: 'client',
+          target: 'cdn',
+          sourceHandle: 'bottom-source',
+          targetHandle: 'top-target',
+          type: 'canvasEdge',
+          markerEnd: { type: 'arrowclosed' },
+          data: { label: 'HTTPS' },
+        },
+        {
+          id: 'e2',
+          source: 'cdn',
+          target: 'gateway',
+          sourceHandle: 'bottom-source',
+          targetHandle: 'top-target',
+          type: 'canvasEdge',
+          markerEnd: { type: 'arrowclosed' },
+          data: { label: 'Reverse Proxy' },
+        },
+        {
+          id: 'e3',
+          source: 'gateway',
+          target: 'auth-service',
+          sourceHandle: 'left-source',
+          targetHandle: 'top-target',
+          type: 'canvasEdge',
+          markerEnd: { type: 'arrowclosed' },
+          data: { label: 'Validate' },
+        },
+        {
+          id: 'e4',
+          source: 'gateway',
+          target: 'order-service',
+          sourceHandle: 'bottom-source',
+          targetHandle: 'top-target',
+          type: 'canvasEdge',
+          markerEnd: { type: 'arrowclosed' },
+          data: { label: 'Orders API' },
+        },
+        {
+          id: 'e5',
+          source: 'gateway',
+          target: 'product-service',
+          sourceHandle: 'right-source',
+          targetHandle: 'top-target',
+          type: 'canvasEdge',
+          markerEnd: { type: 'arrowclosed' },
+          data: { label: 'Catalog API' },
+        },
+        {
+          id: 'e6',
+          source: 'auth-service',
+          target: 'auth-db',
+          sourceHandle: 'bottom-source',
+          targetHandle: 'top-target',
+          type: 'canvasEdge',
+          markerEnd: { type: 'arrowclosed' },
+          data: { label: 'User Data' },
+        },
+        {
+          id: 'e7',
+          source: 'order-service',
+          target: 'order-db',
+          sourceHandle: 'bottom-source',
+          targetHandle: 'top-target',
+          type: 'canvasEdge',
+          markerEnd: { type: 'arrowclosed' },
+          data: { label: 'Transactions' },
+        },
+        {
+          id: 'e8',
+          source: 'product-service',
+          target: 'cache',
+          sourceHandle: 'bottom-source',
+          targetHandle: 'top-target',
+          type: 'canvasEdge',
+          markerEnd: { type: 'arrowclosed' },
+          data: { label: 'Read / Cache' },
+        },
+        {
+          id: 'e9',
+          source: 'order-service',
+          target: 'event-bus',
+          sourceHandle: 'bottom-source',
+          targetHandle: 'top-target',
+          type: 'canvasEdge',
+          markerEnd: { type: 'arrowclosed' },
+          data: { label: 'OrderPlaced' },
+        },
+        {
+          id: 'e10',
+          source: 'event-bus',
+          target: 'notification-svc',
+          sourceHandle: 'left-source',
+          targetHandle: 'right-target',
+          type: 'canvasEdge',
+          markerEnd: { type: 'arrowclosed' },
+          data: { label: 'Subscribe' },
+        },
+        {
+          id: 'e11',
+          source: 'event-bus',
+          target: 'analytics-svc',
+          sourceHandle: 'right-source',
+          targetHandle: 'left-target',
+          type: 'canvasEdge',
+          markerEnd: { type: 'arrowclosed' },
+          data: { label: 'Telemetry' },
+        },
       ],
       summary: `[Demo Mode] Generated Microservices E-Commerce architecture. Note: Configure MISTRAL_API_KEY in Convex ('npx convex env set MISTRAL_API_KEY <key>') for full LLM-driven generation.`,
     }
@@ -370,23 +637,126 @@ function generateOfflineArchitecture(
   ) {
     return {
       nodes: [
-        { id: 'producers', type: 'canvasNode', position: { x: 60, y: 180 }, data: { label: 'Event Producers', shape: 'circle', color: 'pink' } },
-        { id: 'ingest-api', type: 'canvasNode', position: { x: 280, y: 180 }, data: { label: 'Ingestion Gateway', shape: 'pill', color: 'blue' } },
-        { id: 'message-broker', type: 'canvasNode', position: { x: 520, y: 180 }, data: { label: 'Apache Kafka Cluster', shape: 'rectangle', color: 'orange' } },
-        { id: 'stream-proc', type: 'canvasNode', position: { x: 780, y: 180 }, data: { label: 'Stream Processor (Flink)', shape: 'diamond', color: 'purple' } },
-        { id: 'realtime-db', type: 'canvasNode', position: { x: 1040, y: 80 }, data: { label: 'Time Series DB (ClickHouse)', shape: 'cylinder', color: 'green' } },
-        { id: 'data-lake', type: 'canvasNode', position: { x: 1040, y: 300 }, data: { label: 'Data Lake (S3 Storage)', shape: 'cylinder', color: 'teal' } },
-        { id: 'dashboard', type: 'canvasNode', position: { x: 1280, y: 80 }, data: { label: 'Live Grafana Dashboard', shape: 'rectangle', color: 'pink' } },
-        { id: 'bi-analytics', type: 'canvasNode', position: { x: 1280, y: 300 }, data: { label: 'BI & Batch Query Engine', shape: 'rectangle', color: 'blue' } },
+        {
+          id: 'producers',
+          type: 'canvasNode',
+          position: { x: 60, y: 180 },
+          data: { label: 'Event Producers', shape: 'circle', color: 'pink' },
+        },
+        {
+          id: 'ingest-api',
+          type: 'canvasNode',
+          position: { x: 280, y: 180 },
+          data: { label: 'Ingestion Gateway', shape: 'pill', color: 'blue' },
+        },
+        {
+          id: 'message-broker',
+          type: 'canvasNode',
+          position: { x: 520, y: 180 },
+          data: { label: 'Apache Kafka Cluster', shape: 'rectangle', color: 'orange' },
+        },
+        {
+          id: 'stream-proc',
+          type: 'canvasNode',
+          position: { x: 780, y: 180 },
+          data: { label: 'Stream Processor (Flink)', shape: 'diamond', color: 'purple' },
+        },
+        {
+          id: 'realtime-db',
+          type: 'canvasNode',
+          position: { x: 1040, y: 80 },
+          data: { label: 'Time Series DB (ClickHouse)', shape: 'cylinder', color: 'green' },
+        },
+        {
+          id: 'data-lake',
+          type: 'canvasNode',
+          position: { x: 1040, y: 300 },
+          data: { label: 'Data Lake (S3 Storage)', shape: 'cylinder', color: 'teal' },
+        },
+        {
+          id: 'dashboard',
+          type: 'canvasNode',
+          position: { x: 1280, y: 80 },
+          data: { label: 'Live Grafana Dashboard', shape: 'rectangle', color: 'pink' },
+        },
+        {
+          id: 'bi-analytics',
+          type: 'canvasNode',
+          position: { x: 1280, y: 300 },
+          data: { label: 'BI & Batch Query Engine', shape: 'rectangle', color: 'blue' },
+        },
       ],
       edges: [
-        { id: 'ed1', source: 'producers', target: 'ingest-api', sourceHandle: 'right-source', targetHandle: 'left-target', type: 'canvasEdge', markerEnd: { type: 'arrowclosed' }, data: { label: 'Produce Events' } },
-        { id: 'ed2', source: 'ingest-api', target: 'message-broker', sourceHandle: 'right-source', targetHandle: 'left-target', type: 'canvasEdge', markerEnd: { type: 'arrowclosed' }, data: { label: 'Write Topic' } },
-        { id: 'ed3', source: 'message-broker', target: 'stream-proc', sourceHandle: 'right-source', targetHandle: 'left-target', type: 'canvasEdge', markerEnd: { type: 'arrowclosed' }, data: { label: 'Consume Stream' } },
-        { id: 'ed4', source: 'stream-proc', target: 'realtime-db', sourceHandle: 'top-source', targetHandle: 'left-target', type: 'canvasEdge', markerEnd: { type: 'arrowclosed' }, data: { label: 'Aggregations' } },
-        { id: 'ed5', source: 'stream-proc', target: 'data-lake', sourceHandle: 'bottom-source', targetHandle: 'left-target', type: 'canvasEdge', markerEnd: { type: 'arrowclosed' }, data: { label: 'Parquet Snapshots' } },
-        { id: 'ed6', source: 'realtime-db', target: 'dashboard', sourceHandle: 'right-source', targetHandle: 'left-target', type: 'canvasEdge', markerEnd: { type: 'arrowclosed' }, data: { label: 'Live Telemetry' } },
-        { id: 'ed7', source: 'data-lake', target: 'bi-analytics', sourceHandle: 'right-source', targetHandle: 'left-target', type: 'canvasEdge', markerEnd: { type: 'arrowclosed' }, data: { label: 'Batch Processing' } },
+        {
+          id: 'ed1',
+          source: 'producers',
+          target: 'ingest-api',
+          sourceHandle: 'right-source',
+          targetHandle: 'left-target',
+          type: 'canvasEdge',
+          markerEnd: { type: 'arrowclosed' },
+          data: { label: 'Produce Events' },
+        },
+        {
+          id: 'ed2',
+          source: 'ingest-api',
+          target: 'message-broker',
+          sourceHandle: 'right-source',
+          targetHandle: 'left-target',
+          type: 'canvasEdge',
+          markerEnd: { type: 'arrowclosed' },
+          data: { label: 'Write Topic' },
+        },
+        {
+          id: 'ed3',
+          source: 'message-broker',
+          target: 'stream-proc',
+          sourceHandle: 'right-source',
+          targetHandle: 'left-target',
+          type: 'canvasEdge',
+          markerEnd: { type: 'arrowclosed' },
+          data: { label: 'Consume Stream' },
+        },
+        {
+          id: 'ed4',
+          source: 'stream-proc',
+          target: 'realtime-db',
+          sourceHandle: 'top-source',
+          targetHandle: 'left-target',
+          type: 'canvasEdge',
+          markerEnd: { type: 'arrowclosed' },
+          data: { label: 'Aggregations' },
+        },
+        {
+          id: 'ed5',
+          source: 'stream-proc',
+          target: 'data-lake',
+          sourceHandle: 'bottom-source',
+          targetHandle: 'left-target',
+          type: 'canvasEdge',
+          markerEnd: { type: 'arrowclosed' },
+          data: { label: 'Parquet Snapshots' },
+        },
+        {
+          id: 'ed6',
+          source: 'realtime-db',
+          target: 'dashboard',
+          sourceHandle: 'right-source',
+          targetHandle: 'left-target',
+          type: 'canvasEdge',
+          markerEnd: { type: 'arrowclosed' },
+          data: { label: 'Live Telemetry' },
+        },
+        {
+          id: 'ed7',
+          source: 'data-lake',
+          target: 'bi-analytics',
+          sourceHandle: 'right-source',
+          targetHandle: 'left-target',
+          type: 'canvasEdge',
+          markerEnd: { type: 'arrowclosed' },
+          data: { label: 'Batch Processing' },
+        },
       ],
       summary: `[Demo Mode] Generated Event-Driven Streaming & Analytics architecture. Note: Configure MISTRAL_API_KEY in Convex ('npx convex env set MISTRAL_API_KEY <key>') for full LLM-driven generation.`,
     }
@@ -401,23 +771,126 @@ function generateOfflineArchitecture(
   ) {
     return {
       nodes: [
-        { id: 'users', type: 'canvasNode', position: { x: 60, y: 180 }, data: { label: 'Web & Mobile Clients', shape: 'circle', color: 'pink' } },
-        { id: 'dns-cdn', type: 'canvasNode', position: { x: 280, y: 180 }, data: { label: 'Edge CDN & Firewall', shape: 'hexagon', color: 'purple' } },
-        { id: 'frontend-host', type: 'canvasNode', position: { x: 520, y: 60 }, data: { label: 'Static Hosting & Edge', shape: 'rectangle', color: 'teal' } },
-        { id: 'api-gw', type: 'canvasNode', position: { x: 520, y: 280 }, data: { label: 'API Gateway', shape: 'diamond', color: 'orange' } },
-        { id: 'auth-provider', type: 'canvasNode', position: { x: 520, y: 440 }, data: { label: 'Auth Service (Clerk)', shape: 'diamond', color: 'pink' } },
-        { id: 'serverless-compute', type: 'canvasNode', position: { x: 760, y: 280 }, data: { label: 'Serverless Handlers', shape: 'pill', color: 'green' } },
-        { id: 'serverless-db', type: 'canvasNode', position: { x: 1000, y: 200 }, data: { label: 'Serverless Postgres (Neon)', shape: 'cylinder', color: 'red' } },
-        { id: 'object-store', type: 'canvasNode', position: { x: 1000, y: 360 }, data: { label: 'Vercel Blob Storage', shape: 'cylinder', color: 'teal' } },
+        {
+          id: 'users',
+          type: 'canvasNode',
+          position: { x: 60, y: 180 },
+          data: { label: 'Web & Mobile Clients', shape: 'circle', color: 'pink' },
+        },
+        {
+          id: 'dns-cdn',
+          type: 'canvasNode',
+          position: { x: 280, y: 180 },
+          data: { label: 'Edge CDN & Firewall', shape: 'hexagon', color: 'purple' },
+        },
+        {
+          id: 'frontend-host',
+          type: 'canvasNode',
+          position: { x: 520, y: 60 },
+          data: { label: 'Static Hosting & Edge', shape: 'rectangle', color: 'teal' },
+        },
+        {
+          id: 'api-gw',
+          type: 'canvasNode',
+          position: { x: 520, y: 280 },
+          data: { label: 'API Gateway', shape: 'diamond', color: 'orange' },
+        },
+        {
+          id: 'auth-provider',
+          type: 'canvasNode',
+          position: { x: 520, y: 440 },
+          data: { label: 'Auth Service (Clerk)', shape: 'diamond', color: 'pink' },
+        },
+        {
+          id: 'serverless-compute',
+          type: 'canvasNode',
+          position: { x: 760, y: 280 },
+          data: { label: 'Serverless Handlers', shape: 'pill', color: 'green' },
+        },
+        {
+          id: 'serverless-db',
+          type: 'canvasNode',
+          position: { x: 1000, y: 200 },
+          data: { label: 'Serverless Postgres (Neon)', shape: 'cylinder', color: 'red' },
+        },
+        {
+          id: 'object-store',
+          type: 'canvasNode',
+          position: { x: 1000, y: 360 },
+          data: { label: 'Vercel Blob Storage', shape: 'cylinder', color: 'teal' },
+        },
       ],
       edges: [
-        { id: 's1', source: 'users', target: 'dns-cdn', sourceHandle: 'right-source', targetHandle: 'left-target', type: 'canvasEdge', markerEnd: { type: 'arrowclosed' }, data: { label: 'HTTPS' } },
-        { id: 's2', source: 'dns-cdn', target: 'frontend-host', sourceHandle: 'top-source', targetHandle: 'left-target', type: 'canvasEdge', markerEnd: { type: 'arrowclosed' }, data: { label: 'Edge Cache' } },
-        { id: 's3', source: 'dns-cdn', target: 'api-gw', sourceHandle: 'bottom-source', targetHandle: 'left-target', type: 'canvasEdge', markerEnd: { type: 'arrowclosed' }, data: { label: 'API Routes' } },
-        { id: 's4', source: 'api-gw', target: 'auth-provider', sourceHandle: 'bottom-source', targetHandle: 'top-target', type: 'canvasEdge', markerEnd: { type: 'arrowclosed' }, data: { label: 'Verify Session' } },
-        { id: 's5', source: 'api-gw', target: 'serverless-compute', sourceHandle: 'right-source', targetHandle: 'left-target', type: 'canvasEdge', markerEnd: { type: 'arrowclosed' }, data: { label: 'Invoke Functions' } },
-        { id: 's6', source: 'serverless-compute', target: 'serverless-db', sourceHandle: 'top-source', targetHandle: 'left-target', type: 'canvasEdge', markerEnd: { type: 'arrowclosed' }, data: { label: 'SQL Queries' } },
-        { id: 's7', source: 'serverless-compute', target: 'object-store', sourceHandle: 'bottom-source', targetHandle: 'left-target', type: 'canvasEdge', markerEnd: { type: 'arrowclosed' }, data: { label: 'Store Assets' } },
+        {
+          id: 's1',
+          source: 'users',
+          target: 'dns-cdn',
+          sourceHandle: 'right-source',
+          targetHandle: 'left-target',
+          type: 'canvasEdge',
+          markerEnd: { type: 'arrowclosed' },
+          data: { label: 'HTTPS' },
+        },
+        {
+          id: 's2',
+          source: 'dns-cdn',
+          target: 'frontend-host',
+          sourceHandle: 'top-source',
+          targetHandle: 'left-target',
+          type: 'canvasEdge',
+          markerEnd: { type: 'arrowclosed' },
+          data: { label: 'Edge Cache' },
+        },
+        {
+          id: 's3',
+          source: 'dns-cdn',
+          target: 'api-gw',
+          sourceHandle: 'bottom-source',
+          targetHandle: 'left-target',
+          type: 'canvasEdge',
+          markerEnd: { type: 'arrowclosed' },
+          data: { label: 'API Routes' },
+        },
+        {
+          id: 's4',
+          source: 'api-gw',
+          target: 'auth-provider',
+          sourceHandle: 'bottom-source',
+          targetHandle: 'top-target',
+          type: 'canvasEdge',
+          markerEnd: { type: 'arrowclosed' },
+          data: { label: 'Verify Session' },
+        },
+        {
+          id: 's5',
+          source: 'api-gw',
+          target: 'serverless-compute',
+          sourceHandle: 'right-source',
+          targetHandle: 'left-target',
+          type: 'canvasEdge',
+          markerEnd: { type: 'arrowclosed' },
+          data: { label: 'Invoke Functions' },
+        },
+        {
+          id: 's6',
+          source: 'serverless-compute',
+          target: 'serverless-db',
+          sourceHandle: 'top-source',
+          targetHandle: 'left-target',
+          type: 'canvasEdge',
+          markerEnd: { type: 'arrowclosed' },
+          data: { label: 'SQL Queries' },
+        },
+        {
+          id: 's7',
+          source: 'serverless-compute',
+          target: 'object-store',
+          sourceHandle: 'bottom-source',
+          targetHandle: 'left-target',
+          type: 'canvasEdge',
+          markerEnd: { type: 'arrowclosed' },
+          data: { label: 'Store Assets' },
+        },
       ],
       summary: `[Demo Mode] Generated Serverless Cloud Application architecture. Note: Configure MISTRAL_API_KEY in Convex ('npx convex env set MISTRAL_API_KEY <key>') for full LLM-driven generation.`,
     }
@@ -425,25 +898,142 @@ function generateOfflineArchitecture(
 
   return {
     nodes: [
-      { id: 'client-apps', type: 'canvasNode', position: { x: 360, y: 50 }, data: { label: 'Web & Client Apps', shape: 'rectangle', color: 'pink' } },
-      { id: 'edge-cdn', type: 'canvasNode', position: { x: 360, y: 170 }, data: { label: 'Edge CDN & WAF', shape: 'hexagon', color: 'teal' } },
-      { id: 'api-gateway', type: 'canvasNode', position: { x: 360, y: 290 }, data: { label: 'API Gateway', shape: 'diamond', color: 'blue' } },
-      { id: 'auth-service', type: 'canvasNode', position: { x: 120, y: 430 }, data: { label: 'Identity & Auth Service', shape: 'pill', color: 'purple' } },
-      { id: 'core-service', type: 'canvasNode', position: { x: 360, y: 430 }, data: { label: 'Core Business Service', shape: 'pill', color: 'green' } },
-      { id: 'worker-service', type: 'canvasNode', position: { x: 600, y: 430 }, data: { label: 'Background Worker', shape: 'pill', color: 'orange' } },
-      { id: 'auth-db', type: 'canvasNode', position: { x: 120, y: 570 }, data: { label: 'Auth Database', shape: 'cylinder', color: 'purple' } },
-      { id: 'main-db', type: 'canvasNode', position: { x: 360, y: 570 }, data: { label: 'Primary Relational DB', shape: 'cylinder', color: 'green' } },
-      { id: 'cache-store', type: 'canvasNode', position: { x: 600, y: 570 }, data: { label: 'In-Memory Cache (Redis)', shape: 'cylinder', color: 'red' } },
+      {
+        id: 'client-apps',
+        type: 'canvasNode',
+        position: { x: 360, y: 50 },
+        data: { label: 'Web & Client Apps', shape: 'rectangle', color: 'pink' },
+      },
+      {
+        id: 'edge-cdn',
+        type: 'canvasNode',
+        position: { x: 360, y: 170 },
+        data: { label: 'Edge CDN & WAF', shape: 'hexagon', color: 'teal' },
+      },
+      {
+        id: 'api-gateway',
+        type: 'canvasNode',
+        position: { x: 360, y: 290 },
+        data: { label: 'API Gateway', shape: 'diamond', color: 'blue' },
+      },
+      {
+        id: 'auth-service',
+        type: 'canvasNode',
+        position: { x: 120, y: 430 },
+        data: { label: 'Identity & Auth Service', shape: 'pill', color: 'purple' },
+      },
+      {
+        id: 'core-service',
+        type: 'canvasNode',
+        position: { x: 360, y: 430 },
+        data: { label: 'Core Business Service', shape: 'pill', color: 'green' },
+      },
+      {
+        id: 'worker-service',
+        type: 'canvasNode',
+        position: { x: 600, y: 430 },
+        data: { label: 'Background Worker', shape: 'pill', color: 'orange' },
+      },
+      {
+        id: 'auth-db',
+        type: 'canvasNode',
+        position: { x: 120, y: 570 },
+        data: { label: 'Auth Database', shape: 'cylinder', color: 'purple' },
+      },
+      {
+        id: 'main-db',
+        type: 'canvasNode',
+        position: { x: 360, y: 570 },
+        data: { label: 'Primary Relational DB', shape: 'cylinder', color: 'green' },
+      },
+      {
+        id: 'cache-store',
+        type: 'canvasNode',
+        position: { x: 600, y: 570 },
+        data: { label: 'In-Memory Cache (Redis)', shape: 'cylinder', color: 'red' },
+      },
     ],
     edges: [
-      { id: 'g1', source: 'client-apps', target: 'edge-cdn', sourceHandle: 'bottom-source', targetHandle: 'top-target', type: 'canvasEdge', markerEnd: { type: 'arrowclosed' }, data: { label: 'HTTPS' } },
-      { id: 'g2', source: 'edge-cdn', target: 'api-gateway', sourceHandle: 'bottom-source', targetHandle: 'top-target', type: 'canvasEdge', markerEnd: { type: 'arrowclosed' }, data: { label: 'Proxy Request' } },
-      { id: 'g3', source: 'api-gateway', target: 'auth-service', sourceHandle: 'left-source', targetHandle: 'top-target', type: 'canvasEdge', markerEnd: { type: 'arrowclosed' }, data: { label: 'Validate JWT' } },
-      { id: 'g4', source: 'api-gateway', target: 'core-service', sourceHandle: 'bottom-source', targetHandle: 'top-target', type: 'canvasEdge', markerEnd: { type: 'arrowclosed' }, data: { label: 'Route Traffic' } },
-      { id: 'g5', source: 'api-gateway', target: 'worker-service', sourceHandle: 'right-source', targetHandle: 'top-target', type: 'canvasEdge', markerEnd: { type: 'arrowclosed' }, data: { label: 'Dispatch Job' } },
-      { id: 'g6', source: 'auth-service', target: 'auth-db', sourceHandle: 'bottom-source', targetHandle: 'top-target', type: 'canvasEdge', markerEnd: { type: 'arrowclosed' }, data: { label: 'Verify Credentials' } },
-      { id: 'g7', source: 'core-service', target: 'main-db', sourceHandle: 'bottom-source', targetHandle: 'top-target', type: 'canvasEdge', markerEnd: { type: 'arrowclosed' }, data: { label: 'CRUD Operations' } },
-      { id: 'g8', source: 'core-service', target: 'cache-store', sourceHandle: 'right-source', targetHandle: 'left-target', type: 'canvasEdge', markerEnd: { type: 'arrowclosed' }, data: { label: 'Query Cache' } },
+      {
+        id: 'g1',
+        source: 'client-apps',
+        target: 'edge-cdn',
+        sourceHandle: 'bottom-source',
+        targetHandle: 'top-target',
+        type: 'canvasEdge',
+        markerEnd: { type: 'arrowclosed' },
+        data: { label: 'HTTPS' },
+      },
+      {
+        id: 'g2',
+        source: 'edge-cdn',
+        target: 'api-gateway',
+        sourceHandle: 'bottom-source',
+        targetHandle: 'top-target',
+        type: 'canvasEdge',
+        markerEnd: { type: 'arrowclosed' },
+        data: { label: 'Proxy Request' },
+      },
+      {
+        id: 'g3',
+        source: 'api-gateway',
+        target: 'auth-service',
+        sourceHandle: 'left-source',
+        targetHandle: 'top-target',
+        type: 'canvasEdge',
+        markerEnd: { type: 'arrowclosed' },
+        data: { label: 'Validate JWT' },
+      },
+      {
+        id: 'g4',
+        source: 'api-gateway',
+        target: 'core-service',
+        sourceHandle: 'bottom-source',
+        targetHandle: 'top-target',
+        type: 'canvasEdge',
+        markerEnd: { type: 'arrowclosed' },
+        data: { label: 'Route Traffic' },
+      },
+      {
+        id: 'g5',
+        source: 'api-gateway',
+        target: 'worker-service',
+        sourceHandle: 'right-source',
+        targetHandle: 'top-target',
+        type: 'canvasEdge',
+        markerEnd: { type: 'arrowclosed' },
+        data: { label: 'Dispatch Job' },
+      },
+      {
+        id: 'g6',
+        source: 'auth-service',
+        target: 'auth-db',
+        sourceHandle: 'bottom-source',
+        targetHandle: 'top-target',
+        type: 'canvasEdge',
+        markerEnd: { type: 'arrowclosed' },
+        data: { label: 'Verify Credentials' },
+      },
+      {
+        id: 'g7',
+        source: 'core-service',
+        target: 'main-db',
+        sourceHandle: 'bottom-source',
+        targetHandle: 'top-target',
+        type: 'canvasEdge',
+        markerEnd: { type: 'arrowclosed' },
+        data: { label: 'CRUD Operations' },
+      },
+      {
+        id: 'g8',
+        source: 'core-service',
+        target: 'cache-store',
+        sourceHandle: 'right-source',
+        targetHandle: 'left-target',
+        type: 'canvasEdge',
+        markerEnd: { type: 'arrowclosed' },
+        data: { label: 'Query Cache' },
+      },
     ],
     summary: `[Demo Mode] Generated system architecture based on "${cleanPrompt.length > 35 ? cleanPrompt.slice(0, 32) + '...' : cleanPrompt}". Note: Configure MISTRAL_API_KEY in Convex ('npx convex env set MISTRAL_API_KEY <key>') for full LLM-driven generation.`,
   }
@@ -727,7 +1317,10 @@ export const generateDesign = action({
           }))
         } catch (mistralErr) {
           if (!isMistralFallbackStatus(mistralErr)) throw mistralErr
-          console.warn('Mistral API unavailable, falling back to offline design generator:', mistralErr)
+          console.warn(
+            'Mistral API unavailable, falling back to offline design generator:',
+            mistralErr
+          )
           const offlineResult = generateOfflineArchitecture(
             cleanPrompt,
             args.currentNodes,

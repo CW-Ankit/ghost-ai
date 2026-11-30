@@ -322,10 +322,7 @@ function ProjectListView({
               onClick={() => onOpen(project.roomId)}
               className="grid grid-cols-12 px-4 sm:px-5 py-3 border-b border-white/[0.05] last:border-b-0 hover:bg-white/[0.04] transition-colors cursor-pointer group items-center"
             >
-              <div
-                className="col-span-1 flex items-center"
-                onClick={(e) => e.stopPropagation()}
-              >
+              <div className="col-span-1 flex items-center" onClick={(e) => e.stopPropagation()}>
                 <Checkbox
                   checked={checked}
                   onCheckedChange={(next) => {
@@ -367,10 +364,7 @@ function ProjectListView({
                 {formatRelativeTime(project.updatedAt)}
               </div>
 
-              <div
-                className="col-span-1 flex justify-end"
-                onClick={(e) => e.stopPropagation()}
-              >
+              <div className="col-span-1 flex justify-end" onClick={(e) => e.stopPropagation()}>
                 {isRowOwner && (
                   <EditorButton
                     tone="ghost3d"
@@ -503,9 +497,7 @@ export function ProjectDashboard({
   }
 
   const filterList = (list: ProjectWithMeta[]) => {
-    const byTag = activeTag
-      ? list.filter((p) => p.tags && p.tags.includes(activeTag))
-      : list
+    const byTag = activeTag ? list.filter((p) => p.tags && p.tags.includes(activeTag)) : list
     if (!searchQuery.trim()) return sortProjects(byTag)
     return searchProjects(byTag as SearchableProject[], parsedSearch).map(
       (r) => r.project as ProjectWithMeta
@@ -743,12 +735,7 @@ export function ProjectDashboard({
                 <p className="text-xs text-text-muted mt-1.5 max-w-sm">
                   Try another keyword, layer swatch, or reset active filters to see everything.
                 </p>
-                <EditorButton
-                  tone="socket"
-                  size="sm"
-                  onClick={clearFilters}
-                  className="mt-5"
-                >
+                <EditorButton tone="socket" size="sm" onClick={clearFilters} className="mt-5">
                   Clear filters
                 </EditorButton>
               </>
@@ -763,27 +750,17 @@ export function ProjectDashboard({
               </>
             ) : (
               <>
-                <p className="text-sm font-semibold text-text-primary">
-                  Spooky quiet in here.
-                </p>
+                <p className="text-sm font-semibold text-text-primary">Spooky quiet in here.</p>
                 <p className="text-xs text-text-muted mt-1.5 max-w-sm">
                   Summon your first architecture diagram and let Ghost AI help wire the stack.
                 </p>
                 <div className="mt-5 flex flex-wrap items-center justify-center gap-2.5">
-                  <EditorButton
-                    tone="primary"
-                    size="md"
-                    onClick={onNewProject}
-                  >
+                  <EditorButton tone="primary" size="md" onClick={onNewProject}>
                     <Plus className="h-4 w-4" />
                     <span>New Project</span>
                   </EditorButton>
                   {onBrowseTemplates && (
-                    <EditorButton
-                      tone="surface"
-                      size="md"
-                      onClick={onBrowseTemplates}
-                    >
+                    <EditorButton tone="surface" size="md" onClick={onBrowseTemplates}>
                       <LayoutTemplate className="h-4 w-4 text-[#7ecbd4]" />
                       <span>Browse Templates</span>
                     </EditorButton>

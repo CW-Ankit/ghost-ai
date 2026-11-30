@@ -116,21 +116,24 @@ export function useAppSettings() {
     }
   }, [])
 
-  const updateSetting = useCallback(<K extends keyof AppSettings>(key: K, value: AppSettings[K]) => {
-    setSettingsState((prev) => {
-      const next = { ...prev, [key]: value }
-      if (key === 'exportScale') {
-        next.highDpiExport = (value as number) >= 2
-      }
-      try {
-        localStorage.setItem(SETTINGS_STORAGE_KEY, JSON.stringify(next))
-        window.dispatchEvent(new CustomEvent(SETTINGS_CHANGE_EVENT, { detail: next }))
-      } catch (err) {
-        console.error('Failed to save settings:', err)
-      }
-      return next
-    })
-  }, [])
+  const updateSetting = useCallback(
+    <K extends keyof AppSettings>(key: K, value: AppSettings[K]) => {
+      setSettingsState((prev) => {
+        const next = { ...prev, [key]: value }
+        if (key === 'exportScale') {
+          next.highDpiExport = (value as number) >= 2
+        }
+        try {
+          localStorage.setItem(SETTINGS_STORAGE_KEY, JSON.stringify(next))
+          window.dispatchEvent(new CustomEvent(SETTINGS_CHANGE_EVENT, { detail: next }))
+        } catch (err) {
+          console.error('Failed to save settings:', err)
+        }
+        return next
+      })
+    },
+    []
+  )
 
   const batchUpdateSettings = useCallback((updates: Partial<AppSettings>) => {
     setSettingsState((prev) => {

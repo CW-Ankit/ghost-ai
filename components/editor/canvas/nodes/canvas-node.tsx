@@ -81,7 +81,9 @@ const SHAPE_SVG: Record<
         fill={color}
         stroke={selected ? 'var(--accent-primary)' : 'var(--border-default)'}
         strokeWidth="4"
-        strokeDasharray={borderStyle === 'dashed' ? '8 4' : borderStyle === 'dotted' ? '2 4' : undefined}
+        strokeDasharray={
+          borderStyle === 'dashed' ? '8 4' : borderStyle === 'dotted' ? '2 4' : undefined
+        }
         strokeOpacity={borderStyle === 'none' ? 0 : 1}
         className="transition-all"
       />
@@ -98,7 +100,9 @@ const SHAPE_SVG: Record<
         fill={color}
         stroke={selected ? 'var(--accent-primary)' : 'var(--border-default)'}
         strokeWidth="4"
-        strokeDasharray={borderStyle === 'dashed' ? '8 4' : borderStyle === 'dotted' ? '2 4' : undefined}
+        strokeDasharray={
+          borderStyle === 'dashed' ? '8 4' : borderStyle === 'dotted' ? '2 4' : undefined
+        }
         strokeOpacity={borderStyle === 'none' ? 0 : 1}
         className="transition-all"
       />
@@ -118,7 +122,9 @@ const SHAPE_SVG: Record<
         fill={color}
         stroke={selected ? 'var(--accent-primary)' : 'var(--border-default)'}
         strokeWidth="4"
-        strokeDasharray={borderStyle === 'dashed' ? '8 4' : borderStyle === 'dotted' ? '2 4' : undefined}
+        strokeDasharray={
+          borderStyle === 'dashed' ? '8 4' : borderStyle === 'dotted' ? '2 4' : undefined
+        }
         strokeOpacity={borderStyle === 'none' ? 0 : 1}
       />
       <path
@@ -126,7 +132,9 @@ const SHAPE_SVG: Record<
         fill={color}
         stroke={selected ? 'var(--accent-primary)' : 'var(--border-default)'}
         strokeWidth="4"
-        strokeDasharray={borderStyle === 'dashed' ? '8 4' : borderStyle === 'dotted' ? '2 4' : undefined}
+        strokeDasharray={
+          borderStyle === 'dashed' ? '8 4' : borderStyle === 'dotted' ? '2 4' : undefined
+        }
         strokeOpacity={borderStyle === 'none' ? 0 : 1}
       />
       <ellipse
@@ -137,7 +145,9 @@ const SHAPE_SVG: Record<
         fill={color}
         stroke={selected ? 'var(--accent-primary)' : 'var(--border-default)'}
         strokeWidth="4"
-        strokeDasharray={borderStyle === 'dashed' ? '8 4' : borderStyle === 'dotted' ? '2 4' : undefined}
+        strokeDasharray={
+          borderStyle === 'dashed' ? '8 4' : borderStyle === 'dotted' ? '2 4' : undefined
+        }
         strokeOpacity={borderStyle === 'none' ? 0 : 1}
       />
     </svg>
@@ -295,7 +305,8 @@ function CanvasNodeComponent(props: any) {
         className={cn(
           'relative w-full h-full transition-all duration-200 flex items-center justify-center text-center rounded-xl',
           'px-4 py-3',
-          data.diff === 'added' && 'ring-2 ring-accent-primary/60 ring-offset-2 ring-offset-bg-base',
+          data.diff === 'added' &&
+            'ring-2 ring-accent-primary/60 ring-offset-2 ring-offset-bg-base',
           data.diff === 'modified' && 'ring-2 ring-accent-ai/60 ring-offset-2 ring-offset-bg-base'
         )}
       >

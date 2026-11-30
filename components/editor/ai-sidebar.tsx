@@ -135,8 +135,7 @@ export function AISidebar({ isOpen, onClose, projectId, isReadOnly = false }: AI
   // Track if any collaborator is running AI generation
   const thinkingCollaborator = others.find((other) => other.presence?.thinking)
   const isSomeoneElseThinking = Boolean(thinkingCollaborator)
-  const collaboratorThinkingName =
-    thinkingCollaborator?.info?.displayName || 'A collaborator'
+  const collaboratorThinkingName = thinkingCollaborator?.info?.displayName || 'A collaborator'
 
   // Convex actions and queries
   const generateDesignAction = useAction(api.ai.generateDesign)
@@ -387,10 +386,7 @@ export function AISidebar({ isOpen, onClose, projectId, isReadOnly = false }: AI
 
       if (result && result.nodes && result.edges) {
         // Compute visual architecture diffs
-        const nodesWithDiff = computeArchitectureDiffs(
-          canvasElements.nodes || [],
-          result.nodes
-        )
+        const nodesWithDiff = computeArchitectureDiffs(canvasElements.nodes || [], result.nodes)
 
         // Apply nodes and edges to Liveblocks CRDT with in-place reconciliation
         applyGeneratedArchitecture({
@@ -654,9 +650,7 @@ export function AISidebar({ isOpen, onClose, projectId, isReadOnly = false }: AI
                 {isReadOnly && (
                   <div className="flex items-center gap-2 p-2.5 mx-1 mb-2 rounded-xl bg-accent-primary-dim/60 border border-accent-primary/40 text-xs text-text-secondary select-none">
                     <Eye className="h-4 w-4 text-accent-primary shrink-0" />
-                    <span>
-                      View-only mode: feel free to peek around, but AI edits stay locked.
-                    </span>
+                    <span>View-only mode: feel free to peek around, but AI edits stay locked.</span>
                   </div>
                 )}
 
@@ -827,7 +821,12 @@ export function AISidebar({ isOpen, onClose, projectId, isReadOnly = false }: AI
                         tone="ai"
                         size="xs"
                         onClick={() => handleSendMessage()}
-                        disabled={!inputPrompt.trim() || isGeneratingDesign || isSomeoneElseThinking || isReadOnly}
+                        disabled={
+                          !inputPrompt.trim() ||
+                          isGeneratingDesign ||
+                          isSomeoneElseThinking ||
+                          isReadOnly
+                        }
                         className="px-3"
                       >
                         {isGeneratingDesign ? (
@@ -901,7 +900,10 @@ export function AISidebar({ isOpen, onClose, projectId, isReadOnly = false }: AI
                       {canvasElements.nodes.length === 0 && (
                         <div className="flex items-center gap-1.5 text-[10px] text-state-warning">
                           <AlertTriangle className="h-3 w-3 flex-shrink-0" />
-                          <span>Drop at least one node on the board first so I have something to write about.</span>
+                          <span>
+                            Drop at least one node on the board first so I have something to write
+                            about.
+                          </span>
                         </div>
                       )}
                     </div>
@@ -922,7 +924,8 @@ export function AISidebar({ isOpen, onClose, projectId, isReadOnly = false }: AI
                             No specs written yet.
                           </p>
                           <p className="text-[11px] text-text-muted mt-1 max-w-[200px]">
-                            Hit &quot;Generate Spec&quot; above to turn your diagram into proper docs.
+                            Hit &quot;Generate Spec&quot; above to turn your diagram into proper
+                            docs.
                           </p>
                         </div>
                       ) : (

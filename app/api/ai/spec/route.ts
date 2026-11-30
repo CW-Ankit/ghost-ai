@@ -19,10 +19,7 @@ export async function POST(req: NextRequest) {
   const { projectId, roomId, nodes, edges, siteUrl } = bodyResult.data
 
   if (!Array.isArray(nodes) || nodes.length === 0) {
-    return NextResponse.json(
-      { error: 'nodes must be a non-empty array' },
-      { status: 400 }
-    )
+    return NextResponse.json({ error: 'nodes must be a non-empty array' }, { status: 400 })
   }
   if (edges !== undefined && !Array.isArray(edges)) {
     return NextResponse.json({ error: 'edges must be an array' }, { status: 400 })
@@ -31,7 +28,8 @@ export async function POST(req: NextRequest) {
   try {
     const { convex } = authResult.ctx
 
-    let resolvedProjectId = typeof projectId === 'string' && projectId.trim() ? projectId.trim() : null
+    let resolvedProjectId =
+      typeof projectId === 'string' && projectId.trim() ? projectId.trim() : null
     if (!resolvedProjectId && typeof roomId === 'string' && roomId.trim()) {
       const project = await convex.query(api.projects.getByRoomId, { roomId: roomId.trim() })
       if (!project) {

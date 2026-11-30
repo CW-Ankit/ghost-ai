@@ -38,11 +38,7 @@ interface GhostCreateOrgDialogProps {
   onCreated?: (orgId: string) => void
 }
 
-export function GhostCreateOrgDialog({
-  open,
-  onOpenChange,
-  onCreated,
-}: GhostCreateOrgDialogProps) {
+export function GhostCreateOrgDialog({ open, onOpenChange, onCreated }: GhostCreateOrgDialogProps) {
   const router = useRouter()
   const { createOrganization, setActive, isLoaded } = useOrganizationList()
 
@@ -156,12 +152,7 @@ export function GhostCreateOrgDialog({
           </div>
 
           <DialogFooter className="mx-0 mb-0 mt-2 border-0 bg-transparent p-0 pt-2">
-            <EditorButton
-              type="button"
-              tone="socket"
-              size="sm"
-              onClick={() => onOpenChange(false)}
-            >
+            <EditorButton type="button" tone="socket" size="sm" onClick={() => onOpenChange(false)}>
               Cancel
             </EditorButton>
             <EditorButton
@@ -256,7 +247,9 @@ export function GhostOrgProfileDialog({ open, onOpenChange }: GhostOrgProfileDia
       try {
         const [membersRes, invitesRes] = await Promise.all([
           organization.getMemberships({ pageSize: 25 }),
-          isAdmin ? organization.getInvitations({ status: ['pending'], pageSize: 25 }) : Promise.resolve(null),
+          isAdmin
+            ? organization.getInvitations({ status: ['pending'], pageSize: 25 })
+            : Promise.resolve(null),
         ])
         if (!active) return
         setMembers((membersRes?.data || []) as OrgMemberRow[])

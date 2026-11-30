@@ -81,13 +81,17 @@ export function PresenceAvatars() {
                 src={collab.avatar}
                 alt={collab.name}
                 className={`h-8 w-8 rounded-full object-cover ring-2 ring-bg-surface border ${
-                  collab.isThinking ? 'border-accent-ai shadow-[0_0_8px_rgba(168,85,247,0.5)]' : 'border-border-subtle'
+                  collab.isThinking
+                    ? 'border-accent-ai shadow-[0_0_8px_rgba(168,85,247,0.5)]'
+                    : 'border-border-subtle'
                 }`}
               />
             ) : (
               <div
                 className={`h-8 w-8 rounded-full flex items-center justify-center text-xs font-semibold text-bg-base ring-2 ring-bg-surface border ${
-                  collab.isThinking ? 'border-accent-ai shadow-[0_0_8px_rgba(168,85,247,0.5)]' : 'border-border-subtle'
+                  collab.isThinking
+                    ? 'border-accent-ai shadow-[0_0_8px_rgba(168,85,247,0.5)]'
+                    : 'border-border-subtle'
                 }`}
                 style={{ backgroundColor: collab.color }}
               >
@@ -96,7 +100,10 @@ export function PresenceAvatars() {
             )}
 
             {collab.isThinking && (
-              <span className="absolute -top-0.5 -right-0.5 flex h-3 w-3" title="AI Generation in progress">
+              <span
+                className="absolute -top-0.5 -right-0.5 flex h-3 w-3"
+                title="AI Generation in progress"
+              >
                 <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-accent-ai opacity-75" />
                 <span className="relative inline-flex rounded-full h-3 w-3 bg-accent-ai border-2 border-bg-surface" />
               </span>

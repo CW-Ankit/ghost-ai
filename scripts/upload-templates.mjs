@@ -28,19 +28,9 @@ const VALID_COLORS = new Set([
 
 const VALID_COMPLEXITIES = new Set(['starter', 'intermediate', 'advanced'])
 
-const VALID_SOURCE_HANDLES = new Set([
-  'top-source',
-  'right-source',
-  'bottom-source',
-  'left-source',
-])
+const VALID_SOURCE_HANDLES = new Set(['top-source', 'right-source', 'bottom-source', 'left-source'])
 
-const VALID_TARGET_HANDLES = new Set([
-  'top-target',
-  'right-target',
-  'bottom-target',
-  'left-target',
-])
+const VALID_TARGET_HANDLES = new Set(['top-target', 'right-target', 'bottom-target', 'left-target'])
 
 function loadEnvFile(filePath) {
   if (!fs.existsSync(filePath)) return
@@ -118,7 +108,12 @@ function validateAndNormalizeTemplate(raw, fileName) {
 
     const x = node.position?.x
     const y = node.position?.y
-    if (typeof x !== 'number' || typeof y !== 'number' || !Number.isFinite(x) || !Number.isFinite(y)) {
+    if (
+      typeof x !== 'number' ||
+      typeof y !== 'number' ||
+      !Number.isFinite(x) ||
+      !Number.isFinite(y)
+    ) {
       throw new Error(`${fileName}: node "${id}" invalid position`)
     }
 
@@ -127,8 +122,10 @@ function validateAndNormalizeTemplate(raw, fileName) {
     const color = typeof node.data?.color === 'string' ? node.data.color : ''
 
     if (!label) throw new Error(`${fileName}: node "${id}" missing label`)
-    if (!VALID_SHAPES.has(shape)) throw new Error(`${fileName}: node "${id}" invalid shape "${shape}"`)
-    if (!VALID_COLORS.has(color)) throw new Error(`${fileName}: node "${id}" invalid color "${color}"`)
+    if (!VALID_SHAPES.has(shape))
+      throw new Error(`${fileName}: node "${id}" invalid shape "${shape}"`)
+    if (!VALID_COLORS.has(color))
+      throw new Error(`${fileName}: node "${id}" invalid color "${color}"`)
 
     const width = typeof node.style?.width === 'number' ? node.style.width : 160
     const height = typeof node.style?.height === 'number' ? node.style.height : 64

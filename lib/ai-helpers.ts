@@ -186,9 +186,7 @@ export function extractSpecTitle(markdown: string): string {
  * Computes visual architecture diff flags ('added' | 'modified') for incoming nodes
  * compared against the existing canvas elements.
  */
-export function computeArchitectureDiffs<
-  T extends { id: string; data?: Record<string, any> },
->(
+export function computeArchitectureDiffs<T extends { id: string; data?: Record<string, any> }>(
   existingNodes: Array<{ id?: string; data?: { label?: string } } | any>,
   incomingNodes: T[]
 ): Array<T & { data: NonNullable<T['data']> & { diff?: 'added' | 'modified' | null } }> {

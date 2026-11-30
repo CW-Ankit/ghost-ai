@@ -47,8 +47,7 @@ export function ShareDialog({
 }: ShareDialogProps) {
   const { userId } = useAuth()
   const isOwner =
-    canManage ??
-    (Boolean(userId) && (userId === ownerId || ownerId.endsWith(`|${userId}`)))
+    canManage ?? (Boolean(userId) && (userId === ownerId || ownerId.endsWith(`|${userId}`)))
 
   const setPublicAccessMutation = useMutation(api.projects.setPublicAccess)
 
@@ -162,7 +161,9 @@ export function ShareDialog({
     const url = `${window.location.origin}/editor/${roomSlug}`
     await navigator.clipboard.writeText(url)
     setCopied(true)
-    toast.success(isPublic ? 'Public view link copied to clipboard' : 'Project link copied to clipboard')
+    toast.success(
+      isPublic ? 'Public view link copied to clipboard' : 'Project link copied to clipboard'
+    )
     setTimeout(() => setCopied(false), 2000)
   }
 
@@ -334,11 +335,7 @@ export function ShareDialog({
         </div>
 
         <DialogFooter>
-          <EditorButton
-            tone="socket"
-            size="sm"
-            onClick={() => onOpenChange(false)}
-          >
+          <EditorButton tone="socket" size="sm" onClick={() => onOpenChange(false)}>
             Close
           </EditorButton>
         </DialogFooter>

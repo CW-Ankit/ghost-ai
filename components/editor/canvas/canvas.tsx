@@ -1,7 +1,14 @@
 'use client'
 
 import React, { useCallback, useEffect, useState, useRef } from 'react'
-import { ReactFlow, Background, MiniMap, useReactFlow, MarkerType, PanOnScrollMode } from '@xyflow/react'
+import {
+  ReactFlow,
+  Background,
+  MiniMap,
+  useReactFlow,
+  MarkerType,
+  PanOnScrollMode,
+} from '@xyflow/react'
 import '@xyflow/react/dist/style.css'
 import { useLiveblocksFlow } from '@liveblocks/react-flow'
 import {
@@ -46,9 +53,7 @@ const edgeTypes = {
 }
 
 // Map tool name -> ReactFlow interaction mode
-const SHAPE_TOOLS: CanvasTool[] = [
-  'rectangle', 'diamond', 'circle', 'pill', 'cylinder', 'hexagon',
-]
+const SHAPE_TOOLS: CanvasTool[] = ['rectangle', 'diamond', 'circle', 'pill', 'cylinder', 'hexagon']
 
 function getDefaultNodeSize(shape: NodeShape): { width: number; height: number } {
   if (shape === 'circle') return { width: 80, height: 80 }
@@ -65,7 +70,8 @@ function CanvasInner({ projectId }: { projectId: string }) {
 
   const { nodes, edges, onNodesChange, onEdgesChange, onConnect } = useLiveblocksFlow() as any
 
-  const { screenToFlowPosition, zoomIn, zoomOut, fitView, getNodes, getEdges, setNodes, setEdges } = useReactFlow()
+  const { screenToFlowPosition, zoomIn, zoomOut, fitView, getNodes, getEdges, setNodes, setEdges } =
+    useReactFlow()
 
   const undo = useUndo()
   const redo = useRedo()
@@ -175,10 +181,7 @@ function CanvasInner({ projectId }: { projectId: string }) {
           selected: true,
           data: { ...(n.data as any) },
         }))
-        setNodes((nds) => [
-          ...nds.map((n) => ({ ...n, selected: false })),
-          ...duplicated,
-        ])
+        setNodes((nds) => [...nds.map((n) => ({ ...n, selected: false })), ...duplicated])
       }
     }
 
@@ -359,9 +362,7 @@ function CanvasInner({ projectId }: { projectId: string }) {
     (_: React.MouseEvent, node: any) => {
       if (isReadOnly || activeTool !== 'eraser') return
       setNodes((nds: any[]) => nds.filter((n) => n.id !== node.id))
-      setEdges((eds: any[]) =>
-        eds.filter((e) => e.source !== node.id && e.target !== node.id)
-      )
+      setEdges((eds: any[]) => eds.filter((e) => e.source !== node.id && e.target !== node.id))
     },
     [isReadOnly, activeTool, setNodes, setEdges]
   )
@@ -414,9 +415,15 @@ function CanvasInner({ projectId }: { projectId: string }) {
 
   const { setSaveStatus, setLastSavedAt, registerSaveHandler } = useSaveContext()
 
-  useEffect(() => { setSaveStatus(saveStatus) }, [saveStatus, setSaveStatus])
-  useEffect(() => { setLastSavedAt(lastSavedAt) }, [lastSavedAt, setLastSavedAt])
-  useEffect(() => { registerSaveHandler(saveNow) }, [registerSaveHandler, saveNow])
+  useEffect(() => {
+    setSaveStatus(saveStatus)
+  }, [saveStatus, setSaveStatus])
+  useEffect(() => {
+    setLastSavedAt(lastSavedAt)
+  }, [lastSavedAt, setLastSavedAt])
+  useEffect(() => {
+    registerSaveHandler(saveNow)
+  }, [registerSaveHandler, saveNow])
 
   // ——— Rehydrate saved canvas ———
   const loadSavedState = useLiveblocksMutation(
@@ -497,10 +504,7 @@ function CanvasInner({ projectId }: { projectId: string }) {
     []
   )
 
-  const projectDoc = useQuery(
-    api.projects.getByRoomId,
-    roomId ? { roomId } : 'skip'
-  )
+  const projectDoc = useQuery(api.projects.getByRoomId, roomId ? { roomId } : 'skip')
   const canvasBlobUrl = useQuery(
     api.projects.getCanvasUrl,
     projectId ? { projectId: projectId as Id<'projects'> } : 'skip'
@@ -570,14 +574,14 @@ function CanvasInner({ projectId }: { projectId: string }) {
     activeTool === 'hand'
       ? 'cursor-grab active:cursor-grabbing'
       : activeTool === 'eraser'
-      ? 'cursor-crosshair'
-      : SHAPE_TOOLS.includes(activeTool as any)
-      ? 'cursor-crosshair'
-      : activeTool === 'text'
-      ? 'cursor-text'
-      : activeTool === 'freehand'
-      ? 'cursor-crosshair'
-      : 'cursor-default'
+        ? 'cursor-crosshair'
+        : SHAPE_TOOLS.includes(activeTool as any)
+          ? 'cursor-crosshair'
+          : activeTool === 'text'
+            ? 'cursor-text'
+            : activeTool === 'freehand'
+              ? 'cursor-crosshair'
+              : 'cursor-default'
 
   const themeBgClass =
     settings.canvasTheme === 'blueprint'
@@ -666,9 +670,7 @@ function CanvasInner({ projectId }: { projectId: string }) {
       <PropertiesPanel />
 
       {/* Context menu */}
-      {contextMenu && (
-        <ContextMenu menu={contextMenu} onClose={() => setContextMenu(null)} />
-      )}
+      {contextMenu && <ContextMenu menu={contextMenu} onClose={() => setContextMenu(null)} />}
 
       {/* Freehand in-progress SVG overlay */}
       {activeTool === 'freehand' && isDrawing && drawScreenPoints.length > 1 && (
@@ -691,7 +693,8 @@ function CanvasInner({ projectId }: { projectId: string }) {
       )}
 
       {/* Shape drag-to-place preview rectangle */}
-      {shapeDrag && SHAPE_TOOLS.includes(activeTool as any) && (
+      {shapeDrag &&
+        SHAPE_TOOLS.includes(activeTool as any) &&
         (() => {
           const x = Math.min(shapeDrag.start.x, shapeDrag.current.x)
           const y = Math.min(shapeDrag.start.y, shapeDrag.current.y)
@@ -704,8 +707,7 @@ function CanvasInner({ projectId }: { projectId: string }) {
               style={{ left: x, top: y, width: w, height: h }}
             />
           )
-        })()
-      )}
+        })()}
     </div>
   )
 }

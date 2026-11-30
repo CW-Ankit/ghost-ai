@@ -72,13 +72,7 @@ interface SessionActivityItem {
 }
 
 export type SettingsTabId =
-  | 'profile'
-  | 'security'
-  | 'sessions'
-  | 'canvas'
-  | 'ai'
-  | 'export'
-  | 'preferences'
+  'profile' | 'security' | 'sessions' | 'canvas' | 'ai' | 'export' | 'preferences'
 
 export interface GhostAccountDialogProps {
   open: boolean
@@ -114,17 +108,11 @@ export function GhostAccountDialog({
   const { user, isLoaded } = useUser()
   const { session: activeSession } = useSession()
   const clerk = useClerk()
-  const {
-    settings,
-    updateSetting,
-    batchUpdateSettings,
-    resetSettings,
-    clearLocalCache,
-  } = useAppSettings()
+  const { settings, updateSetting, batchUpdateSettings, resetSettings, clearLocalCache } =
+    useAppSettings()
 
   // Map legacy 'sessions' tab to 'security'
-  const effectiveInitialTab: SettingsTabId =
-    initialTab === 'sessions' ? 'security' : initialTab
+  const effectiveInitialTab: SettingsTabId = initialTab === 'sessions' ? 'security' : initialTab
 
   const [activeTab, setActiveTab] = useState<SettingsTabId>(effectiveInitialTab)
 
@@ -308,9 +296,7 @@ export function GhostAccountDialog({
             <div className="space-y-4">
               {/* Account Branding / Summary */}
               <div>
-                <h2 className="text-sm font-semibold text-text-primary tracking-tight">
-                  Settings
-                </h2>
+                <h2 className="text-sm font-semibold text-text-primary tracking-tight">Settings</h2>
                 <p className="text-[11px] text-text-muted mt-0.5">
                   Account &amp; workspace preferences
                 </p>
@@ -473,12 +459,7 @@ export function GhostAccountDialog({
                     </div>
                   </div>
                   <div className="flex justify-end">
-                    <EditorButton
-                      type="submit"
-                      tone="primary"
-                      size="sm"
-                      disabled={savingProfile}
-                    >
+                    <EditorButton type="submit" tone="primary" size="sm" disabled={savingProfile}>
                       {savingProfile && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
                       <span>Save Changes</span>
                     </EditorButton>
@@ -609,7 +590,9 @@ export function GhostAccountDialog({
             {activeTab === 'security' && (
               <div className="space-y-6 animate-in fade-in duration-150">
                 <div>
-                  <h3 className="text-base font-semibold text-text-primary">Security &amp; Devices</h3>
+                  <h3 className="text-base font-semibold text-text-primary">
+                    Security &amp; Devices
+                  </h3>
                   <p className="text-xs text-text-muted mt-0.5">
                     Protect your account credentials and monitor active sessions.
                   </p>
@@ -650,7 +633,11 @@ export function GhostAccountDialog({
                           aria-label={showCurrentPw ? 'Hide password' : 'Show password'}
                           className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-text-muted hover:text-text-primary"
                         >
-                          {showCurrentPw ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                          {showCurrentPw ? (
+                            <EyeOff className="h-4 w-4" />
+                          ) : (
+                            <Eye className="h-4 w-4" />
+                          )}
                         </button>
                       </div>
                     </div>
@@ -896,7 +883,8 @@ export function GhostAccountDialog({
                           Show Profile Avatars on Cursors
                         </div>
                         <div className="text-[11px] text-text-muted mt-0.5">
-                          Displays collaborator profile pictures directly on their live canvas pointers.
+                          Displays collaborator profile pictures directly on their live canvas
+                          pointers.
                         </div>
                       </div>
                       <label className="relative inline-flex items-center cursor-pointer">
@@ -938,7 +926,8 @@ export function GhostAccountDialog({
                           Canvas Presence Avatar Dock
                         </div>
                         <div className="text-[11px] text-text-muted mt-0.5">
-                          Displays floating avatars of active room participants in the canvas corner.
+                          Displays floating avatars of active room participants in the canvas
+                          corner.
                         </div>
                       </div>
                       <label className="relative inline-flex items-center cursor-pointer">
@@ -1090,9 +1079,7 @@ export function GhostAccountDialog({
 
                     {/* Default Arrowhead */}
                     <div className="p-4 space-y-2.5">
-                      <div className="text-xs font-medium text-text-primary">
-                        Default Arrowhead
-                      </div>
+                      <div className="text-xs font-medium text-text-primary">Default Arrowhead</div>
                       <div className="grid grid-cols-4 gap-2">
                         {[
                           { id: 'arrow' as const, label: 'Standard' },
@@ -1151,7 +1138,8 @@ export function GhostAccountDialog({
                 <div>
                   <h3 className="text-base font-semibold text-text-primary">AI Architect</h3>
                   <p className="text-xs text-text-muted mt-0.5">
-                    Configure LLM reasoning engine, detail fidelity, and diagram generation behavior.
+                    Configure LLM reasoning engine, detail fidelity, and diagram generation
+                    behavior.
                   </p>
                 </div>
 
@@ -1192,7 +1180,9 @@ export function GhostAccountDialog({
                             <div
                               className={cn(
                                 'text-xs font-semibold',
-                                settings.aiModel === model.id ? 'text-[#7ecbd4]' : 'text-text-primary'
+                                settings.aiModel === model.id
+                                  ? 'text-[#7ecbd4]'
+                                  : 'text-text-primary'
                               )}
                             >
                               {model.name}
@@ -1298,8 +1288,16 @@ export function GhostAccountDialog({
                     <div className="grid grid-cols-3 gap-2">
                       {[
                         { scale: 1 as ExportScale, label: '1x Standard', desc: 'Web & Discord' },
-                        { scale: 2 as ExportScale, label: '2x Retina HD', desc: 'Slide decks & Docs' },
-                        { scale: 3 as ExportScale, label: '3x Ultra HD', desc: 'Crisp Print & Zoom' },
+                        {
+                          scale: 2 as ExportScale,
+                          label: '2x Retina HD',
+                          desc: 'Slide decks & Docs',
+                        },
+                        {
+                          scale: 3 as ExportScale,
+                          label: '3x Ultra HD',
+                          desc: 'Crisp Print & Zoom',
+                        },
                       ].map((item) => (
                         <button
                           key={item.scale}

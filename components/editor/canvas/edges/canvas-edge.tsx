@@ -21,9 +21,17 @@ const DASH_MAP: Record<EdgeLineStyle, string | undefined> = {
   dotted: '2 3',
 }
 
-function getMarkerUrl(arrowType: EdgeArrowType, edgeId: string, side: 'start' | 'end'): string | undefined {
+function getMarkerUrl(
+  arrowType: EdgeArrowType,
+  edgeId: string,
+  side: 'start' | 'end'
+): string | undefined {
   if (arrowType === 'none') return undefined
-  if (arrowType === 'both' || (arrowType === 'arrow' && side === 'end') || (arrowType === 'open' && side === 'end')) {
+  if (
+    arrowType === 'both' ||
+    (arrowType === 'arrow' && side === 'end') ||
+    (arrowType === 'open' && side === 'end')
+  ) {
     return `url(#${edgeId}-${side})`
   }
   return undefined

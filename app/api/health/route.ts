@@ -28,7 +28,8 @@ export async function GET() {
     vercelBlobConfigured: Boolean(process.env.BLOB_READ_WRITE_TOKEN),
   }
 
-  const healthy = services.convexConfigured && services.clerkConfigured && services.liveblocksConfigured
+  const healthy =
+    services.convexConfigured && services.clerkConfigured && services.liveblocksConfigured
 
   return NextResponse.json(
     {

@@ -17,8 +17,7 @@ export function CanvasPreview({ snapshot, compact = false, className }: CanvasPr
   const [isHovered, setIsHovered] = useState(false)
 
   const gridStyle: React.CSSProperties = {
-    backgroundImage:
-      'radial-gradient(circle, rgba(255, 255, 255, 0.08) 1px, transparent 1px)',
+    backgroundImage: 'radial-gradient(circle, rgba(255, 255, 255, 0.08) 1px, transparent 1px)',
     backgroundSize: compact ? '10px 10px' : '14px 14px',
   }
 
@@ -93,8 +92,7 @@ export function CanvasPreview({ snapshot, compact = false, className }: CanvasPr
         {snapshot.nodes.map((node, i) => {
           const cx = (node.x - minX) * scaleX
           const cy = (node.y - minY) * scaleY
-          const palette =
-            NODE_COLORS[node.color as keyof typeof NODE_COLORS] || NODE_COLORS.default
+          const palette = NODE_COLORS[node.color as keyof typeof NODE_COLORS] || NODE_COLORS.default
           const w = compact ? 10 : 12
           const h = compact ? 6.5 : 7.5
 

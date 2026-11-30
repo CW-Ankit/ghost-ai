@@ -63,12 +63,14 @@ function LiveCursorsComponent() {
             {(settings.showCursorLabels || settings.showCursorAvatars) && (
               <div
                 className={`flex items-center gap-1.5 shadow-lg whitespace-nowrap text-bg-base -ml-1 mt-3 transition-all ${
-                  settings.showCursorAvatars ? 'pl-1 pr-2.5 py-0.5 rounded-full' : 'px-2 py-0.5 text-[11px] rounded-full'
+                  settings.showCursorAvatars
+                    ? 'pl-1 pr-2.5 py-0.5 rounded-full'
+                    : 'px-2 py-0.5 text-[11px] rounded-full'
                 }`}
                 style={{ backgroundColor: color }}
               >
-                {settings.showCursorAvatars && (
-                  avatar ? (
+                {settings.showCursorAvatars &&
+                  (avatar ? (
                     <img
                       src={avatar}
                       alt={name}
@@ -78,8 +80,7 @@ function LiveCursorsComponent() {
                     <div className="h-4 w-4 rounded-full flex items-center justify-center text-[9px] font-bold bg-bg-base/20 text-bg-base ring-1 ring-bg-base/30 shrink-0">
                       {getInitials(name)}
                     </div>
-                  )
-                )}
+                  ))}
                 {settings.showCursorLabels && (
                   <span className="text-[11px] font-medium leading-none">{name}</span>
                 )}

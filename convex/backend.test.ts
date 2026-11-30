@@ -37,9 +37,9 @@ describe('Convex Backend Architecture', () => {
 
     // Unauthenticated list returns null, unauthenticated create throws
     expect(await t.query(api.projects.list, {})).toBeNull()
-    await expect(
-      t.mutation(api.projects.create, { roomId: 'room-unauth' })
-    ).rejects.toThrow(/Unauthenticated/)
+    await expect(t.mutation(api.projects.create, { roomId: 'room-unauth' })).rejects.toThrow(
+      /Unauthenticated/
+    )
 
     const asOwner = t.withIdentity(OWNER_IDENTITY)
     const projectId = await asOwner.mutation(api.projects.create, {
@@ -48,9 +48,9 @@ describe('Convex Backend Architecture', () => {
     })
 
     // Duplicate roomId is rejected to preserve unique room lookups
-    await expect(
-      asOwner.mutation(api.projects.create, { roomId: 'room-alpha' })
-    ).rejects.toThrow(/already exists/)
+    await expect(asOwner.mutation(api.projects.create, { roomId: 'room-alpha' })).rejects.toThrow(
+      /already exists/
+    )
 
     const listed = await asOwner.query(api.projects.list, {})
     expect(listed).not.toBeNull()
@@ -143,9 +143,9 @@ describe('Convex Backend Architecture', () => {
       asCollab.mutation(api.projects.rename, { projectId, name: 'Hijacked' })
     ).rejects.toThrow(/Only the project owner/)
 
-    await expect(
-      asCollab.mutation(api.projects.remove, { projectId })
-    ).rejects.toThrow(/Only the project owner/)
+    await expect(asCollab.mutation(api.projects.remove, { projectId })).rejects.toThrow(
+      /Only the project owner/
+    )
 
     // Stranger cannot read project, collaborators, or canvas URL
     expect(await asStranger.query(api.projects.getById, { projectId })).toBeNull()
@@ -184,7 +184,9 @@ describe('Convex Backend Architecture', () => {
     const guestView = await t.query(api.projects.getByRoomId, { roomId: 'room-public' })
     expect(guestView?.role).toBe('viewer')
     expect(guestView?.isReadOnly).toBe(true)
-    expect(await t.query(api.projects.getCanvasUrl, { projectId })).toContain('data:application/json')
+    expect(await t.query(api.projects.getCanvasUrl, { projectId })).toContain(
+      'data:application/json'
+    )
 
     // Guest presence is a safe no-op, not an unhandled crash
     expect(await t.mutation(api.presence.setPresence, { projectId })).toBeNull()
@@ -239,7 +241,9 @@ describe('Convex Backend Architecture', () => {
     expect(design.edges[0].targetHandle).toMatch(/-(target)$/)
 
     // Task run visibility is enforced per project member
-    expect(await asStranger.query(api.taskRuns.getTaskRun, { taskRunId: design.taskRunId })).toBeNull()
+    expect(
+      await asStranger.query(api.taskRuns.getTaskRun, { taskRunId: design.taskRunId })
+    ).toBeNull()
     expect(await asStranger.query(api.taskRuns.getTaskRunsByProject, { projectId })).toBeNull()
 
     const ownerTaskRun = await asOwner.query(api.taskRuns.getTaskRun, {

@@ -1,6 +1,4 @@
-import {
-  MarkerType,
-} from '@xyflow/react'
+import { MarkerType } from '@xyflow/react'
 import {
   CanvasEdge,
   CanvasNode,
@@ -55,12 +53,19 @@ export function validateTemplatePayload(raw: unknown, sourceName = 'template'): 
   }
 
   const obj = raw as Record<string, unknown>
-  const slug = typeof obj.slug === 'string' && obj.slug.trim() ? obj.slug.trim() : typeof obj.id === 'string' ? obj.id.trim() : ''
+  const slug =
+    typeof obj.slug === 'string' && obj.slug.trim()
+      ? obj.slug.trim()
+      : typeof obj.id === 'string'
+        ? obj.id.trim()
+        : ''
   const name = typeof obj.name === 'string' ? obj.name.trim() : ''
   const category = typeof obj.category === 'string' ? obj.category.trim() : ''
   const description = typeof obj.description === 'string' ? obj.description.trim() : ''
   const useCase = typeof obj.useCase === 'string' ? obj.useCase.trim() : description
-  const complexity = (typeof obj.complexity === 'string' ? obj.complexity.trim() : 'intermediate') as TemplateComplexity
+  const complexity = (
+    typeof obj.complexity === 'string' ? obj.complexity.trim() : 'intermediate'
+  ) as TemplateComplexity
 
   if (!slug || !/^[a-z0-9-]+$/.test(slug)) {
     throw new Error(`${sourceName}: invalid or missing slug "${slug}"`)
@@ -73,7 +78,13 @@ export function validateTemplatePayload(raw: unknown, sourceName = 'template'): 
   }
 
   const tags = Array.isArray(obj.tags)
-    ? Array.from(new Set(obj.tags.filter((t): t is string => typeof t === 'string' && t.trim().length > 0).map((t) => t.trim().toLowerCase())))
+    ? Array.from(
+        new Set(
+          obj.tags
+            .filter((t): t is string => typeof t === 'string' && t.trim().length > 0)
+            .map((t) => t.trim().toLowerCase())
+        )
+      )
     : []
   if (tags.length === 0) {
     throw new Error(`${sourceName}: must include at least one tag`)
@@ -98,7 +109,13 @@ export function validateTemplatePayload(raw: unknown, sourceName = 'template'): 
     seenNodeIds.add(id)
 
     const pos = n.position as Record<string, unknown> | undefined
-    if (!pos || typeof pos.x !== 'number' || typeof pos.y !== 'number' || !Number.isFinite(pos.x) || !Number.isFinite(pos.y)) {
+    if (
+      !pos ||
+      typeof pos.x !== 'number' ||
+      typeof pos.y !== 'number' ||
+      !Number.isFinite(pos.x) ||
+      !Number.isFinite(pos.y)
+    ) {
       throw new Error(`${sourceName}: node "${id}" has invalid position`)
     }
 
@@ -129,9 +146,15 @@ export function validateTemplatePayload(raw: unknown, sourceName = 'template'): 
         label: data.label.trim(),
         shape: shape as NodeShape,
         color: color as NodeColorKey,
-        ...(typeof data.fontSize === 'string' ? { fontSize: data.fontSize as CanvasNode['data']['fontSize'] } : {}),
-        ...(typeof data.textAlign === 'string' ? { textAlign: data.textAlign as CanvasNode['data']['textAlign'] } : {}),
-        ...(typeof data.borderStyle === 'string' ? { borderStyle: data.borderStyle as CanvasNode['data']['borderStyle'] } : {}),
+        ...(typeof data.fontSize === 'string'
+          ? { fontSize: data.fontSize as CanvasNode['data']['fontSize'] }
+          : {}),
+        ...(typeof data.textAlign === 'string'
+          ? { textAlign: data.textAlign as CanvasNode['data']['textAlign'] }
+          : {}),
+        ...(typeof data.borderStyle === 'string'
+          ? { borderStyle: data.borderStyle as CanvasNode['data']['borderStyle'] }
+          : {}),
         ...(typeof data.opacity === 'number' ? { opacity: data.opacity } : {}),
         ...(typeof data.strokeColor === 'string' ? { strokeColor: data.strokeColor } : {}),
       },
@@ -173,7 +196,9 @@ export function validateTemplatePayload(raw: unknown, sourceName = 'template'): 
 
     const data = (e.data && typeof e.data === 'object' ? e.data : {}) as Record<string, unknown>
     const markerEndObj =
-      e.markerEnd && typeof e.markerEnd === 'object' ? (e.markerEnd as Record<string, unknown>) : null
+      e.markerEnd && typeof e.markerEnd === 'object'
+        ? (e.markerEnd as Record<string, unknown>)
+        : null
 
     return {
       id,
@@ -183,7 +208,9 @@ export function validateTemplatePayload(raw: unknown, sourceName = 'template'): 
       targetHandle,
       type: typeof e.type === 'string' && e.type.trim() ? e.type : 'canvasEdge',
       markerEnd: {
-        type: (typeof markerEndObj?.type === 'string' ? markerEndObj.type : MarkerType.ArrowClosed) as MarkerType,
+        type: (typeof markerEndObj?.type === 'string'
+          ? markerEndObj.type
+          : MarkerType.ArrowClosed) as MarkerType,
       },
       data: {
         label: typeof data.label === 'string' ? data.label : '',

@@ -66,7 +66,13 @@ export function CanvasToolbar() {
   const { activeTool, setTool } = useCanvasTool()
   const { isReadOnly } = useCanvasContext()
 
-  const tools: { tool: CanvasTool; icon: React.ReactNode; label: string; hotkey: string; editOnly?: boolean }[] = [
+  const tools: {
+    tool: CanvasTool
+    icon: React.ReactNode
+    label: string
+    hotkey: string
+    editOnly?: boolean
+  }[] = [
     { tool: 'select', icon: <MousePointer2 className="h-4 w-4" />, label: 'Select', hotkey: 'V' },
     { tool: 'hand', icon: <Hand className="h-4 w-4" />, label: 'Pan', hotkey: 'H' },
   ]

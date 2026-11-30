@@ -17,13 +17,7 @@ import {
 } from 'lucide-react'
 import { useReactFlow, useStore } from '@xyflow/react'
 import { cn } from '@/lib/utils'
-import {
-  NODE_COLORS,
-  NodeShape,
-  FontSize,
-  TextAlign,
-  BorderStyle,
-} from '@/types/canvas'
+import { NODE_COLORS, NodeShape, FontSize, TextAlign, BorderStyle } from '@/types/canvas'
 import { useCanvasContext } from './canvas-context'
 
 const SHAPE_ICONS: Record<string, React.ReactNode> = {
@@ -42,12 +36,8 @@ export function PropertiesPanel() {
   const { setNodes, setEdges } = useReactFlow()
 
   // Get selected nodes and edges
-  const selectedNodes = useStore(
-    useCallback((s) => s.nodes.filter((n) => n.selected), [])
-  )
-  const selectedEdges = useStore(
-    useCallback((s) => s.edges.filter((e) => e.selected), [])
-  )
+  const selectedNodes = useStore(useCallback((s) => s.nodes.filter((n) => n.selected), []))
+  const selectedEdges = useStore(useCallback((s) => s.edges.filter((e) => e.selected), []))
 
   const hasSelection = selectedNodes.length > 0 || selectedEdges.length > 0
   const isMulti = selectedNodes.length + selectedEdges.length > 1
@@ -111,10 +101,10 @@ export function PropertiesPanel() {
             {isMulti
               ? `${selectedNodes.length + selectedEdges.length} selected`
               : singleNode
-              ? singleNode.data?.shape === 'text' || singleNode.data?.shape === 'freehand'
-                ? singleNode.data.shape.charAt(0).toUpperCase() + singleNode.data.shape.slice(1)
-                : 'Shape'
-              : 'Edge'}
+                ? singleNode.data?.shape === 'text' || singleNode.data?.shape === 'freehand'
+                  ? singleNode.data.shape.charAt(0).toUpperCase() + singleNode.data.shape.slice(1)
+                  : 'Shape'
+                : 'Edge'}
           </span>
           {selectedNodes.length > 0 && (
             <button
@@ -122,7 +112,11 @@ export function PropertiesPanel() {
               title={currentLocked ? 'Unlock' : 'Lock'}
               className="text-text-muted hover:text-text-primary transition-colors"
             >
-              {currentLocked ? <Lock className="h-3.5 w-3.5" /> : <Unlock className="h-3.5 w-3.5" />}
+              {currentLocked ? (
+                <Lock className="h-3.5 w-3.5" />
+              ) : (
+                <Unlock className="h-3.5 w-3.5" />
+              )}
             </button>
           )}
         </div>
@@ -156,69 +150,72 @@ export function PropertiesPanel() {
             )}
 
             {/* Shape picker (not for text/freehand) */}
-            {singleNode?.data?.shape !== 'text' &&
-              singleNode?.data?.shape !== 'freehand' && (
-                <div>
-                  <label className="text-[10px] text-text-muted uppercase tracking-wider mb-1.5 block">
-                    Shape
-                  </label>
-                  <div className="flex flex-wrap gap-1">
-                    {SHAPE_KEYS.map((shape) => (
-                      <button
-                        key={shape}
-                        onClick={() => setShape(shape)}
-                        title={shape}
-                        className={cn(
-                          'w-7 h-7 flex items-center justify-center rounded-lg border transition-all',
-                          currentShape === shape
-                            ? 'bg-accent-primary/15 border-accent-primary text-accent-primary'
-                            : 'border-border-default text-text-secondary hover:border-border-subtle hover:text-text-primary'
-                        )}
-                      >
-                        {SHAPE_ICONS[shape]}
-                      </button>
-                    ))}
-                  </div>
+            {singleNode?.data?.shape !== 'text' && singleNode?.data?.shape !== 'freehand' && (
+              <div>
+                <label className="text-[10px] text-text-muted uppercase tracking-wider mb-1.5 block">
+                  Shape
+                </label>
+                <div className="flex flex-wrap gap-1">
+                  {SHAPE_KEYS.map((shape) => (
+                    <button
+                      key={shape}
+                      onClick={() => setShape(shape)}
+                      title={shape}
+                      className={cn(
+                        'w-7 h-7 flex items-center justify-center rounded-lg border transition-all',
+                        currentShape === shape
+                          ? 'bg-accent-primary/15 border-accent-primary text-accent-primary'
+                          : 'border-border-default text-text-secondary hover:border-border-subtle hover:text-text-primary'
+                      )}
+                    >
+                      {SHAPE_ICONS[shape]}
+                    </button>
+                  ))}
                 </div>
-              )}
+              </div>
+            )}
 
             {/* Border style (not for text/freehand) */}
-            {singleNode?.data?.shape !== 'text' &&
-              singleNode?.data?.shape !== 'freehand' && (
-                <div>
-                  <label className="text-[10px] text-text-muted uppercase tracking-wider mb-1.5 block">
-                    Border
-                  </label>
-                  <div className="flex gap-1">
-                    {(['solid', 'dashed', 'dotted', 'none'] as BorderStyle[]).map((style) => (
-                      <button
-                        key={style}
-                        onClick={() => setBorderStyle(style)}
-                        title={style}
-                        className={cn(
-                          'flex-1 h-7 flex items-center justify-center rounded-lg border text-[10px] transition-all capitalize',
-                          currentBorderStyle === style
-                            ? 'bg-accent-primary/15 border-accent-primary text-accent-primary'
-                            : 'border-border-default text-text-secondary hover:border-border-subtle hover:text-text-primary'
-                        )}
-                      >
-                        {style === 'none' ? <Minus className="h-3 w-3" /> : (
-                          <svg width="16" height="4" viewBox="0 0 16 4">
-                            <line
-                              x1="0" y1="2" x2="16" y2="2"
-                              stroke="currentColor"
-                              strokeWidth="2"
-                              strokeDasharray={
-                                style === 'dashed' ? '4 2' : style === 'dotted' ? '1 2' : undefined
-                              }
-                            />
-                          </svg>
-                        )}
-                      </button>
-                    ))}
-                  </div>
+            {singleNode?.data?.shape !== 'text' && singleNode?.data?.shape !== 'freehand' && (
+              <div>
+                <label className="text-[10px] text-text-muted uppercase tracking-wider mb-1.5 block">
+                  Border
+                </label>
+                <div className="flex gap-1">
+                  {(['solid', 'dashed', 'dotted', 'none'] as BorderStyle[]).map((style) => (
+                    <button
+                      key={style}
+                      onClick={() => setBorderStyle(style)}
+                      title={style}
+                      className={cn(
+                        'flex-1 h-7 flex items-center justify-center rounded-lg border text-[10px] transition-all capitalize',
+                        currentBorderStyle === style
+                          ? 'bg-accent-primary/15 border-accent-primary text-accent-primary'
+                          : 'border-border-default text-text-secondary hover:border-border-subtle hover:text-text-primary'
+                      )}
+                    >
+                      {style === 'none' ? (
+                        <Minus className="h-3 w-3" />
+                      ) : (
+                        <svg width="16" height="4" viewBox="0 0 16 4">
+                          <line
+                            x1="0"
+                            y1="2"
+                            x2="16"
+                            y2="2"
+                            stroke="currentColor"
+                            strokeWidth="2"
+                            strokeDasharray={
+                              style === 'dashed' ? '4 2' : style === 'dotted' ? '1 2' : undefined
+                            }
+                          />
+                        </svg>
+                      )}
+                    </button>
+                  ))}
                 </div>
-              )}
+              </div>
+            )}
 
             {/* Font size + align (for text, or all nodes) */}
             <div>
@@ -242,11 +239,13 @@ export function PropertiesPanel() {
                 ))}
               </div>
               <div className="flex gap-1">
-                {([
-                  { align: 'left', icon: <AlignLeft className="h-3.5 w-3.5" /> },
-                  { align: 'center', icon: <AlignCenter className="h-3.5 w-3.5" /> },
-                  { align: 'right', icon: <AlignRight className="h-3.5 w-3.5" /> },
-                ] as { align: TextAlign; icon: React.ReactNode }[]).map(({ align, icon }) => (
+                {(
+                  [
+                    { align: 'left', icon: <AlignLeft className="h-3.5 w-3.5" /> },
+                    { align: 'center', icon: <AlignCenter className="h-3.5 w-3.5" /> },
+                    { align: 'right', icon: <AlignRight className="h-3.5 w-3.5" /> },
+                  ] as { align: TextAlign; icon: React.ReactNode }[]
+                ).map(({ align, icon }) => (
                   <button
                     key={align}
                     onClick={() => setTextAlign(align)}
@@ -304,7 +303,10 @@ export function PropertiesPanel() {
                   >
                     <svg width="18" height="4" viewBox="0 0 18 4">
                       <line
-                        x1="0" y1="2" x2="18" y2="2"
+                        x1="0"
+                        y1="2"
+                        x2="18"
+                        y2="2"
                         stroke="currentColor"
                         strokeWidth="2"
                         strokeDasharray={

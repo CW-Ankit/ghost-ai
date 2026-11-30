@@ -8,10 +8,7 @@ import {
   readVerifiedArtifact,
 } from '@/lib/api-auth'
 
-export async function GET(
-  req: NextRequest,
-  { params }: { params: Promise<{ specId: string }> }
-) {
+export async function GET(req: NextRequest, { params }: { params: Promise<{ specId: string }> }) {
   try {
     const { specId } = await params
     const { userId, convex } = await getOptionalConvex()

@@ -199,9 +199,7 @@ export const create = mutation({
 
     const trimmedName = args.name?.trim()
     const name =
-      trimmedName && trimmedName.length > 0
-        ? trimmedName
-        : template?.name || 'Untitled Project'
+      trimmedName && trimmedName.length > 0 ? trimmedName : template?.name || 'Untitled Project'
 
     const canvasSnapshot = template
       ? {
@@ -586,7 +584,9 @@ export const getByRoomId = query({
       ...project,
       role: access.role,
       isReadOnly: access.isReadOnly,
-      canManage: effectiveUser ? canManageProject(project, effectiveUser, verifiedContext?.userId) : false,
+      canManage: effectiveUser
+        ? canManageProject(project, effectiveUser, verifiedContext?.userId)
+        : false,
     }
   },
 })

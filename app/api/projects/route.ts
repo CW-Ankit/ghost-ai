@@ -42,7 +42,9 @@ export async function POST(request: Request) {
   }
 
   const resolvedRoomId =
-    typeof roomId === 'string' && roomId.trim().length > 0 ? roomId.trim() : `room-${crypto.randomUUID()}`
+    typeof roomId === 'string' && roomId.trim().length > 0
+      ? roomId.trim()
+      : `room-${crypto.randomUUID()}`
 
   try {
     const projectId = await authResult.ctx.convex.mutation(api.projects.create, {

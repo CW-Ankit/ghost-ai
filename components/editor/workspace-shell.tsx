@@ -71,10 +71,7 @@ function SaveStatusIndicator({ isReadOnly }: { isReadOnly?: boolean }) {
       size="sm"
       onClick={() => triggerSave()}
       disabled={saveStatus === 'saving'}
-      className={cn(
-        'px-2.5 text-xs',
-        saveStatus === 'unsaved' && 'ring-1 ring-state-warning/50'
-      )}
+      className={cn('px-2.5 text-xs', saveStatus === 'unsaved' && 'ring-1 ring-state-warning/50')}
       title="Save Canvas to Blob Storage & Database"
     >
       {saveStatus === 'saving' ? (

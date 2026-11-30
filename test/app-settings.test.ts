@@ -1,9 +1,5 @@
 import { describe, it, expect, beforeEach } from 'vitest'
-import {
-  DEFAULT_APP_SETTINGS,
-  getStoredSettings,
-  AppSettings,
-} from '@/hooks/use-app-settings'
+import { DEFAULT_APP_SETTINGS, getStoredSettings, AppSettings } from '@/hooks/use-app-settings'
 
 class MockLocalStorage {
   private store = new Map<string, string>()

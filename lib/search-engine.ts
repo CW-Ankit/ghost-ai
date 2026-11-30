@@ -90,10 +90,7 @@ const VALID_STATUS_MAP: Record<string, 'DRAFT' | 'REVIEW' | 'ARCHIVED'> = {
  * `tag:kafka`, `#kafka`, `pinned:true`) alongside free-text search tokens.
  */
 export function parseSearchQuery(raw: string): ParsedSearchQuery {
-  const tokens = raw
-    .trim()
-    .split(/\s+/)
-    .filter(Boolean)
+  const tokens = raw.trim().split(/\s+/).filter(Boolean)
 
   const parsed: ParsedSearchQuery = {
     raw,
@@ -166,9 +163,7 @@ export function damerauLevenshtein(a: string, b: string, maxDist = 2): number {
   if (lenA === 0) return lenB
   if (lenB === 0) return lenA
 
-  const dp: number[][] = Array.from({ length: lenA + 1 }, () =>
-    new Array<number>(lenB + 1).fill(0)
-  )
+  const dp: number[][] = Array.from({ length: lenA + 1 }, () => new Array<number>(lenB + 1).fill(0))
 
   for (let i = 0; i <= lenA; i++) dp[i][0] = i
   for (let j = 0; j <= lenB; j++) dp[0][j] = j
@@ -232,8 +227,7 @@ export function scoreTokenAgainstText(
   const words = lowerTarget.split(/[\s\-_/]+/).filter(Boolean)
   const exactIndex = lowerTarget.indexOf(token)
   if (exactIndex !== -1) {
-    const isWordStart =
-      exactIndex === 0 || /[\s\-_/]/.test(lowerTarget[exactIndex - 1] ?? '')
+    const isWordStart = exactIndex === 0 || /[\s\-_/]/.test(lowerTarget[exactIndex - 1] ?? '')
     return {
       score: isWordStart ? 78 : 56,
       ranges: [[exactIndex, exactIndex + token.length]],
@@ -366,7 +360,12 @@ export function searchProjects<T extends SearchableProject>(
       if (!hasAllShapes) continue
     }
 
-    const fields: Array<{ text: string; weight: number; isPrimary?: boolean; labelPrefix?: string }> = [
+    const fields: Array<{
+      text: string
+      weight: number
+      isPrimary?: boolean
+      labelPrefix?: string
+    }> = [
       { text: project.name, weight: 3.0, isPrimary: true },
       { text: project.roomId, weight: 1.2, labelPrefix: 'Room' },
       ...(project.tags ?? []).map((t) => ({
@@ -374,7 +373,9 @@ export function searchProjects<T extends SearchableProject>(
         weight: 2.2,
         labelPrefix: 'Tag',
       })),
-      ...(project.description ? [{ text: project.description, weight: 1.0, labelPrefix: 'About' }] : []),
+      ...(project.description
+        ? [{ text: project.description, weight: 1.0, labelPrefix: 'About' }]
+        : []),
       ...snapshotNodes
         .filter((n) => typeof n.label === 'string' && n.label.trim().length > 0)
         .map((n) => ({
@@ -473,11 +474,15 @@ export function searchTemplates(
 
   for (const template of templates) {
     if (parsed.colors.length > 0) {
-      const colors = new Set(template.nodes.map((n) => String(n.data.color || 'default').toLowerCase()))
+      const colors = new Set(
+        template.nodes.map((n) => String(n.data.color || 'default').toLowerCase())
+      )
       if (!parsed.colors.every((c) => colors.has(c))) continue
     }
     if (parsed.shapes.length > 0) {
-      const shapes = new Set(template.nodes.map((n) => String(n.data.shape || 'rectangle').toLowerCase()))
+      const shapes = new Set(
+        template.nodes.map((n) => String(n.data.shape || 'rectangle').toLowerCase())
+      )
       if (!parsed.shapes.every((s) => shapes.has(s))) continue
     }
 

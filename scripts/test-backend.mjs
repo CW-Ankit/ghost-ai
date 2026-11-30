@@ -226,7 +226,10 @@ async function main() {
         console.log('INFO  Minted temporary 5-minute Clerk session token for E2E checks.')
       }
     } catch (err) {
-      console.warn('WARN  Could not auto-mint Clerk token:', err instanceof Error ? err.message : err)
+      console.warn(
+        'WARN  Could not auto-mint Clerk token:',
+        err instanceof Error ? err.message : err
+      )
     }
   }
 
@@ -270,55 +273,64 @@ async function main() {
           return `name="${json.name}", role=${json.role}`
         })
 
-        await runCheck('PATCH /api/projects/[projectId] updates name, status, tags, publicAccess', async () => {
-          const { res, json } = await fetchJson(`/api/projects/${createdProjectId}`, {
-            method: 'PATCH',
-            headers: authHeaders(),
-            body: JSON.stringify({
-              name: 'API Verification Project v2',
-              status: 'REVIEW',
-              tags: ['api-test', 'convex'],
-              publicAccess: 'VIEW_ONLY',
-            }),
-          })
-          assert(res.status === 200 && json?.success, `Expected 200, got ${res.status}`)
-          return 'Updated metadata'
-        })
+        await runCheck(
+          'PATCH /api/projects/[projectId] updates name, status, tags, publicAccess',
+          async () => {
+            const { res, json } = await fetchJson(`/api/projects/${createdProjectId}`, {
+              method: 'PATCH',
+              headers: authHeaders(),
+              body: JSON.stringify({
+                name: 'API Verification Project v2',
+                status: 'REVIEW',
+                tags: ['api-test', 'convex'],
+                publicAccess: 'VIEW_ONLY',
+              }),
+            })
+            assert(res.status === 200 && json?.success, `Expected 200, got ${res.status}`)
+            return 'Updated metadata'
+          }
+        )
 
-        await runCheck('POST/GET/DELETE /api/projects/[projectId]/collaborators lifecycle', async () => {
-          const add = await fetchJson(`/api/projects/${createdProjectId}/collaborators`, {
-            method: 'POST',
-            headers: authHeaders(),
-            body: JSON.stringify({ email: COLLAB_EMAIL }),
-          })
-          assert(add.res.status === 201, `Invite expected 201, got ${add.res.status}`)
+        await runCheck(
+          'POST/GET/DELETE /api/projects/[projectId]/collaborators lifecycle',
+          async () => {
+            const add = await fetchJson(`/api/projects/${createdProjectId}/collaborators`, {
+              method: 'POST',
+              headers: authHeaders(),
+              body: JSON.stringify({ email: COLLAB_EMAIL }),
+            })
+            assert(add.res.status === 201, `Invite expected 201, got ${add.res.status}`)
 
-          const list = await fetchJson(`/api/projects/${createdProjectId}/collaborators`, {
-            headers: authHeaders(),
-          })
-          assert(list.res.status === 200 && Array.isArray(list.json), 'List collaborators failed')
-          assert(
-            list.json.some((c) => c.email === COLLAB_EMAIL.toLowerCase()),
-            'Invited collaborator missing from list'
-          )
+            const list = await fetchJson(`/api/projects/${createdProjectId}/collaborators`, {
+              headers: authHeaders(),
+            })
+            assert(list.res.status === 200 && Array.isArray(list.json), 'List collaborators failed')
+            assert(
+              list.json.some((c) => c.email === COLLAB_EMAIL.toLowerCase()),
+              'Invited collaborator missing from list'
+            )
 
-          const del = await fetchJson(
-            `/api/projects/${createdProjectId}/collaborators?email=${encodeURIComponent(COLLAB_EMAIL)}`,
-            { method: 'DELETE', headers: authHeaders() }
-          )
-          assert(del.res.status === 200, `Remove expected 200, got ${del.res.status}`)
-          return 'Invited, listed, and removed collaborator'
-        })
+            const del = await fetchJson(
+              `/api/projects/${createdProjectId}/collaborators?email=${encodeURIComponent(COLLAB_EMAIL)}`,
+              { method: 'DELETE', headers: authHeaders() }
+            )
+            assert(del.res.status === 200, `Remove expected 200, got ${del.res.status}`)
+            return 'Invited, listed, and removed collaborator'
+          }
+        )
 
-        await runCheck('POST /api/liveblocks-auth issues session token for authorized room', async () => {
-          const { res, json } = await fetchJson('/api/liveblocks-auth', {
-            method: 'POST',
-            headers: authHeaders(),
-            body: JSON.stringify({ room: createdRoomId }),
-          })
-          assert(res.status === 200 && json?.token, `Expected 200 token, got ${res.status}`)
-          return 'Issued Liveblocks JWT'
-        })
+        await runCheck(
+          'POST /api/liveblocks-auth issues session token for authorized room',
+          async () => {
+            const { res, json } = await fetchJson('/api/liveblocks-auth', {
+              method: 'POST',
+              headers: authHeaders(),
+              body: JSON.stringify({ room: createdRoomId }),
+            })
+            assert(res.status === 200 && json?.token, `Expected 200 token, got ${res.status}`)
+            return 'Issued Liveblocks JWT'
+          }
+        )
 
         await runCheck('POST & GET /api/canvas/save persists and loads canvas state', async () => {
           const save = await fetchJson('/api/canvas/save', {
@@ -352,22 +364,25 @@ async function main() {
           return 'Saved and reloaded 1 node'
         })
 
-        await runCheck('POST /api/ai/design generates architecture and creates taskRun', async () => {
-          const { res, json } = await fetchJson('/api/ai/design', {
-            method: 'POST',
-            headers: authHeaders(),
-            body: JSON.stringify({
-              projectId: createdProjectId,
-              prompt: 'Design a serverless SaaS backend with Postgres and Redis',
-            }),
-          })
-          assert(res.status === 200, `Expected 200, got ${res.status}: ${JSON.stringify(json)}`)
-          assert(Array.isArray(json?.nodes) && json.nodes.length > 0, 'No nodes returned')
-          generatedNodes = json.nodes
-          generatedEdges = json.edges || []
-          createdTaskRunId = json.taskRunId
-          return `nodes=${generatedNodes.length}, edges=${generatedEdges.length}`
-        })
+        await runCheck(
+          'POST /api/ai/design generates architecture and creates taskRun',
+          async () => {
+            const { res, json } = await fetchJson('/api/ai/design', {
+              method: 'POST',
+              headers: authHeaders(),
+              body: JSON.stringify({
+                projectId: createdProjectId,
+                prompt: 'Design a serverless SaaS backend with Postgres and Redis',
+              }),
+            })
+            assert(res.status === 200, `Expected 200, got ${res.status}: ${JSON.stringify(json)}`)
+            assert(Array.isArray(json?.nodes) && json.nodes.length > 0, 'No nodes returned')
+            generatedNodes = json.nodes
+            generatedEdges = json.edges || []
+            createdTaskRunId = json.taskRunId
+            return `nodes=${generatedNodes.length}, edges=${generatedEdges.length}`
+          }
+        )
 
         if (createdTaskRunId) {
           await runCheck('GET /api/task-runs/[taskRunId] retrieves completed run', async () => {
@@ -381,37 +396,43 @@ async function main() {
         }
 
         if (generatedNodes.length > 0) {
-          await runCheck('POST /api/ai/spec generates and stores technical specification', async () => {
-            const { res, json } = await fetchJson('/api/ai/spec', {
-              method: 'POST',
-              headers: authHeaders(),
-              body: JSON.stringify({
-                projectId: createdProjectId,
-                nodes: generatedNodes,
-                edges: generatedEdges,
-              }),
-            })
-            assert(res.status === 201, `Expected 201, got ${res.status}: ${JSON.stringify(json)}`)
-            assert(json?.specId && json?.markdown, 'Missing specId or markdown')
-            createdSpecId = json.specId
-            return `specId=${createdSpecId}`
-          })
+          await runCheck(
+            'POST /api/ai/spec generates and stores technical specification',
+            async () => {
+              const { res, json } = await fetchJson('/api/ai/spec', {
+                method: 'POST',
+                headers: authHeaders(),
+                body: JSON.stringify({
+                  projectId: createdProjectId,
+                  nodes: generatedNodes,
+                  edges: generatedEdges,
+                }),
+              })
+              assert(res.status === 201, `Expected 201, got ${res.status}: ${JSON.stringify(json)}`)
+              assert(json?.specId && json?.markdown, 'Missing specId or markdown')
+              createdSpecId = json.specId
+              return `specId=${createdSpecId}`
+            }
+          )
         }
 
         if (createdSpecId) {
-          await runCheck('GET /api/projects/[projectId]/specs/[specId]/download returns .md attachment', async () => {
-            const { res, text } = await fetchJson(
-              `/api/projects/${createdProjectId}/specs/${createdSpecId}/download`,
-              { headers: authHeaders() }
-            )
-            assert(res.status === 200, `Expected 200, got ${res.status}`)
-            assert(
-              res.headers.get('content-disposition')?.includes('attachment'),
-              'Missing attachment header'
-            )
-            assert(text.includes('# '), 'Response body is not Markdown')
-            return `${text.length} bytes`
-          })
+          await runCheck(
+            'GET /api/projects/[projectId]/specs/[specId]/download returns .md attachment',
+            async () => {
+              const { res, text } = await fetchJson(
+                `/api/projects/${createdProjectId}/specs/${createdSpecId}/download`,
+                { headers: authHeaders() }
+              )
+              assert(res.status === 200, `Expected 200, got ${res.status}`)
+              assert(
+                res.headers.get('content-disposition')?.includes('attachment'),
+                'Missing attachment header'
+              )
+              assert(text.includes('# '), 'Response body is not Markdown')
+              return `${text.length} bytes`
+            }
+          )
 
           await runCheck('DELETE /api/specs/[specId] removes specification', async () => {
             const { res } = await fetchJson(`/api/specs/${createdSpecId}`, {
@@ -423,14 +444,17 @@ async function main() {
           })
         }
 
-        await runCheck('DELETE /api/projects/[projectId] cascade-deletes test project', async () => {
-          const { res } = await fetchJson(`/api/projects/${createdProjectId}`, {
-            method: 'DELETE',
-            headers: authHeaders(),
-          })
-          assert(res.status === 200, `Expected 200, got ${res.status}`)
-          return 'Cleaned up project'
-        })
+        await runCheck(
+          'DELETE /api/projects/[projectId] cascade-deletes test project',
+          async () => {
+            const { res } = await fetchJson(`/api/projects/${createdProjectId}`, {
+              method: 'DELETE',
+              headers: authHeaders(),
+            })
+            assert(res.status === 200, `Expected 200, got ${res.status}`)
+            return 'Cleaned up project'
+          }
+        )
       }
     } finally {
       if (mintedSessionId) {

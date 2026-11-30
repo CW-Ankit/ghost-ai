@@ -43,7 +43,10 @@ interface NodeBox {
   cy: number
 }
 
-function getHandleAnchor(box: NodeBox, handle?: string): { x: number; y: number; dir: 'top' | 'right' | 'bottom' | 'left' } {
+function getHandleAnchor(
+  box: NodeBox,
+  handle?: string
+): { x: number; y: number; dir: 'top' | 'right' | 'bottom' | 'left' } {
   if (handle?.startsWith('top')) return { x: box.cx, y: box.y, dir: 'top' }
   if (handle?.startsWith('right')) return { x: box.x + box.w, y: box.cy, dir: 'right' }
   if (handle?.startsWith('bottom')) return { x: box.cx, y: box.y + box.h, dir: 'bottom' }
@@ -168,7 +171,8 @@ function DiagramSvg({ template, detailed = false, svgIdPrefix }: DiagramSvgProps
     const shape = (node.data?.shape || 'rectangle') as NodeShape
     const rawLabel = node.data?.label || ''
     const maxChars = detailed ? 26 : 19
-    const displayLabel = rawLabel.length > maxChars ? `${rawLabel.slice(0, maxChars - 1)}…` : rawLabel
+    const displayLabel =
+      rawLabel.length > maxChars ? `${rawLabel.slice(0, maxChars - 1)}…` : rawLabel
     const fontSize = detailed ? '12' : '11'
 
     const commonStroke = 'rgba(255, 255, 255, 0.14)'
@@ -618,7 +622,9 @@ function InteractiveTemplatePreview({ template }: { template: CanvasTemplate }) 
       {/* Concise Architecture Overview Footer */}
       <div className="shrink-0 flex flex-col sm:flex-row sm:items-center justify-between gap-3 px-1 pt-1">
         <div className="space-y-1.5 min-w-0">
-          <p className="text-xs text-text-secondary leading-relaxed">{template.useCase || template.description}</p>
+          <p className="text-xs text-text-secondary leading-relaxed">
+            {template.useCase || template.description}
+          </p>
           {template.tags && template.tags.length > 0 && (
             <div className="flex flex-wrap gap-1.5">
               {template.tags.map((tag) => (
@@ -669,8 +675,7 @@ export function StarterTemplatesModal({
   const isLoading = dbTemplates === undefined
 
   const activePending =
-    pendingTemplate ??
-    (open && mode === 'apply' && hasExistingNodes ? initialTemplate : null)
+    pendingTemplate ?? (open && mode === 'apply' && hasExistingNodes ? initialTemplate : null)
 
   // Capture Ctrl/Cmd+K or "/" while modal is open so search expands in-place
   useEffect(() => {
@@ -678,9 +683,7 @@ export function StarterTemplatesModal({
     const handleKeyDown = (event: KeyboardEvent) => {
       const target = event.target as HTMLElement | null
       const isInput =
-        target?.tagName === 'INPUT' ||
-        target?.tagName === 'TEXTAREA' ||
-        target?.isContentEditable
+        target?.tagName === 'INPUT' || target?.tagName === 'TEXTAREA' || target?.isContentEditable
 
       const isModK = (event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k'
       const isSlash = event.key === '/' && !isInput
@@ -801,7 +804,8 @@ export function StarterTemplatesModal({
                         {previewTemplate.name}
                       </DialogTitle>
                       <span className="text-[10px] uppercase tracking-wider px-2 py-0.5 rounded-md bg-white/[0.04] text-text-muted border border-white/[0.08] shrink-0">
-                        {COMPLEXITY_LABELS[previewTemplate.complexity] || previewTemplate.complexity}
+                        {COMPLEXITY_LABELS[previewTemplate.complexity] ||
+                          previewTemplate.complexity}
                       </span>
                       <span className="text-[11px] px-2 py-0.5 rounded-md bg-[#12303b]/60 text-[#8ee0ea] border border-[#7ecbd4]/25 shrink-0">
                         {previewTemplate.category}
@@ -922,7 +926,11 @@ export function StarterTemplatesModal({
               </DialogHeader>
 
               {/* Category Filter Strip with Custom Scrollbar */}
-              <GhostScrollArea orientation="horizontal" className="shrink-0" viewportClassName="pb-2">
+              <GhostScrollArea
+                orientation="horizontal"
+                className="shrink-0"
+                viewportClassName="pb-2"
+              >
                 <div className="flex items-center gap-1.5 w-max">
                   {categories.map((cat) => (
                     <EditorButton
@@ -1041,17 +1049,16 @@ export function StarterTemplatesModal({
       </Dialog>
 
       {/* Confirmation Dialog for Overwriting */}
-      <Dialog
-        open={Boolean(activePending)}
-        onOpenChange={(isOpen) => !isOpen && dismissPending()}
-      >
+      <Dialog open={Boolean(activePending)} onOpenChange={(isOpen) => !isOpen && dismissPending()}>
         <DialogContent showCloseButton className="sm:max-w-[440px]">
           <DialogHeader className="flex-row items-center gap-3 pr-8">
             <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-amber-500/10 text-amber-400 ring-1 ring-amber-500/20">
               <AlertTriangle className="h-5 w-5" />
             </div>
             <div>
-              <DialogTitle className="text-base font-semibold">Wipe the Current Canvas?</DialogTitle>
+              <DialogTitle className="text-base font-semibold">
+                Wipe the Current Canvas?
+              </DialogTitle>
               <DialogDescription className="text-text-muted text-xs mt-1">
                 Dropping in &quot;{activePending?.name}&quot; clears whatever&apos;s on the board
                 right now. Sure you want a fresh slate?
@@ -1059,18 +1066,10 @@ export function StarterTemplatesModal({
             </div>
           </DialogHeader>
           <DialogFooter>
-            <EditorButton
-              tone="socket"
-              size="md"
-              onClick={dismissPending}
-            >
+            <EditorButton tone="socket" size="md" onClick={dismissPending}>
               Never Mind
             </EditorButton>
-            <EditorButton
-              tone="destructive"
-              size="md"
-              onClick={confirmApply}
-            >
+            <EditorButton tone="destructive" size="md" onClick={confirmApply}>
               Yep, Replace It
             </EditorButton>
           </DialogFooter>

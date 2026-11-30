@@ -3,14 +3,7 @@
 import React, { useEffect, useId, useMemo, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { useQuery } from 'convex/react'
-import {
-  Command,
-  FileText,
-  LayoutTemplate,
-  Search,
-  Sparkles,
-  X,
-} from 'lucide-react'
+import { Command, FileText, LayoutTemplate, Search, Sparkles, X } from 'lucide-react'
 import { api } from '@/convex/_generated/api'
 import type { CanvasTemplate } from '@/lib/templates'
 import { CanvasPreview } from '@/components/editor/project-dashboard/canvas-preview'
@@ -119,10 +112,7 @@ export function SearchCommandBar({
     return [...projectsData.owned, ...projectsData.shared] as SearchableProject[]
   }, [projectsData])
 
-  const allTemplates = useMemo(
-    () => (dbTemplates ?? []) as CanvasTemplate[],
-    [dbTemplates]
-  )
+  const allTemplates = useMemo(() => (dbTemplates ?? []) as CanvasTemplate[], [dbTemplates])
 
   useEffect(() => {
     const frame = requestAnimationFrame(() => {
@@ -448,9 +438,7 @@ export function SearchCommandBar({
                               {hit.node.data?.shape}
                             </span>
                           </span>
-                          <span className="text-[11px] text-text-muted shrink-0">
-                            Jump to node
-                          </span>
+                          <span className="text-[11px] text-text-muted shrink-0">Jump to node</span>
                         </button>
                       )
                     })}
@@ -499,10 +487,7 @@ export function SearchCommandBar({
                             </div>
                             <div className="min-w-0">
                               <div className="text-xs font-medium text-text-primary truncate">
-                                <HighlightedText
-                                  text={hit.project.name}
-                                  ranges={hit.nameMatches}
-                                />
+                                <HighlightedText text={hit.project.name} ranges={hit.nameMatches} />
                               </div>
                               <div className="text-[10px] text-text-muted truncate">
                                 {hit.matchHint || `ghost.ai/${hit.project.roomId}`}
@@ -550,10 +535,7 @@ export function SearchCommandBar({
                           <span className="flex items-center gap-2.5 min-w-0">
                             <LayoutTemplate className="h-4 w-4 text-[#7ecbd4] shrink-0" />
                             <span className="text-xs font-medium text-text-primary truncate">
-                              <HighlightedText
-                                text={hit.template.name}
-                                ranges={hit.nameMatches}
-                              />
+                              <HighlightedText text={hit.template.name} ranges={hit.nameMatches} />
                             </span>
                             <span className="text-[10px] text-text-muted truncate hidden sm:inline">
                               {hit.template.category}
@@ -600,10 +582,7 @@ export function SearchCommandBar({
                           <span className="flex items-center gap-2.5 min-w-0">
                             <Sparkles className="h-3.5 w-3.5 text-accent-ai-text shrink-0" />
                             <span className="text-xs font-medium text-text-primary truncate">
-                              <HighlightedText
-                                text={hit.action.label}
-                                ranges={hit.labelMatches}
-                              />
+                              <HighlightedText text={hit.action.label} ranges={hit.labelMatches} />
                             </span>
                             <span className="text-[11px] text-text-muted truncate hidden sm:inline">
                               {hit.action.description}

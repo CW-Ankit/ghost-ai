@@ -4,14 +4,7 @@ import React, { useEffect, useId, useMemo, useState } from 'react'
 import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
 import { AuthenticateWithRedirectCallback, useClerk, useSignIn, useSignUp } from '@clerk/nextjs'
-import {
-  AlertCircle,
-  Check,
-  Eye,
-  EyeOff,
-  Loader2,
-  Pencil,
-} from 'lucide-react'
+import { AlertCircle, Check, Eye, EyeOff, Loader2, Pencil } from 'lucide-react'
 import { EditorButton } from '@/components/editor/editor-button'
 import { cn } from '@/lib/utils'
 import {
@@ -56,7 +49,8 @@ function useEnabledOAuthStrategies(): GhostOAuthStrategy[] {
   const clerk = useClerk()
   const rawClerk = clerk as unknown as ClerkEnvShape
   return useMemo(() => {
-    const strategies = rawClerk.__unstable__environment?.userSettings?.authenticatableSocialStrategies
+    const strategies =
+      rawClerk.__unstable__environment?.userSettings?.authenticatableSocialStrategies
     if (Array.isArray(strategies)) {
       return strategies.filter((s): s is GhostOAuthStrategy => s in OAUTH_PROVIDER_META)
     }
@@ -128,13 +122,7 @@ function AuthCardShell({
   )
 }
 
-function IdentifierSummaryChip({
-  value,
-  onEdit,
-}: {
-  value: string
-  onEdit: () => void
-}) {
+function IdentifierSummaryChip({ value, onEdit }: { value: string; onEdit: () => void }) {
   return (
     <div className="flex items-center justify-between gap-2 rounded-xl bg-white/[0.04] border border-white/[0.07] px-3 py-2 text-xs">
       <span className="truncate font-medium text-text-secondary">{value}</span>
@@ -228,12 +216,7 @@ function OAuthButtonRow({
   )
 }
 
-type SignInStep =
-  | 'identifier'
-  | 'password'
-  | 'email_code_verify'
-  | 'second_factor'
-  | 'forgot_reset'
+type SignInStep = 'identifier' | 'password' | 'email_code_verify' | 'second_factor' | 'forgot_reset'
 
 export function GhostSignIn() {
   const pathname = usePathname()
@@ -511,10 +494,7 @@ export function GhostSignIn() {
           <form onSubmit={handleIdentifierSubmit} className="space-y-4">
             <div className="space-y-1.5">
               <div className="flex items-center justify-between gap-2">
-                <label
-                  htmlFor={identifierId}
-                  className="text-xs font-medium text-text-secondary"
-                >
+                <label htmlFor={identifierId} className="text-xs font-medium text-text-secondary">
                   Email or username
                 </label>
                 {usedEmailFlowLast && <LastUsedBadge />}
@@ -558,10 +538,7 @@ export function GhostSignIn() {
             <div className="space-y-1.5">
               <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
-                  <label
-                    htmlFor={passwordId}
-                    className="text-xs font-medium text-text-secondary"
-                  >
+                  <label htmlFor={passwordId} className="text-xs font-medium text-text-secondary">
                     Password
                   </label>
                   {lastStrategy === 'password' && <LastUsedBadge />}
@@ -911,7 +888,9 @@ export function GhostSignUp() {
     setLocalError(null)
 
     if (!strength.hasMinLength || strength.score < 2) {
-      setLocalError('Choose a stronger password (at least 8 characters with mixed letters or numbers).')
+      setLocalError(
+        'Choose a stronger password (at least 8 characters with mixed letters or numbers).'
+      )
       return
     }
     if (password !== confirmPassword) {
@@ -942,7 +921,11 @@ export function GhostSignUp() {
     })
 
     // Fallback if Clerk dashboard does not have the username attribute enabled
-    if (res.error && cleanUsername && extractClerkError(res.error).toLowerCase().includes('username')) {
+    if (
+      res.error &&
+      cleanUsername &&
+      extractClerkError(res.error).toLowerCase().includes('username')
+    ) {
       res = await signUp.password({
         emailAddress: email.trim(),
         password,
@@ -1176,9 +1159,7 @@ export function GhostSignUp() {
                 >
                   Confirm password
                 </label>
-                {passwordsMatch && (
-                  <span className="text-[11px] text-state-success">Match</span>
-                )}
+                {passwordsMatch && <span className="text-[11px] text-state-success">Match</span>}
                 {passwordsMismatch && (
                   <span className="text-[11px] text-state-error">Does not match</span>
                 )}
@@ -1203,10 +1184,16 @@ export function GhostSignUp() {
                 <button
                   type="button"
                   onClick={() => setShowConfirmPassword((v) => !v)}
-                  aria-label={showConfirmPassword ? 'Hide confirm password' : 'Show confirm password'}
+                  aria-label={
+                    showConfirmPassword ? 'Hide confirm password' : 'Show confirm password'
+                  }
                   className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-text-muted hover:text-text-primary cursor-pointer"
                 >
-                  {showConfirmPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                  {showConfirmPassword ? (
+                    <EyeOff className="h-4 w-4" />
+                  ) : (
+                    <Eye className="h-4 w-4" />
+                  )}
                 </button>
               </div>
             </div>
@@ -1278,7 +1265,9 @@ export function GhostSignUp() {
               type="submit"
               tone="primary"
               size="lg"
-              disabled={busy || !signUp || !fullName.trim() || (usernameRequired && !username.trim())}
+              disabled={
+                busy || !signUp || !fullName.trim() || (usernameRequired && !username.trim())
+              }
               className="w-full"
             >
               {busy && <Loader2 className="h-4 w-4 animate-spin" />}

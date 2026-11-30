@@ -17,8 +17,7 @@ const editorButtonVariants = cva(
           'bg-[linear-gradient(180deg,#2d2c36_0%,#1b1a21_100%)] text-text-primary shadow-[inset_0_1px_0_rgba(255,255,255,0.14),0_8px_18px_-6px_rgba(0,0,0,0.85)] hover:bg-[linear-gradient(180deg,#353440_0%,#222129_100%)]',
         socket:
           'bg-[linear-gradient(180deg,#2a2a33_0%,#16161c_100%)] text-text-secondary shadow-[inset_0_1px_0_rgba(255,255,255,0.15),0_6px_14px_-4px_rgba(0,0,0,0.85)] hover:bg-[linear-gradient(180deg,#343440_0%,#1e1e26_100%)] hover:text-text-primary',
-        ai:
-          'bg-[linear-gradient(180deg,#7c71ff_0%,#6457f9_100%)] font-semibold text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.34),0_8px_20px_-6px_rgba(100,87,249,0.45)] hover:brightness-110',
+        ai: 'bg-[linear-gradient(180deg,#7c71ff_0%,#6457f9_100%)] font-semibold text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.34),0_8px_20px_-6px_rgba(100,87,249,0.45)] hover:brightness-110',
         aiSoft:
           'bg-[linear-gradient(180deg,rgba(100,87,249,0.28)_0%,rgba(100,87,249,0.14)_100%)] text-accent-ai-text shadow-[inset_0_1px_0_rgba(139,130,255,0.35),0_6px_16px_-6px_rgba(100,87,249,0.35)] hover:brightness-110',
         destructive:

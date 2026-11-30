@@ -8,7 +8,10 @@ import { cn } from '@/lib/utils'
  * Normalizes any Clerk v7 error shape (ClerkError, Errors<T>, ClerkAPIResponseError, or Error)
  * into a concise, human-readable message for Ghost AI forms and dialogs.
  */
-export function extractClerkError(err: unknown, fallback = 'Something went wrong. Please try again.'): string {
+export function extractClerkError(
+  err: unknown,
+  fallback = 'Something went wrong. Please try again.'
+): string {
   if (!err) return fallback
   if (typeof err === 'string') return err
 
@@ -131,11 +134,7 @@ export function GhostAvatar({
         className
       )}
     >
-      {isOrg && !name ? (
-        <Building2 className="h-3.5 w-3.5" />
-      ) : (
-        getInitials(name)
-      )}
+      {isOrg && !name ? <Building2 className="h-3.5 w-3.5" /> : getInitials(name)}
     </div>
   )
 }
@@ -144,11 +143,7 @@ export const ghostAuthInputClass =
   'w-full rounded-xl bg-bg-base/85 border border-white/[0.09] px-3.5 h-10 text-sm text-text-primary placeholder:text-text-faint outline-none transition-colors focus:border-accent-primary/65 focus:ring-2 focus:ring-accent-primary/20 disabled:opacity-50'
 
 export type GhostOAuthStrategy =
-  | 'oauth_google'
-  | 'oauth_github'
-  | 'oauth_discord'
-  | 'oauth_apple'
-  | 'oauth_microsoft'
+  'oauth_google' | 'oauth_github' | 'oauth_discord' | 'oauth_apple' | 'oauth_microsoft'
 
 export const OAUTH_PROVIDER_META: Record<
   GhostOAuthStrategy,

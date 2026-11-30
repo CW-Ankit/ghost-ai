@@ -33,7 +33,12 @@ export default function GlobalError({
           </h1>
 
           <p className="text-xs text-text-secondary leading-relaxed mb-6">
-            Looks like <strong>Brave Shields</strong>, <strong>uBlock Origin</strong>, or a privacy extension is blocking Clerk&apos;s auth script (<code className="font-mono text-accent-primary bg-bg-elevated px-1.5 py-0.5 rounded text-[11px]">*.clerk.accounts.dev</code>).
+            Looks like <strong>Brave Shields</strong>, <strong>uBlock Origin</strong>, or a privacy
+            extension is blocking Clerk&apos;s auth script (
+            <code className="font-mono text-accent-primary bg-bg-elevated px-1.5 py-0.5 rounded text-[11px]">
+              *.clerk.accounts.dev
+            </code>
+            ).
           </p>
 
           <div className="w-full bg-bg-elevated/70 border border-border-subtle rounded-2xl p-4 text-left text-xs space-y-2.5 mb-6 text-text-secondary">
@@ -42,10 +47,12 @@ export default function GlobalError({
             </div>
             <ol className="list-decimal pl-4 space-y-1.5 text-[11.5px] leading-relaxed text-text-muted">
               <li>
-                Click the <strong className="text-text-primary">Brave Shields (lion icon)</strong> or ad-blocker icon in your browser address bar.
+                Click the <strong className="text-text-primary">Brave Shields (lion icon)</strong>{' '}
+                or ad-blocker icon in your browser address bar.
               </li>
               <li>
-                Toggle Shields <strong className="text-state-warning">OFF</strong> for <span className="font-mono text-text-primary">localhost:3000</span>.
+                Toggle Shields <strong className="text-state-warning">OFF</strong> for{' '}
+                <span className="font-mono text-text-primary">localhost:3000</span>.
               </li>
               <li>Click the button below to reload the page.</li>
             </ol>

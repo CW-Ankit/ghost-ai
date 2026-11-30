@@ -96,9 +96,7 @@ export function ProjectSidebar({
     })
   }
 
-  const allProjects = projects
-    ? ([...projects.owned, ...projects.shared] as ProjectWithMeta[])
-    : []
+  const allProjects = projects ? ([...projects.owned, ...projects.shared] as ProjectWithMeta[]) : []
   const pinnedProjects = filterAndSortProjects(allProjects).filter((p) => p.isPinned)
   const primaryProjects = projects
     ? filterAndSortProjects(projects.owned as ProjectWithMeta[]).filter((p) => !p.isPinned)
@@ -132,10 +130,7 @@ export function ProjectSidebar({
       >
         <span className="font-medium truncate flex items-center gap-2 min-w-0">
           <FileText
-            className={cn(
-              'h-3.5 w-3.5 shrink-0',
-              isActive ? 'text-[#7ecbd4]' : 'text-text-muted'
-            )}
+            className={cn('h-3.5 w-3.5 shrink-0', isActive ? 'text-[#7ecbd4]' : 'text-text-muted')}
           />
           <span className="truncate">{project.name}</span>
           {(project.activeUsers ?? 0) > 0 && (

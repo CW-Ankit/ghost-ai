@@ -12,7 +12,9 @@ export function AccessDenied() {
         <div className="h-16 w-16 bg-accent-primary-dim rounded-full flex items-center justify-center text-brand mb-2">
           <Lock className="h-8 w-8" />
         </div>
-        <h1 className="text-2xl font-semibold text-text-primary">Whoa there — this room is locked.</h1>
+        <h1 className="text-2xl font-semibold text-text-primary">
+          Whoa there — this room is locked.
+        </h1>
         <p className="text-text-secondary">
           Looks like you don&apos;t have the keys to this workspace, or it vanished into thin air.
         </p>

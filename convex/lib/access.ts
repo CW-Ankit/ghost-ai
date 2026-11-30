@@ -73,10 +73,7 @@ export function isOwnerIdentity(
     }
   }
   if (fallbackUserId) {
-    if (
-      project.ownerId === fallbackUserId ||
-      project.ownerId.endsWith(`|${fallbackUserId}`)
-    ) {
+    if (project.ownerId === fallbackUserId || project.ownerId.endsWith(`|${fallbackUserId}`)) {
       return true
     }
   }

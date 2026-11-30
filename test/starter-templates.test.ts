@@ -2,11 +2,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { describe, it, expect } from 'vitest'
 import { NODE_SHAPES, NODE_COLORS } from '@/types/canvas'
-import {
-  findOverlappingNodes,
-  validateTemplatePayload,
-  type CanvasTemplate,
-} from '@/lib/templates'
+import { findOverlappingNodes, validateTemplatePayload, type CanvasTemplate } from '@/lib/templates'
 
 const TEMPLATES_DIR = path.resolve(process.cwd(), 'templates')
 

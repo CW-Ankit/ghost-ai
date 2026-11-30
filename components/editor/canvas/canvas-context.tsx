@@ -17,11 +17,7 @@ export function CanvasContextProvider({
   isReadOnly: boolean
   children: React.ReactNode
 }) {
-  return (
-    <CanvasContext.Provider value={{ isReadOnly }}>
-      {children}
-    </CanvasContext.Provider>
-  )
+  return <CanvasContext.Provider value={{ isReadOnly }}>{children}</CanvasContext.Provider>
 }
 
 export function useCanvasContext() {

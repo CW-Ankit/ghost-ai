@@ -33,9 +33,7 @@ export function CanvasToolProvider({ children }: { children: React.ReactNode }) 
       const target = e.target as HTMLElement | null
       if (!target) return
       const isEditing =
-        target.tagName === 'INPUT' ||
-        target.tagName === 'TEXTAREA' ||
-        target.isContentEditable
+        target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable
       if (isEditing) return
       if (e.ctrlKey || e.metaKey || e.altKey) return
 

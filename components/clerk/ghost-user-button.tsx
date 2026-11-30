@@ -67,7 +67,11 @@ export function GhostUserButton({ variant = 'header', className }: GhostUserButt
   }
 
   const displayName =
-    user.fullName || user.firstName || user.username || user.primaryEmailAddress?.emailAddress || 'User'
+    user.fullName ||
+    user.firstName ||
+    user.username ||
+    user.primaryEmailAddress?.emailAddress ||
+    'User'
   const shortName = user.firstName || user.username || displayName.split(' ')[0]
   const email = user.primaryEmailAddress?.emailAddress || ''
 
@@ -173,12 +177,8 @@ export function GhostUserButton({ variant = 'header', className }: GhostUserButt
               shape="circle"
             />
             <div className="min-w-0 flex-1">
-              <div className="text-xs font-semibold text-text-primary truncate">
-                {displayName}
-              </div>
-              {email && (
-                <div className="text-[11px] text-text-muted truncate">{email}</div>
-              )}
+              <div className="text-xs font-semibold text-text-primary truncate">{displayName}</div>
+              {email && <div className="text-[11px] text-text-muted truncate">{email}</div>}
               <div className="mt-1 flex items-center gap-1.5 text-[10px] text-[#7ecbd4] truncate">
                 <span className="h-1.5 w-1.5 rounded-full bg-[#7ecbd4] shrink-0" />
                 <span className="truncate">
@@ -266,10 +266,7 @@ export function GhostUserButton({ variant = 'header', className }: GhostUserButt
         initialTab={accountTab}
       />
 
-      <GhostOrgProfileDialog
-        open={orgDialogOpen}
-        onOpenChange={setOrgDialogOpen}
-      />
+      <GhostOrgProfileDialog open={orgDialogOpen} onOpenChange={setOrgDialogOpen} />
     </div>
   )
 }
