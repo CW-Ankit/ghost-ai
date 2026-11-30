@@ -12,6 +12,7 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog'
 import { EditorButton } from './editor-button'
+import { GhostScrollArea } from './ghost-scroll-area'
 import { Input } from '@/components/ui/input'
 import { useProjectActions } from '../../hooks/use-project-actions'
 import type { CanvasTemplate } from '@/lib/templates'
@@ -109,43 +110,45 @@ export function ProjectDialogsComponent({ state }: ProjectDialogsProps) {
                 )}
               </div>
 
-              <div className="max-h-44 overflow-y-auto pr-1 grid grid-cols-1 sm:grid-cols-2 gap-1.5">
-                <button
-                  type="button"
-                  onClick={() => setSelectedTemplateSlug('')}
-                  className={cn(
-                    'flex flex-col items-start text-left p-2.5 rounded-xl border transition-all cursor-pointer',
-                    !selectedTemplateSlug
-                      ? 'bg-[#12303b]/60 border-[#7ecbd4]/45 text-text-primary'
-                      : 'bg-white/[0.03] border-white/[0.07] text-text-secondary hover:bg-white/[0.05]'
-                  )}
-                >
-                  <span className="text-xs font-medium">Blank Canvas</span>
-                  <span className="text-[11px] text-text-muted mt-0.5">Start from scratch</span>
-                </button>
+              <GhostScrollArea orientation="vertical" className="h-44" viewportClassName="pr-2.5">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => setSelectedTemplateSlug('')}
+                    className={cn(
+                      'flex flex-col items-start text-left p-2.5 rounded-xl border transition-all cursor-pointer',
+                      !selectedTemplateSlug
+                        ? 'bg-[#12303b]/60 border-[#7ecbd4]/45 text-text-primary'
+                        : 'bg-white/[0.03] border-white/[0.07] text-text-secondary hover:bg-white/[0.05]'
+                    )}
+                  >
+                    <span className="text-xs font-medium">Blank Canvas</span>
+                    <span className="text-[11px] text-text-muted mt-0.5">Start from scratch</span>
+                  </button>
 
-                {templates.map((tpl) => {
-                  const isActive = selectedTemplateSlug === tpl.slug
-                  return (
-                    <button
-                      key={tpl.slug}
-                      type="button"
-                      onClick={() => setSelectedTemplateSlug(tpl.slug)}
-                      className={cn(
-                        'flex flex-col items-start text-left p-2.5 rounded-xl border transition-all cursor-pointer',
-                        isActive
-                          ? 'bg-[#12303b]/60 border-[#7ecbd4]/45 text-text-primary'
-                          : 'bg-white/[0.03] border-white/[0.07] text-text-secondary hover:bg-white/[0.05]'
-                      )}
-                    >
-                      <span className="text-xs font-medium truncate w-full">{tpl.name}</span>
-                      <span className="text-[11px] text-text-muted mt-0.5 truncate w-full">
-                        {tpl.category} · {tpl.nodes.length} nodes
-                      </span>
-                    </button>
-                  )
-                })}
-              </div>
+                  {templates.map((tpl) => {
+                    const isActive = selectedTemplateSlug === tpl.slug
+                    return (
+                      <button
+                        key={tpl.slug}
+                        type="button"
+                        onClick={() => setSelectedTemplateSlug(tpl.slug)}
+                        className={cn(
+                          'flex flex-col items-start text-left p-2.5 rounded-xl border transition-all cursor-pointer',
+                          isActive
+                            ? 'bg-[#12303b]/60 border-[#7ecbd4]/45 text-text-primary'
+                            : 'bg-white/[0.03] border-white/[0.07] text-text-secondary hover:bg-white/[0.05]'
+                        )}
+                      >
+                        <span className="text-xs font-medium truncate w-full">{tpl.name}</span>
+                        <span className="text-[11px] text-text-muted mt-0.5 truncate w-full">
+                          {tpl.category}
+                        </span>
+                      </button>
+                    )
+                  })}
+                </div>
+              </GhostScrollArea>
             </div>
 
             <div className="space-y-1.5">

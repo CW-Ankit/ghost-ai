@@ -304,10 +304,11 @@ function WorkspaceShellInner({ children }: WorkspaceShellProps) {
     [isReadOnly, project, actions, router]
   )
 
+  const projectName = project?.name
   const handleExportPng = useCallback(async () => {
     setExportLoading(true)
     try {
-      await exportCanvasToPng(`${project?.name || 'canvas'}.png`)
+      await exportCanvasToPng(`${projectName || 'canvas'}.png`)
       toast.success('PNG exported')
     } catch (err) {
       console.error(err)
@@ -315,7 +316,7 @@ function WorkspaceShellInner({ children }: WorkspaceShellProps) {
     } finally {
       setExportLoading(false)
     }
-  }, [project?.name])
+  }, [projectName])
 
   if (!roomId) {
     return (

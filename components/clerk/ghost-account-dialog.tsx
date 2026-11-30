@@ -1351,7 +1351,7 @@ export function GhostAccountDialog({
                         Include Ghost AI Watermark
                       </div>
                       <div className="text-[11px] text-text-muted mt-0.5">
-                        Adds a discrete "Designed with Ghost AI" badge to exported PNGs.
+                        Adds a discrete &quot;Designed with Ghost AI&quot; badge to exported PNGs.
                       </div>
                     </div>
                     <label className="relative inline-flex items-center cursor-pointer">
