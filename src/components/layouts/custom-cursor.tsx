@@ -356,13 +356,13 @@ export const CustomCursor: React.FC<CustomCursorProps> = ({
     let lastResolvedFill = '#ffffff'
     let lastResolvedStroke = 'rgba(8, 8, 9, 0.72)'
 
-    // Responsive, silky physics: ultra-crisp tracking on the canvas so tool
-    // tips & hotspots align 1:1 with drawing/handles; gentle springy glide on UI.
+    // True 1:1 zero-lag tracking inside the canvas so drawing, dragging, and
+    // connecting handles stay pixel-exact; gentle springy glide on surrounding UI.
     const UI_POS_SMOOTH = reducedMotion ? 1 : 0.45
-    const CANVAS_POS_SMOOTH = reducedMotion ? 1 : 0.92
+    const CANVAS_POS_SMOOTH = 1
     const ROT_SMOOTH = reducedMotion ? 1 : 0.16
     const SCALE_SMOOTH = reducedMotion ? 1 : 0.22
-    const HOTSPOT_SMOOTH = reducedMotion ? 1 : 0.35
+    const HOTSPOT_SMOOTH = reducedMotion ? 1 : 0.45
     const VELOCITY_SMOOTHING = 0.25
     const VELOCITY_DECAY = 0.84
 

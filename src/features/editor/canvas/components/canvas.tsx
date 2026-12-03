@@ -793,8 +793,16 @@ function CanvasInner({ projectId }: { projectId: string }) {
         )}
         {settings.showMinimap && (
           <MiniMap
-            className="bg-bg-surface border border-border-default rounded-xl"
+            pannable
+            zoomable
+            className="!bg-bg-surface border border-border-default rounded-xl overflow-hidden shadow-xl"
+            style={{ backgroundColor: '#121821' }}
+            bgColor="#121821"
+            maskColor="rgba(11, 16, 22, 0.78)"
+            maskStrokeColor="rgba(0, 200, 212, 0.35)"
+            maskStrokeWidth={1}
             nodeColor="var(--accent-primary)"
+            nodeStrokeColor="rgba(255, 255, 255, 0.16)"
           />
         )}
       </ReactFlow>

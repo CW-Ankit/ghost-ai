@@ -1189,9 +1189,13 @@ export function AISidebar({ isOpen, onClose, projectId, isReadOnly = false }: AI
                                 />
                               )}
 
-                              <p className="text-xs text-text-primary leading-relaxed">
-                                {msg.content}
-                              </p>
+                              {msg.isError ? (
+                                <p className="text-xs leading-relaxed">{msg.content}</p>
+                              ) : (
+                                <div className="text-xs text-text-primary leading-relaxed space-y-2 break-words [&>h1]:text-sm [&>h1]:font-semibold [&>h1]:text-text-primary [&>h1]:pt-1 [&>h2]:text-[13px] [&>h2]:font-semibold [&>h2]:text-text-primary [&>h2]:pt-1 [&>h3]:text-xs [&>h3]:font-semibold [&>h3]:text-accent-primary [&>h3]:pt-1 [&>p]:leading-relaxed [&>ul]:list-disc [&>ul]:pl-4 [&>ul]:space-y-1 [&>ol]:list-decimal [&>ol]:pl-4 [&>ol]:space-y-1 [&>hr]:border-border-subtle [&>hr]:my-2 [&>blockquote]:border-l-2 [&>blockquote]:border-accent-primary/50 [&>blockquote]:pl-2.5 [&>blockquote]:text-text-muted [&>pre]:overflow-x-auto [&>pre]:rounded-lg [&>pre]:bg-bg-base/80 [&>pre]:border [&>pre]:border-border-subtle [&>pre]:p-2.5 [&>pre]:font-mono [&>pre]:text-[11px] [&_code]:rounded [&_code]:bg-bg-subtle/80 [&_code]:px-1 [&_code]:py-0.5 [&_code]:font-mono [&_code]:text-[11px] [&_code]:text-accent-primary [&_strong]:font-semibold [&_strong]:text-text-primary">
+                                  <ReactMarkdown>{msg.content}</ReactMarkdown>
+                                </div>
+                              )}
 
                               {msg.steps && msg.steps.length > 0 && (
                                 <div className="flex flex-col gap-1.5 pt-1">

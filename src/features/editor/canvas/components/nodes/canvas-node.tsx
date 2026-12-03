@@ -334,7 +334,7 @@ function CanvasNodeComponent(props: any) {
               className={cn(
                 FONT_SIZE_MAP[fontSize],
                 TEXT_ALIGN_MAP[textAlign],
-                'font-medium truncate'
+                'font-medium whitespace-pre-wrap break-words leading-snug line-clamp-4 max-w-full'
               )}
               style={{ color: color.text }}
             >

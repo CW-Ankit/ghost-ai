@@ -3,7 +3,7 @@
 import React, { useEffect, useId, useMemo, useState } from 'react'
 import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
-import { AuthenticateWithRedirectCallback, useClerk, useSignIn, useSignUp } from '@clerk/nextjs'
+import { HandleSSOCallback, useClerk, useSignIn, useSignUp } from '@clerk/nextjs'
 import { AlertCircle, Check, Eye, EyeOff, Loader2, Pencil } from 'lucide-react'
 import { EditorButton } from '@/components/ui/editor-button'
 import { cn } from '@/lib/utils'
@@ -139,35 +139,22 @@ function IdentifierSummaryChip({ value, onEdit }: { value: string; onEdit: () =>
 }
 
 function SSOCallbackView() {
-  const [callbackState, setCallbackState] = useState<'checking' | 'active' | 'missing'>('checking')
+  const router = useRouter()
+  const navigateToApp = useNavigateAfterAuth()
+  const [timedOut, setTimedOut] = useState(false)
 
   useEffect(() => {
-    const hasCallbackParams =
-      typeof window !== 'undefined' &&
-      (window.location.search.length > 1 || window.location.hash.length > 1)
-
-    const frame = requestAnimationFrame(() => {
-      setCallbackState(hasCallbackParams ? 'active' : 'missing')
-    })
-
-    if (!hasCallbackParams) {
-      return () => cancelAnimationFrame(frame)
-    }
-
     const timer = window.setTimeout(() => {
-      setCallbackState('missing')
+      setTimedOut(true)
     }, 6000)
 
-    return () => {
-      cancelAnimationFrame(frame)
-      window.clearTimeout(timer)
-    }
+    return () => window.clearTimeout(timer)
   }, [])
 
   return (
     <AuthCardShell title="Finishing sign-in">
       <div className="py-8 flex flex-col items-center justify-center gap-3 text-text-muted text-center">
-        {callbackState !== 'missing' ? (
+        {!timedOut ? (
           <>
             <Loader2 className="h-7 w-7 animate-spin text-accent-primary" />
             <p className="text-xs">Redirecting to your workspace...</p>
@@ -185,15 +172,11 @@ function SSOCallbackView() {
           </div>
         )}
       </div>
-      {callbackState === 'active' && (
-        <AuthenticateWithRedirectCallback
-          signInUrl="/sign-in"
-          signUpUrl="/sign-up"
-          continueSignUpUrl="/sign-up"
-          signInForceRedirectUrl="/editor"
-          signUpForceRedirectUrl="/editor"
-        />
-      )}
+      <HandleSSOCallback
+        navigateToApp={navigateToApp}
+        navigateToSignIn={() => router.push('/sign-in')}
+        navigateToSignUp={() => router.push('/sign-up')}
+      />
     </AuthCardShell>
   )
 }
@@ -935,7 +918,7 @@ function evaluatePasswordStrength(password: string): PasswordStrengthResult {
   }
 }
 
-type SignUpStep = 'email' | 'password' | 'profile' | 'verify_email'
+type SignUpStep = 'email' | 'password' | 'profile' | 'verify_email' | 'complete_oauth'
 
 export function GhostSignUp() {
   const pathname = usePathname()
@@ -985,11 +968,21 @@ export function GhostSignUp() {
   const usernameRequired = Boolean(usernameAttr?.required)
 
   const busy = fetchStatus === 'fetching'
+  const oauthMissingRequirements = Boolean(
+    clerkReady &&
+      signUp?.status === 'missing_requirements' &&
+      signUp?.verifications?.externalAccount?.status === 'verified'
+  )
+  const effectiveStep: SignUpStep =
+    step === 'email' && oauthMissingRequirements ? 'complete_oauth' : step
+  const externalAccountError = signUp?.verifications?.externalAccount?.error
+
   const activeError =
     localError ||
     (clerkTimedOut && !clerk.loaded
       ? 'Authentication service failed to load. Disable any script blocker and reload this page.'
       : null) ||
+    (externalAccountError ? extractClerkError(externalAccountError) : null) ||
     (errors?.global?.length ||
     errors?.fields?.emailAddress ||
     errors?.fields?.password ||
@@ -1150,14 +1143,67 @@ export function GhostSignUp() {
     }
   }
 
+  const handleCompleteOAuth = async (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!signUp) return
+    setLocalError(null)
+
+    const cleanUsername = username.trim()
+    const cleanEmail = email.trim()
+    const needsUsername =
+      usernameRequired || signUp.missingFields.includes('username') || Boolean(cleanUsername)
+    const needsEmail = signUp.missingFields.includes('email_address')
+
+    if (needsUsername && !cleanUsername) {
+      setLocalError('Choose a username to finish creating your account.')
+      return
+    }
+    if (needsEmail && !cleanEmail) {
+      setLocalError('Enter your email address to finish creating your account.')
+      return
+    }
+
+    const res = await signUp.update({
+      ...(needsUsername && cleanUsername ? { username: cleanUsername } : {}),
+      ...(needsEmail && cleanEmail ? { emailAddress: cleanEmail } : {}),
+    })
+    if (res.error) {
+      setLocalError(extractClerkError(res.error))
+      return
+    }
+
+    if (signUp.status === 'complete') {
+      const fin = await signUp.finalize({ navigate: navigateToApp })
+      if (fin.error) setLocalError(extractClerkError(fin.error))
+      return
+    }
+
+    if (
+      signUp.status === 'missing_requirements' &&
+      (signUp.unverifiedFields.includes('email_address') ||
+        signUp.verifications.emailAddress.nextAction === 'needs_attempt' ||
+        signUp.verifications.emailAddress.status === 'unverified')
+    ) {
+      const sendRes = await signUp.verifications.sendEmailCode()
+      if (sendRes.error) {
+        setLocalError(extractClerkError(sendRes.error))
+        return
+      }
+      setCode('')
+      setStep('verify_email')
+    }
+  }
+
   const signUpTitle =
-    step === 'verify_email'
+    effectiveStep === 'verify_email'
       ? 'Verify your email'
-      : step === 'profile'
-        ? 'Username and name'
-        : step === 'password'
-          ? 'Set a password'
-          : 'Create your account'
+      : effectiveStep === 'complete_oauth'
+        ? 'Finish setting up your account'
+        : effectiveStep === 'profile'
+          ? 'Username and name'
+          : effectiveStep === 'password'
+            ? 'Set a password'
+            : 'Create your account'
 
   return (
     <AuthCardShell
@@ -1175,7 +1221,7 @@ export function GhostSignUp() {
         </p>
       }
     >
-      {step === 'email' && (
+      {effectiveStep === 'email' && (
         <div className="space-y-4">
           <OAuthButtonRow
             strategies={oAuthStrategies}
@@ -1219,7 +1265,77 @@ export function GhostSignUp() {
         </div>
       )}
 
-      {step === 'password' && (
+      {effectiveStep === 'complete_oauth' && (
+        <div className="space-y-4">
+          <p className="text-xs text-text-muted">
+            One last detail to finish creating your Ghost AI account.
+          </p>
+          <form onSubmit={handleCompleteOAuth} className="space-y-4">
+            {signUp?.missingFields.includes('email_address') && (
+              <div className="space-y-1.5">
+                <label htmlFor={emailId} className="text-xs font-medium text-text-secondary">
+                  Email address
+                </label>
+                <input
+                  id={emailId}
+                  name="email"
+                  type="email"
+                  autoComplete="email"
+                  required
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  placeholder="Email address"
+                  className={ghostAuthInputClass}
+                />
+              </div>
+            )}
+
+            <div className="space-y-1.5">
+              <label htmlFor={usernameId} className="text-xs font-medium text-text-secondary">
+                Username
+              </label>
+              <input
+                id={usernameId}
+                name="username"
+                type="text"
+                autoComplete="username"
+                spellCheck={false}
+                required
+                autoFocus
+                value={username}
+                onChange={(e) => setUsername(e.target.value)}
+                placeholder="Choose a username"
+                className={ghostAuthInputClass}
+              />
+            </div>
+
+            <EditorButton
+              type="submit"
+              tone="primary"
+              size="lg"
+              disabled={busy || !signUp || !username.trim()}
+              className="w-full"
+            >
+              {busy && <Loader2 className="h-4 w-4 animate-spin" />}
+              <span>Complete Sign Up</span>
+            </EditorButton>
+          </form>
+
+          <button
+            type="button"
+            onClick={async () => {
+              setLocalError(null)
+              await signUp?.reset()
+              setStep('email')
+            }}
+            className="w-full py-1 text-center text-xs text-text-muted hover:text-text-primary cursor-pointer"
+          >
+            Start over
+          </button>
+        </div>
+      )}
+
+      {effectiveStep === 'password' && (
         <div className="space-y-4">
           <IdentifierSummaryChip
             value={email}
@@ -1378,7 +1494,7 @@ export function GhostSignUp() {
         </div>
       )}
 
-      {step === 'profile' && (
+      {effectiveStep === 'profile' && (
         <div className="space-y-4">
           <IdentifierSummaryChip
             value={email}
@@ -1455,7 +1571,7 @@ export function GhostSignUp() {
         </div>
       )}
 
-      {step === 'verify_email' && (
+      {effectiveStep === 'verify_email' && (
         <div className="space-y-4">
           <IdentifierSummaryChip
             value={email}
