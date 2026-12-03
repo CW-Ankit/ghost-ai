@@ -104,12 +104,18 @@ export const upsertBatch = internalMutation({
     }
 
     if (args.pruneMissing) {
-      const allDocs = await ctx.db.query('templates').take(200)
-      for (const doc of allDocs) {
-        if (!incomingSlugs.has(doc.slug)) {
-          await ctx.db.delete(doc._id)
-          deleted += 1
+      const PRUNE_PAGE_SIZE = 200
+      let cursor: string | null = null
+      for (;;) {
+        const page = await ctx.db.query('templates').paginate({ numItems: PRUNE_PAGE_SIZE, cursor })
+        for (const doc of page.page) {
+          if (!incomingSlugs.has(doc.slug)) {
+            await ctx.db.delete(doc._id)
+            deleted += 1
+          }
         }
+        if (page.isDone) break
+        cursor = page.continueCursor
       }
     }
 

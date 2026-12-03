@@ -1,0 +1,5 @@
+export { EditorLayout } from './components/editor-layout'
+export { EditorShell } from './components/editor-shell'
+export { ProjectDialogsComponent } from './components/project-dialogs'
+export { SearchCommandBar } from './components/search-command-bar'
+export { StarterTemplatesModal } from './components/starter-templates-modal'

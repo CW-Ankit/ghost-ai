@@ -15,20 +15,31 @@ import {
   type CanvasEdgeLike,
   type CanvasNodeLike,
   type CanvasToolStep,
-} from './lib/aiTools'
+} from './model/aiTools'
 
-// Only models callable with a free Mistral API key ("Free mode"). Paid models
-// (mistral-medium-*, mistral-large-*) reject free keys with 403 "This model is
-// not available in your subscription tier". Verified against docs.mistral.ai
-// (Nov 2026): mistral-small-latest → Mistral Small 4, magistral-small-latest →
-// Magistral Small 1.2; both Apache 2.0 and both support function calling.
+// Models verified callable (200 OK with active rate-limit quota) on the
+// configured Mistral API key. ministral-14b-latest and ministral-8b-latest
+// both support function calling; codestral-latest serves as a text/spec fallback.
 const ALLOWED_MISTRAL_MODELS = new Set([
-  'mistral-small-latest',
-  'magistral-small-latest',
+  'ministral-14b-latest',
+  'ministral-8b-latest',
+  'ministral-3b-latest',
+  'codestral-latest',
+  'mistral-code-latest',
 ])
 
-function resolveMistralModel(requested?: string, fallback = 'mistral-small-latest'): string {
-  if (requested && ALLOWED_MISTRAL_MODELS.has(requested)) return requested
+const LEGACY_MODEL_ALIASES: Record<string, string> = {
+  'mistral-small-latest': 'ministral-8b-latest',
+  'mistral-small': 'ministral-8b-latest',
+  'magistral-small-latest': 'ministral-14b-latest',
+  'magistral-small': 'ministral-14b-latest',
+}
+
+function resolveMistralModel(requested?: string, fallback = 'ministral-14b-latest'): string {
+  if (requested) {
+    if (ALLOWED_MISTRAL_MODELS.has(requested)) return requested
+    if (requested in LEGACY_MODEL_ALIASES) return LEGACY_MODEL_ALIASES[requested]
+  }
   return fallback
 }
 
@@ -1099,7 +1110,22 @@ async function callMistralChat({
     )
   }
 
-  const content = typeof message?.content === 'string' ? message.content.trim() : ''
+  let content = ''
+  if (typeof message?.content === 'string') {
+    content = message.content.trim()
+  } else if (Array.isArray(message?.content)) {
+    content = (message.content as unknown[])
+      .map((part) => {
+        if (typeof part === 'string') return part
+        if (part && typeof part === 'object' && 'text' in part) {
+          const textVal = (part as { text?: unknown }).text
+          return typeof textVal === 'string' ? textVal : ''
+        }
+        return ''
+      })
+      .join('')
+      .trim()
+  }
   const rawToolCalls = Array.isArray(message?.tool_calls) ? message.tool_calls : []
   const toolCalls: MistralToolCall[] = []
   for (const raw of rawToolCalls) {
@@ -1175,7 +1201,7 @@ export const generateDesign = action({
       initiatedByEmail: (await ctx.auth.getUserIdentity())?.email,
     })
 
-    const selectedModel = resolveMistralModel(args.model, 'mistral-small-latest')
+    const selectedModel = resolveMistralModel(args.model, 'ministral-14b-latest')
     const effortConfig = getEffortConfig(args.effort)
 
     try {
@@ -1246,14 +1272,29 @@ export const generateDesign = action({
         })
 
         try {
-          const response = await callMistralChat({
-            model: selectedModel,
-            messages,
-            temperature: effortConfig.temperature,
-            maxTokens: effortConfig.maxTokens,
-            tools: MISTRAL_CANVAS_TOOLS,
-            toolChoice: 'auto',
-          })
+          let response: MistralChatResponse
+          try {
+            response = await callMistralChat({
+              model: selectedModel,
+              messages,
+              temperature: effortConfig.temperature,
+              maxTokens: effortConfig.maxTokens,
+              tools: MISTRAL_CANVAS_TOOLS,
+              toolChoice: 'auto',
+            })
+          } catch (primaryErr) {
+            if (!isMistralFallbackStatus(primaryErr) || selectedModel === 'ministral-8b-latest') {
+              throw primaryErr
+            }
+            response = await callMistralChat({
+              model: 'ministral-8b-latest',
+              messages,
+              temperature: effortConfig.temperature,
+              maxTokens: effortConfig.maxTokens,
+              tools: MISTRAL_CANVAS_TOOLS,
+              toolChoice: 'auto',
+            })
+          }
 
           let workingState: { nodes: CanvasNodeLike[]; edges: CanvasEdgeLike[] } = {
             nodes: hasExistingNodes ? [...args.currentNodes!] : [],
@@ -1377,7 +1418,15 @@ export const generateDesign = action({
       }
 
       const baseResult = { summary, steps, model: selectedModel }
-      const resultPayload = graph ? { ...baseResult, ...graph } : baseResult
+      // nodes/edges stay absent for chat-only replies; the client skips
+      // applying the canvas when they are missing (B10).
+      const resultPayload: {
+        summary: string
+        steps: CanvasToolStep[]
+        model: string
+        nodes?: CanvasNodeLike[]
+        edges?: CanvasEdgeLike[]
+      } = graph ? { ...baseResult, nodes: graph.nodes, edges: graph.edges } : baseResult
 
       await ctx.runMutation(internal.taskRuns.patchTaskRun, {
         taskRunId,
@@ -1399,12 +1448,31 @@ export const generateDesign = action({
   },
 })
 
+/**
+ * Canonical origin of the Next.js app that owns /api/specs/upload (B1).
+ * Configured server-side in the Convex env so a client can never influence
+ * where the internal secret is sent:
+ *   npx convex env set NEXT_PUBLIC_APP_URL https://app.example.com
+ */
+function resolveUploadOrigin(): string | null {
+  const configured = (process.env.NEXT_PUBLIC_APP_URL || '').trim()
+  if (!configured) return null
+  try {
+    const url = new URL(configured)
+    return url.protocol === 'https:' || url.protocol === 'http:' ? url.origin : null
+  } catch {
+    return null
+  }
+}
+
 export const generateSpec = action({
   args: {
     projectId: v.id('projects'),
     nodes: v.array(v.any()),
     edges: v.array(v.any()),
-    siteUrl: v.string(),
+    // Deprecated and ignored: kept accepted for backward compatibility with
+    // existing clients. The upload base is resolved server-side (B1).
+    siteUrl: v.optional(v.string()),
     model: v.optional(v.string()),
     effort: v.optional(v.string()),
   },
@@ -1427,7 +1495,7 @@ export const generateSpec = action({
       initiatedByEmail: (await ctx.auth.getUserIdentity())?.email,
     })
 
-    const primaryModel = resolveMistralModel(args.model, 'magistral-small-latest')
+    const primaryModel = resolveMistralModel(args.model, 'ministral-14b-latest')
     const effortConfig = getEffortConfig(args.effort)
 
     try {
@@ -1441,52 +1509,42 @@ export const generateSpec = action({
         markdown = generateOfflineSpecMarkdown(args.nodes, args.edges)
       } else {
         const graphDescription = serializeGraphCompact(args.nodes, args.edges)
+        const specMessages: Array<{ role: 'system' | 'user' | 'assistant'; content: string }> = [
+          {
+            role: 'system',
+            content: COMPACT_SPEC_SYSTEM_PROMPT,
+          },
+          {
+            role: 'user',
+            content: `GRAPH:\n${graphDescription}`,
+          },
+        ]
 
-        try {
-          const res = await callMistralChat({
-            model: primaryModel,
-            messages: [
-              {
-                role: 'system',
-                content: COMPACT_SPEC_SYSTEM_PROMPT,
-              },
-              {
-                role: 'user',
-                content: `GRAPH:\n${graphDescription}`,
-              },
-            ],
-            temperature: 0.45,
-            maxTokens: Math.max(2048, effortConfig.maxTokens),
-          })
-          markdown = res.content
-        } catch (largeErr) {
-          if (!isMistralFallbackStatus(largeErr)) throw largeErr
-          // Retry with mistral-small-latest if the reasoning model is restricted or unavailable on the account tier
+        const specCandidates = Array.from(
+          new Set([primaryModel, 'ministral-8b-latest', 'codestral-latest'])
+        )
+
+        let lastErr: unknown = null
+        for (const candidateModel of specCandidates) {
           try {
             const res = await callMistralChat({
-              model: 'mistral-small-latest',
-              messages: [
-                {
-                  role: 'system',
-                  content: COMPACT_SPEC_SYSTEM_PROMPT,
-                },
-                {
-                  role: 'user',
-                  content: `GRAPH:\n${graphDescription}`,
-                },
-              ],
+              model: candidateModel,
+              messages: specMessages,
               temperature: 0.45,
               maxTokens: Math.max(2048, effortConfig.maxTokens),
             })
             markdown = res.content
-          } catch (smallErr) {
-            if (!isMistralFallbackStatus(smallErr)) throw smallErr
-            console.warn(
-              'Mistral API unavailable, falling back to offline spec generator:',
-              smallErr
-            )
-            markdown = generateOfflineSpecMarkdown(args.nodes, args.edges)
+            lastErr = null
+            break
+          } catch (err) {
+            if (!isMistralFallbackStatus(err)) throw err
+            lastErr = err
           }
+        }
+
+        if (!markdown) {
+          console.warn('Mistral API unavailable, falling back to offline spec generator:', lastErr)
+          markdown = generateOfflineSpecMarkdown(args.nodes, args.edges)
         }
       }
 
@@ -1495,18 +1553,18 @@ export const generateSpec = action({
 
       let blobUrl = `data:text/markdown;charset=utf-8,${encodeURIComponent(markdown)}`
 
+      // Only upload to the server-configured origin; never to a
+      // client-supplied URL, so the internal secret cannot be exfiltrated
+      // and the action cannot be used for SSRF (B1).
+      const uploadOrigin = resolveUploadOrigin()
       try {
-        if (
-          args.siteUrl &&
-          !args.siteUrl.includes('localhost') &&
-          !args.siteUrl.includes('127.0.0.1')
-        ) {
+        if (uploadOrigin) {
           const headers: Record<string, string> = { 'Content-Type': 'application/json' }
           if (process.env.CONVEX_INTERNAL_SECRET) {
             headers['x-internal-secret'] = process.env.CONVEX_INTERNAL_SECRET
           }
 
-          const uploadResponse = await fetch(`${args.siteUrl}/api/specs/upload`, {
+          const uploadResponse = await fetch(`${uploadOrigin}/api/specs/upload`, {
             method: 'POST',
             headers,
             body: JSON.stringify({
@@ -1524,7 +1582,7 @@ export const generateSpec = action({
           }
         }
       } catch (uploadErr) {
-        console.warn('Spec upload to siteUrl failed, using data URI fallback:', uploadErr)
+        console.warn('Spec upload to configured app URL failed, using data URI fallback:', uploadErr)
       }
 
       const specDocId: Id<'specs'> = await ctx.runMutation(internal.taskRuns.insertSpec, {
@@ -1541,11 +1599,13 @@ export const generateSpec = action({
       })
 
       return { taskRunId, specId: specDocId, title, filePath: blobUrl, markdown }
-    } catch (error: any) {
+    } catch (error: unknown) {
+      const errorMessage =
+        error instanceof Error ? error.message : 'Unknown error during spec generation'
       await ctx.runMutation(internal.taskRuns.patchTaskRun, {
         taskRunId,
         status: 'failed',
-        error: error?.message || 'Unknown error during spec generation',
+        error: errorMessage,
       })
       throw error
     }

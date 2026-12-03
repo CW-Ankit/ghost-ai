@@ -1,6 +1,36 @@
 import { v } from 'convex/values'
-import { internalMutation, query } from './_generated/server'
+import { internalMutation, query, type MutationCtx } from './_generated/server'
+import type { Doc } from './_generated/dataModel'
 import { normalizeEmail, resolveProjectAccess } from './lib/access'
+
+/**
+ * Best-effort resolution of the project owner's email (B14). The projects
+ * table stores the owner as a Clerk token identifier and there is no users
+ * table, so for personal projects (no org) the owner's email is recovered
+ * from the task-run history: any initiator email that is not a collaborator
+ * must be the owner, because owners and collaborators are the only identities
+ * with edit access to a personal project. Returns null when it cannot be
+ * determined (e.g. org projects, where members access projects via org role).
+ */
+async function resolveOwnerEmail(
+  ctx: MutationCtx,
+  project: Doc<'projects'>,
+  collaboratorEmails: Set<string>
+): Promise<string | null> {
+  if (project.orgId) return null
+
+  const runs = await ctx.db
+    .query('taskRuns')
+    .withIndex('by_projectId', (q) => q.eq('projectId', project._id))
+    .take(100)
+
+  for (const run of runs) {
+    if (!run.initiatedByEmail) continue
+    const email = normalizeEmail(run.initiatedByEmail)
+    if (!collaboratorEmails.has(email)) return email
+  }
+  return null
+}
 
 // --- Internal mutations for task run management ---
 
@@ -66,7 +96,16 @@ export const patchTaskRun = internalMutation({
           .query('projectCollaborators')
           .withIndex('by_projectId_and_email', (q) => q.eq('projectId', project._id))
           .take(500)
-        for (const collaborator of collaborators) recipients.add(normalizeEmail(collaborator.email))
+        const collaboratorEmails = new Set<string>()
+        for (const collaborator of collaborators) {
+          const email = normalizeEmail(collaborator.email)
+          collaboratorEmails.add(email)
+          recipients.add(email)
+        }
+        // The owner can never be a collaborator (addCollaborator guard), so
+        // include them explicitly in AI notifications (B14).
+        const ownerEmail = await resolveOwnerEmail(ctx, project, collaboratorEmails)
+        if (ownerEmail) recipients.add(ownerEmail)
 
         const failed = args.status === 'failed'
         const type = failed ? 'ai_failed' : taskRun.type === 'design' ? 'design_completed' : 'spec_completed'

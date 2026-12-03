@@ -1,6 +1,6 @@
 import { ConvexError } from 'convex/values'
 import type { UserIdentity } from 'convex/server'
-import type { Doc, Id } from '../_generated/dataModel'
+import type { Doc, Id, TableNames } from '../_generated/dataModel'
 import type { MutationCtx, QueryCtx } from '../_generated/server'
 
 export type ProjectRole = 'owner' | 'editor' | 'viewer'

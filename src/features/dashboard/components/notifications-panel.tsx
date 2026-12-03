@@ -1,0 +1,156 @@
+'use client'
+
+import Link from 'next/link'
+import { Bell, Check, CheckCheck, Inbox, X } from 'lucide-react'
+import { useMutation, useQuery } from 'convex/react'
+import { api } from '@/convex/_generated/api'
+import type { Id } from '@/convex/_generated/dataModel'
+import { EditorButton } from '@/components/ui/editor-button'
+import { cn } from '@/lib/utils'
+
+interface NotificationsPanelProps {
+  isOpen: boolean
+  onClose: () => void
+}
+
+function formatNotificationTime(timestamp: number): string {
+  return new Intl.DateTimeFormat(undefined, {
+    dateStyle: 'medium',
+    timeStyle: 'short',
+  }).format(timestamp)
+}
+
+export function NotificationsPanel({ isOpen, onClose }: NotificationsPanelProps) {
+  const data = useQuery(api.notifications.listMine)
+  const markRead = useMutation(api.notifications.markRead)
+  const markAllRead = useMutation(api.notifications.markAllRead)
+
+  const notifications = data?.notifications ?? []
+
+  return (
+    <>
+      <button
+        type="button"
+        aria-label="Close notifications"
+        aria-hidden={!isOpen}
+        onClick={onClose}
+        inert={!isOpen ? true : undefined}
+        className={cn(
+          'absolute inset-0 z-40 cursor-default bg-black/55 backdrop-blur-sm transition-opacity duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none lg:hidden',
+          isOpen ? 'opacity-100 pointer-events-auto' : 'opacity-0 pointer-events-none'
+        )}
+      />
+      <aside
+        id="editor-notifications"
+        aria-label="Notifications"
+        aria-hidden={!isOpen}
+        inert={!isOpen ? true : undefined}
+        className={cn(
+          'absolute bottom-0 right-0 top-0 z-50 flex w-[min(390px,calc(100%-20px))] flex-col overflow-hidden rounded-2xl border border-white/[0.09] bg-shell/[0.98] shadow-[0_24px_64px_-12px_rgba(0,0,0,0.88),inset_0_1px_0_rgba(255,255,255,0.06)] backdrop-blur-2xl transition-[transform,opacity] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none lg:relative lg:bottom-auto lg:right-auto lg:top-auto lg:z-auto lg:h-full lg:w-[350px] lg:shrink-0 lg:rounded-none lg:border-0 lg:bg-transparent lg:shadow-none lg:backdrop-blur-none lg:transition-[width,opacity,transform,margin] lg:duration-300',
+          isOpen
+            ? 'translate-x-0 opacity-100 pointer-events-auto lg:ml-3 lg:w-[350px]'
+            : 'translate-x-[calc(100%+1rem)] opacity-0 pointer-events-none lg:ml-0 lg:w-0 lg:translate-x-4'
+        )}
+      >
+        <div className="flex h-full w-full flex-col lg:w-[350px] lg:pl-3">
+        <div className="flex h-14 shrink-0 items-center justify-between px-4 lg:px-2">
+          <div className="flex items-center gap-2.5">
+            <Bell className="h-4 w-4 text-accent-primary" />
+            <h2 className="text-sm font-semibold text-text-primary">Notifications</h2>
+            {(data?.unreadCount ?? 0) > 0 && (
+              <span className="text-xs text-text-muted">{data?.unreadCount} unread</span>
+            )}
+          </div>
+          <div className="flex items-center gap-1">
+            {(data?.unreadCount ?? 0) > 0 && (
+              <EditorButton
+                tone="ghost3d"
+                size="icon-sm"
+                aria-label="Mark all notifications as read"
+                title="Mark all as read"
+                onClick={() => void markAllRead({})}
+              >
+                <CheckCheck className="h-4 w-4" />
+              </EditorButton>
+            )}
+            <EditorButton tone="ghost3d" size="icon-sm" aria-label="Close notifications" onClick={onClose}>
+              <X className="h-4 w-4" />
+            </EditorButton>
+          </div>
+        </div>
+
+        <div className="min-h-0 flex-1 overflow-y-auto p-2 lg:px-0">
+          {data === undefined ? (
+            <div className="px-4 py-10 text-center text-sm text-text-muted">Loading notifications...</div>
+          ) : notifications.length === 0 ? (
+            <div className="flex flex-col items-center px-6 py-12 text-center">
+              <Inbox className="mb-3 h-7 w-7 text-text-muted" />
+              <p className="text-sm font-medium text-text-primary">No notifications</p>
+              <p className="mt-1 text-xs text-text-muted">Invites and AI updates appear here.</p>
+            </div>
+          ) : (
+            <ul className="flex flex-col gap-1">
+              {notifications.map((notification) => {
+                const content = (
+                  <>
+                    <span
+                      className={cn(
+                        'mt-1.5 h-2 w-2 shrink-0 rounded-full',
+                        notification.readAt ? 'bg-transparent' : 'bg-accent-primary'
+                      )}
+                    />
+                    <span className="min-w-0 flex-1">
+                      <span className="block text-sm font-medium text-text-primary">{notification.title}</span>
+                      <span className="mt-1 block text-xs leading-relaxed text-text-secondary">{notification.message}</span>
+                      <span className="mt-2 block text-[11px] text-text-muted">
+                        {formatNotificationTime(notification.createdAt)}
+                      </span>
+                    </span>
+                  </>
+                )
+                const onOpen = () => {
+                  if (!notification.readAt) {
+                    void markRead({ notificationId: notification._id as Id<'notifications'> })
+                  }
+                  onClose()
+                }
+
+                return (
+                  <li key={notification._id}>
+                    {notification.roomId ? (
+                      <Link
+                        href={`/editor/${notification.roomId}`}
+                        onClick={onOpen}
+                        className={cn(
+                          'flex gap-3 rounded-xl px-3 py-3 transition-colors hover:bg-white/[0.06]',
+                          !notification.readAt && 'bg-white/[0.025]'
+                        )}
+                      >
+                        {content}
+                      </Link>
+                    ) : (
+                      <div className="flex gap-3 rounded-xl px-3 py-3">
+                        {content}
+                        {!notification.readAt && (
+                          <button
+                            type="button"
+                            aria-label="Mark notification as read"
+                            onClick={() => void markRead({ notificationId: notification._id })}
+                            className="h-fit rounded-lg p-1.5 text-text-muted transition-colors hover:bg-white/[0.08] hover:text-text-primary"
+                          >
+                            <Check className="h-3.5 w-3.5" />
+                          </button>
+                        )}
+                      </div>
+                    )}
+                  </li>
+                )
+              })}
+            </ul>
+          )}
+        </div>
+        </div>
+      </aside>
+    </>
+  )
+}

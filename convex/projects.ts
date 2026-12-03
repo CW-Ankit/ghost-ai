@@ -1,4 +1,5 @@
 import { v, ConvexError } from 'convex/values'
+import type { UserIdentity } from 'convex/server'
 import { internalQuery, mutation, query } from './_generated/server'
 import type { Doc } from './_generated/dataModel'
 import {
@@ -6,6 +7,7 @@ import {
   cascadeDeleteProject,
   extractOrgContext,
   isValidEmail,
+  MinimalUserIdentity,
   normalizeEmail,
   requireIdentity,
   requireProjectMember,
@@ -14,6 +16,7 @@ import {
 } from './lib/access'
 
 const ACTIVE_PRESENCE_WINDOW_MS = 60 * 1000
+const PROJECT_LIST_CAP = 300
 
 export const list = query({
   args: {},
@@ -32,44 +35,53 @@ export const list = query({
     const favorites = await ctx.db
       .query('favorites')
       .withIndex('by_userId', (q) => q.eq('userId', userIdentifier))
-      .take(200)
+      .take(PROJECT_LIST_CAP)
     const pinnedProjectIds = new Set(favorites.map((f) => f.projectId))
 
-    // Scope primary workspace projects by active Clerk organization (or personal profile when orgId is null)
-    const primaryProjects = orgId
+    // Scope primary workspace projects by active Clerk organization (or personal profile when orgId is null).
+    // One extra row is fetched so truncation can be reported via `hasMore`
+    // instead of silently dropping projects beyond the cap.
+    const rawPrimaryProjects = orgId
       ? await ctx.db
           .query('projects')
           .withIndex('by_orgId', (q) => q.eq('orgId', orgId))
-          .take(200)
+          .take(PROJECT_LIST_CAP + 1)
       : (
           await ctx.db
             .query('projects')
             .withIndex('by_ownerId', (q) => q.eq('ownerId', userIdentifier))
-            .take(200)
+            .take(PROJECT_LIST_CAP + 1)
         ).filter((p) => !p.orgId)
+
+    const primaryTruncated = rawPrimaryProjects.length > PROJECT_LIST_CAP
+    const primaryProjects = rawPrimaryProjects.slice(0, PROJECT_LIST_CAP)
 
     // Get shared projects if email is available
     let sharedProjects: Doc<'projects'>[] = []
+    let sharedTruncated = false
     if (normalizedEmail) {
       const collaborations = await ctx.db
         .query('projectCollaborators')
         .withIndex('by_email', (q) => q.eq('email', normalizedEmail))
-        .take(200)
+        .take(PROJECT_LIST_CAP + 1)
 
       const legacyCollaborations =
         rawEmail && rawEmail !== normalizedEmail
           ? await ctx.db
               .query('projectCollaborators')
               .withIndex('by_email', (q) => q.eq('email', rawEmail))
-              .take(200)
+              .take(PROJECT_LIST_CAP + 1)
           : []
 
       const uniqueSharedIds = Array.from(
         new Set([...collaborations, ...legacyCollaborations].map((c) => c.projectId))
       )
+      sharedTruncated = uniqueSharedIds.length > PROJECT_LIST_CAP
 
       sharedProjects = (
-        await Promise.all(uniqueSharedIds.map((projectId) => ctx.db.get(projectId)))
+        await Promise.all(
+          uniqueSharedIds.slice(0, PROJECT_LIST_CAP).map((projectId) => ctx.db.get(projectId))
+        )
       ).filter((p): p is Doc<'projects'> => p !== null)
     }
 
@@ -106,6 +118,7 @@ export const list = query({
       owned: ownedWithPinned,
       shared: sharedWithPinned,
       activeOrgId: orgId,
+      hasMore: primaryTruncated || sharedTruncated,
     }
   },
 })
@@ -429,28 +442,6 @@ export const togglePin = mutation({
   },
 })
 
-export const updateSnapshot = mutation({
-  args: {
-    projectId: v.id('projects'),
-    snapshot: v.any(),
-    nodeCount: v.optional(v.number()),
-    edgeCount: v.optional(v.number()),
-  },
-  handler: async (ctx, args) => {
-    const { identity, project } = await requireProjectMember(ctx, args.projectId)
-
-    await ctx.db.patch(args.projectId, {
-      canvasSnapshot: args.snapshot,
-      nodeCount: args.nodeCount ?? project.nodeCount,
-      edgeCount: args.edgeCount ?? project.edgeCount,
-      lastContributorId: identity.tokenIdentifier,
-      updatedAt: Date.now(),
-    })
-
-    return true
-  },
-})
-
 export const updateStatus = mutation({
   args: {
     projectId: v.id('projects'),
@@ -476,13 +467,18 @@ export const bulkUpdateStatus = mutation({
   handler: async (ctx, args) => {
     const identity = await requireIdentity(ctx)
 
+    let processed = 0
+    let skipped = 0
     for (const projectId of args.projectIds) {
       const project = await ctx.db.get(projectId)
       if (project && canManageProject(project, identity)) {
         await ctx.db.patch(projectId, { status: args.status, updatedAt: Date.now() })
+        processed += 1
+      } else {
+        skipped += 1
       }
     }
-    return true
+    return { processed, skipped }
   },
 })
 
@@ -493,13 +489,18 @@ export const bulkDelete = mutation({
   handler: async (ctx, args) => {
     const identity = await requireIdentity(ctx)
 
+    let processed = 0
+    let skipped = 0
     for (const projectId of args.projectIds) {
       const project = await ctx.db.get(projectId)
       if (project && canManageProject(project, identity)) {
         await cascadeDeleteProject(ctx, projectId)
+        processed += 1
+      } else {
+        skipped += 1
       }
     }
-    return true
+    return { processed, skipped }
   },
 })
 
@@ -587,10 +588,10 @@ export const getByRoomId = query({
       return null
     }
 
-    const effectiveUser =
-      identity ||
+    const effectiveUser: UserIdentity | MinimalUserIdentity | null =
+      identity ??
       (verifiedContext?.userId
-        ? ({ tokenIdentifier: verifiedContext.userId, subject: verifiedContext.userId } as any)
+        ? { tokenIdentifier: verifiedContext.userId, subject: verifiedContext.userId }
         : null)
 
     return {
@@ -610,6 +611,9 @@ export const saveCanvas = mutation({
     canvasJsonPath: v.string(),
     nodeCount: v.optional(v.number()),
     edgeCount: v.optional(v.number()),
+    // Kept loose at the argument boundary because the autosave hook sends edge
+    // labels typed as `unknown`; the schema's typed `canvasSnapshot` validator
+    // enforces the real shape when the document is written.
     snapshot: v.optional(v.any()),
   },
   handler: async (ctx, args) => {

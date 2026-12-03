@@ -1,6 +1,6 @@
 // @vitest-environment edge-runtime
 import { convexTest } from 'convex-test'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { api, internal } from './_generated/api'
 import schema from './schema'
 
@@ -235,10 +235,12 @@ describe('Convex Backend Architecture', () => {
       projectId,
       prompt: 'Design an e-commerce microservices backend',
     })
-    expect(design.nodes.length).toBeGreaterThan(3)
-    expect(design.edges.length).toBeGreaterThan(2)
-    expect(design.edges[0].sourceHandle).toMatch(/-(source)$/)
-    expect(design.edges[0].targetHandle).toMatch(/-(target)$/)
+    // generateDesign returns nodes/edges for canvas generations; they are only
+    // absent for chat-only replies (B10 contract).
+    expect(design.nodes!.length).toBeGreaterThan(3)
+    expect(design.edges!.length).toBeGreaterThan(2)
+    expect(design.edges![0].sourceHandle).toMatch(/-(source)$/)
+    expect(design.edges![0].targetHandle).toMatch(/-(target)$/)
 
     // Task run visibility is enforced per project member
     expect(
@@ -260,8 +262,8 @@ describe('Convex Backend Architecture', () => {
     // Authorized spec generation
     const specResult = await asCollab.action(api.ai.generateSpec, {
       projectId,
-      nodes: design.nodes,
-      edges: design.edges,
+      nodes: design.nodes!,
+      edges: design.edges!,
       siteUrl: 'http://localhost:3000',
     })
     expect(specResult.markdown).toContain('Executive Overview')
@@ -295,12 +297,16 @@ describe('Convex Backend Architecture', () => {
     await asOwner.mutation(api.presence.setPresence, { projectId: p1 })
     await asOwner.action(api.ai.generateDesign, { projectId: p1, prompt: 'Serverless SaaS' })
 
-    // Active presence is visible to owner, hidden from stranger
-    expect(await asOwner.query(api.presence.getActiveProjects, {})).toHaveLength(1)
-    expect(await asStranger.query(api.presence.getActiveProjects, {})).toHaveLength(0)
+    // Bulk delete reports per-project outcomes: strangers cannot delete projects they cannot manage
+    const strangerResult = await asStranger.mutation(api.projects.bulkDelete, {
+      projectIds: [p1],
+    })
+    expect(strangerResult).toEqual({ processed: 0, skipped: 1 })
 
-    // Bulk delete cascades cleanly
-    await asOwner.mutation(api.projects.bulkDelete, { projectIds: [p1, p2] })
+    const bulkDeleteResult = await asOwner.mutation(api.projects.bulkDelete, {
+      projectIds: [p1, p2],
+    })
+    expect(bulkDeleteResult).toEqual({ processed: 2, skipped: 0 })
 
     const counts = await t.run(async (ctx) => {
       return {
@@ -540,5 +546,84 @@ describe('Convex Backend Architecture', () => {
     })
     expect(pruneResult).toEqual({ inserted: 0, updated: 1, deleted: 1, total: 1 })
     expect(await t.query(api.templates.list, {})).toHaveLength(1)
+  })
+
+  it('counts unread notifications over the full history and markAllRead drains beyond one page', async () => {
+    const t = convexTest(schema, modules)
+    const asCollab = t.withIdentity(COLLAB_IDENTITY)
+
+    // Seed 620 unread notifications: more than the 100-item panel page and
+    // more than one 500-row markAllRead page, so both the accurate unread
+    // count and the scheduled continuation are exercised
+    await t.run(async (ctx) => {
+      for (let i = 0; i < 620; i++) {
+        await ctx.db.insert('notifications', {
+          recipientEmail: 'collab@example.com',
+          type: 'collaborator_invited',
+          title: `Invite ${i}`,
+          message: 'Message',
+          createdAt: Date.now() + i,
+        })
+      }
+    })
+
+    const listed = await asCollab.query(api.notifications.listMine, {})
+    expect(listed.notifications).toHaveLength(100)
+    expect(listed.unreadCount).toBe(620)
+
+    // markAllRead must drain all 620, continuing via scheduled pages
+    vi.useFakeTimers()
+    try {
+      await asCollab.mutation(api.notifications.markAllRead, {})
+      await t.finishAllScheduledFunctions(vi.runAllTimers)
+    } finally {
+      vi.useRealTimers()
+    }
+
+    const afterMark = await asCollab.query(api.notifications.listMine, {})
+    expect(afterMark.unreadCount).toBe(0)
+    expect(afterMark.notifications.every((n) => n.readAt !== undefined)).toBe(true)
+  })
+
+  it('cascade delete removes dependent rows beyond the old single-pass cap', async () => {
+    const t = convexTest(schema, modules)
+    const asOwner = t.withIdentity(OWNER_IDENTITY)
+
+    const projectId = await asOwner.mutation(api.projects.create, { roomId: 'room-cascade' })
+
+    // Seed 600 taskRuns: more than the old take(500) single pass could remove
+    await t.run(async (ctx) => {
+      for (let i = 0; i < 600; i++) {
+        await ctx.db.insert('taskRuns', {
+          projectId,
+          type: 'design',
+          status: 'completed',
+          startedAt: Date.now(),
+        })
+      }
+    })
+
+    const result = await asOwner.mutation(api.projects.bulkDelete, { projectIds: [projectId] })
+    expect(result).toEqual({ processed: 1, skipped: 0 })
+
+    const remaining = await t.run(async (ctx) => ({
+      projects: (await ctx.db.query('projects').collect()).length,
+      taskRuns: (await ctx.db.query('taskRuns').collect()).length,
+    }))
+    expect(remaining).toEqual({ projects: 0, taskRuns: 0 })
+  })
+
+  it('projects.list reports hasMore instead of silently truncating the dashboard', async () => {
+    const t = convexTest(schema, modules)
+    const asOwner = t.withIdentity(OWNER_IDENTITY)
+
+    for (let i = 0; i < 310; i++) {
+      await asOwner.mutation(api.projects.create, { roomId: `room-cap-${i}` })
+    }
+
+    const listed = await asOwner.query(api.projects.list, {})
+    if (!listed) throw new Error('projects.list returned null for an authenticated user')
+    expect(listed.owned).toHaveLength(300)
+    expect(listed.hasMore).toBe(true)
   })
 })

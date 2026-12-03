@@ -1,6 +1,6 @@
 import { createClient } from '@liveblocks/client'
 import { LiveblocksProvider, RoomProvider } from '@liveblocks/react'
-import { CanvasNode, CanvasEdge } from '@/types/canvas'
+import { CanvasNode, CanvasEdge } from '@/lib/canvas/types'
 
 type Presence = {
   cursor: { x: number; y: number } | null
