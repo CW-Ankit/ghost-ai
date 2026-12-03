@@ -1,5 +1,6 @@
 import { clerkMiddleware } from '@clerk/nextjs/server'
 import { NextResponse } from 'next/server'
+import { resolveClerkProxyUrl } from '@/lib/clerk-proxy'
 
 const PUBLIC_ROUTE_PATTERNS = [
   /^\/$/,
@@ -21,6 +22,8 @@ const SSO_CALLBACK_PATTERN = /^\/(?:sign-in|sign-up)\/sso-callback(?:\/.*)?$/
 function isPublicRoute(pathname: string): boolean {
   return PUBLIC_ROUTE_PATTERNS.some((pattern) => pattern.test(pathname))
 }
+
+const clerkProxyUrl = resolveClerkProxyUrl()
 
 export default clerkMiddleware(
   async (auth, req) => {
@@ -53,6 +56,7 @@ export default clerkMiddleware(
     }
   },
   {
+    ...(clerkProxyUrl ? { proxyUrl: clerkProxyUrl } : {}),
     frontendApiProxy: {
       enabled: true,
       path: '/__clerk',

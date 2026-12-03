@@ -53,10 +53,10 @@ ghost-ai/
 │   │   └── utils.ts               # Pure primitives (cn, formatDate)
 │   ├── providers/                 # Top-level React context providers (Convex, Theme, Clerk)
 │   ├── test/                      # Shared Vitest setup, test-utils, & global mocks (NOT test files)
-│   └── types/                     # Global ambient declarations only (global.d.ts, env.d.ts)
+│   ├── types/                     # Global ambient declarations only (global.d.ts, env.d.ts)
+│   └── proxy.ts                   # Next.js 16 request proxy (Clerk auth middleware; must live in src/)
 ├── AGENTS.md                      # AI coding assistant instructions & repo guardrails
 ├── liveblocks.config.ts           # Liveblocks client/room type augmentation
-├── proxy.ts                       # Next.js 16 request proxy (Clerk auth middleware)
 └── package.json
 ```
 

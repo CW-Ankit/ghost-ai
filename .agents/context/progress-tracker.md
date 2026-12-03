@@ -14,7 +14,7 @@ Update this file whenever the current phase, active feature, or implementation s
 
 - Deploying fixes and running production verification:
   - [x] Installed Vercel CLI (`68.5.0`) globally; awaiting user `vercel login` to fix `NEXT_PUBLIC_CLERK_PROXY_URL` directly in Vercel if needed.
-  - [x] Fixed `layout.tsx` `ClerkProvider` proxy URL normalization (`accounts.` host rewrite + trailing slash removal) and added `clerk.loaded` readiness guards + timeout/error handling in `GhostSignIn` / `GhostSignUp`.
+  - [x] Fixed `layout.tsx` `ClerkProvider` proxy URL normalization (`accounts.` host rewrite + trailing slash removal via `src/lib/clerk-proxy.ts`), moved `proxy.ts` into `src/proxy.ts` (so Next.js 16 compiles `clerkMiddleware` + `/__clerk` proxy when using `src/`), added `clerk.loaded` readiness guards + timeout/error handling in `GhostSignIn` / `GhostSignUp`, and added a 6s missing/expired session timeout fallback in `SSOCallbackView`.
   - [x] Probed Mistral models on the active API key and updated `convex/ai.ts`, `AISidebar`, `use-app-settings.ts`, and `GhostAccountDialog` to `ministral-14b-latest` (tool-calling + specs), `ministral-8b-latest` (fast tool-calling fallback), and `codestral-latest` (spec fallback), plus added `shallow` equality to `useStorage(readCanvasSnapshot, shallow)`.
   - [x] Fixed TypeScript errors across `canvas.tsx`, `context-menu.tsx`, and `canvas-helpers.ts`, and redesigned `CustomCursor` with smooth, low-lag canvas tracking and morphing Ghost-styled tool cursors (`select`, `hand`/`grabbing`, shape/arrow crosshairs, `text`, `freehand`, `eraser`, `connect`, `resize`).
 

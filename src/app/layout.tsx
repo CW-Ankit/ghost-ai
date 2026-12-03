@@ -7,6 +7,7 @@ import ConvexClientProvider from '@/providers/convex-client-provider'
 import { CustomCursor } from '@/components/layouts/custom-cursor'
 import { Analytics } from '@vercel/analytics/next'
 import { SpeedInsights } from '@vercel/speed-insights/next'
+import { resolveClerkProxyUrl } from '@/lib/clerk-proxy'
 
 const googleSansFlex = localFont({
   src: './fonts/GoogleSansFlex-Variable.woff2',
@@ -18,16 +19,6 @@ const googleSansFlex = localFont({
 export const metadata: Metadata = {
   title: 'GHOST AI — Collaborative Architecture Canvas',
   description: 'Design system architectures together with AI.',
-}
-
-function resolveClerkProxyUrl(): string | undefined {
-  const raw = process.env.NEXT_PUBLIC_CLERK_PROXY_URL?.trim()
-  if (!raw) return undefined
-  const cleaned = raw.replace(/\/+$/, '')
-  if (cleaned === 'https://accounts.ghost-ai-zeta.vercel.app/__clerk') {
-    return 'https://ghost-ai-zeta.vercel.app/__clerk'
-  }
-  return cleaned || undefined
 }
 
 export default function RootLayout({

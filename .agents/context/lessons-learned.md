@@ -373,3 +373,9 @@ This document serves as the project's engineering memory, recording mistakes, bu
 - **Mistake**: Assuming all models returned by `GET /v1/models` share the same rate-limit quota, and calling Liveblocks `useStorage(selector)` with a selector that allocates a fresh object without passing `shallow`.
 - **Symptom**: `mistral-small-latest` and `magistral-small-latest` immediately returned `429 Rate limit exceeded` with `x-ratelimit-limit-req-minute: 0` on the configured key, while `ministral-14b-latest`, `ministral-8b-latest`, and `codestral-latest` had active quotas (`200 OK`). Additionally, `useStorage(readCanvasSnapshot)` without `shallow` risks React 19 `useSyncExternalStore` infinite render loops because `useStorage` uses strict `===` equality by default.
 - **Solution**: Query `/v1/models` and probe candidate models for actual `x-ratelimit-limit-req-minute` & tool-calling support (`ministral-14b-latest`, `ministral-8b-latest`, `codestral-latest`), map legacy aliases gracefully, and always pass `shallow` from `@liveblocks/react` whenever a `useStorage` selector constructs a new object or array.
+
+### 16.5 Root `proxy.ts` Ignored After Migrating App Router to `src/app/`
+
+- **Mistake**: Moving `app/` into `src/app/` during repository reorganization while leaving `proxy.ts` at the repository root instead of `src/proxy.ts`.
+- **Symptom**: Next.js 16 built with an empty `.next/server/middleware-manifest.json` (`middleware: {}`), so `clerkMiddleware` never ran: `/__clerk/v1/*` returned 404, `/editor` loaded unauthenticated instead of redirecting to `/sign-in`, `/api/projects` and `/api/ai/*` crashed with 500 (`auth()` called without `clerkMiddleware()`), and `/editor/[roomId]` threw a runtime error.
+- **Solution**: Moved `proxy.ts` into `src/proxy.ts` (same level as `src/app/`) and passed normalized `proxyUrl` via `resolveClerkProxyUrl()`. Verify `.next/server/middleware-manifest.json` registers the proxy after any directory restructure.

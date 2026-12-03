@@ -139,11 +139,33 @@ function IdentifierSummaryChip({ value, onEdit }: { value: string; onEdit: () =>
 }
 
 function SSOCallbackView() {
+  const [timedOut, setTimedOut] = useState(false)
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      setTimedOut(true)
+    }, 6000)
+    return () => window.clearTimeout(timer)
+  }, [])
+
   return (
     <AuthCardShell title="Finishing sign-in">
-      <div className="py-8 flex flex-col items-center justify-center gap-3 text-text-muted">
+      <div className="py-8 flex flex-col items-center justify-center gap-3 text-text-muted text-center">
         <Loader2 className="h-7 w-7 animate-spin text-accent-primary" />
         <p className="text-xs">Redirecting to your workspace...</p>
+        {timedOut && (
+          <div className="pt-2 space-y-2">
+            <p className="text-[11px] text-text-faint">
+              Missing or expired callback session.
+            </p>
+            <Link
+              href="/sign-in"
+              className="inline-block text-xs font-medium text-accent-primary hover:underline"
+            >
+              Return to sign in
+            </Link>
+          </div>
+        )}
       </div>
       <AuthenticateWithRedirectCallback
         signInForceRedirectUrl="/editor"
