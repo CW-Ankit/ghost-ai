@@ -14,11 +14,45 @@ import {
   Lock,
   Unlock,
   Minus,
+  Copy,
+  Trash2,
+  ArrowUpToLine,
+  ArrowUp,
+  ArrowDown,
+  ArrowDownToLine,
+  AlignHorizontalJustifyStart,
+  AlignHorizontalJustifyCenter,
+  AlignHorizontalJustifyEnd,
+  AlignVerticalJustifyStart,
+  AlignVerticalJustifyCenter,
+  AlignVerticalJustifyEnd,
+  AlignHorizontalSpaceBetween,
+  AlignVerticalSpaceBetween,
 } from 'lucide-react'
 import { useReactFlow, useStore } from '@xyflow/react'
 import { cn } from '@/lib/utils'
-import { NODE_COLORS, NodeShape, FontSize, TextAlign, BorderStyle } from '@/lib/canvas/types'
+import {
+  BorderStyle,
+  CanvasNode,
+  EdgeRoundness,
+  FillStyle,
+  FontSize,
+  NODE_COLORS,
+  NodeShape,
+  RoughnessLevel,
+  TextAlign,
+} from '@/lib/canvas/types'
 import { useCanvasContext } from '../context/canvas-context'
+import { useCanvasTool } from '../context/canvas-tool-context'
+import { createCanvasNodeId } from '../lib/canvas-helpers'
+import {
+  alignSelectedNodes,
+  AlignmentKind,
+  DistributeAxis,
+  distributeSelectedNodes,
+  LayerOrderAction,
+  reorderNodesLayer,
+} from '../lib/canvas-actions'
 
 const SHAPE_ICONS: Record<string, React.ReactNode> = {
   rectangle: <Square className="h-3.5 w-3.5" />,
@@ -31,89 +65,147 @@ const SHAPE_ICONS: Record<string, React.ReactNode> = {
 
 const SHAPE_KEYS = ['rectangle', 'diamond', 'circle', 'pill', 'cylinder', 'hexagon'] as const
 
+const CREATION_TOOLS = new Set([
+  'rectangle',
+  'diamond',
+  'circle',
+  'pill',
+  'cylinder',
+  'hexagon',
+  'frame',
+  'text',
+  'freehand',
+])
+
+function SectionLabel({ children, right }: { children: React.ReactNode; right?: React.ReactNode }) {
+  return (
+    <div className="flex items-center justify-between text-[10px] font-medium text-text-muted uppercase tracking-wider mb-1">
+      <span>{children}</span>
+      {right}
+    </div>
+  )
+}
+
 export function PropertiesPanel() {
   const { isReadOnly } = useCanvasContext()
-  const { setNodes, setEdges } = useReactFlow()
+  const { activeTool, toolDefaults, updateToolDefaults } = useCanvasTool()
+  const { setNodes, setEdges, deleteElements } = useReactFlow<CanvasNode>()
 
-  // Get selected nodes and edges
-  const selectedNodes = useStore(useCallback((s) => s.nodes.filter((n) => n.selected), []))
+  const selectedNodes = useStore(
+    useCallback((s) => s.nodes.filter((n) => n.selected) as CanvasNode[], [])
+  )
   const selectedEdges = useStore(useCallback((s) => s.edges.filter((e) => e.selected), []))
 
   const hasSelection = selectedNodes.length > 0 || selectedEdges.length > 0
+  const isDrawingTool = CREATION_TOOLS.has(activeTool)
+
+  if (isReadOnly || (!hasSelection && !isDrawingTool)) return null
+
   const isMulti = selectedNodes.length + selectedEdges.length > 1
   const singleNode = selectedNodes.length === 1 ? selectedNodes[0] : null
-  const singleEdge = selectedEdges.length === 1 ? selectedEdges[0] : null
+  const singleEdge = selectedEdges.length === 1 && selectedNodes.length === 0 ? selectedEdges[0] : null
+  const nodeData = selectedNodes[0]?.data
+  const edgeData = singleEdge?.data as Record<string, unknown> | undefined
 
-  if (!hasSelection || isReadOnly) return null
+  const currentColor = nodeData?.color ?? toolDefaults.color
+  const currentShape: NodeShape = nodeData?.shape ?? 'rectangle'
+  const currentFontSize: FontSize = nodeData?.fontSize ?? toolDefaults.fontSize
+  const currentTextAlign: TextAlign = nodeData?.textAlign ?? toolDefaults.textAlign
+  const currentBorderStyle: BorderStyle = nodeData?.borderStyle ?? toolDefaults.borderStyle
+  const currentFillStyle: FillStyle = nodeData?.fillStyle ?? toolDefaults.fillStyle
+  const currentStrokeWidth: number = nodeData?.strokeWidth ?? toolDefaults.strokeWidth
+  const currentRoughness: RoughnessLevel = nodeData?.roughness ?? toolDefaults.roughness
+  const currentRoundness: EdgeRoundness = nodeData?.roundness ?? toolDefaults.roundness
+  const currentOpacity: number = nodeData?.opacity !== undefined ? nodeData.opacity : toolDefaults.opacity
+  const currentLocked = Boolean(nodeData?.locked)
 
-  // Current values (from first selected node if multiple)
-  const nodeData = singleNode?.data as any
-  const edgeData = singleEdge?.data as any
+  const currentEdgeLineStyle = (edgeData?.lineStyle as string) || 'solid'
+  const currentEdgeArrow = (edgeData?.arrowType as string) || 'arrow'
 
-  const currentColor = nodeData?.color || 'default'
-  const currentShape: NodeShape = nodeData?.shape || 'rectangle'
-  const currentFontSize: FontSize = nodeData?.fontSize || 'md'
-  const currentTextAlign: TextAlign = nodeData?.textAlign || 'center'
-  const currentBorderStyle: BorderStyle = nodeData?.borderStyle || 'solid'
-  const currentOpacity: number = nodeData?.opacity !== undefined ? nodeData.opacity : 100
-  const currentLocked: boolean = nodeData?.locked || false
-
-  // Edge-specific
-  const currentEdgeLineStyle = edgeData?.lineStyle || 'solid'
-  const currentEdgeArrow = edgeData?.arrowType || 'arrow'
-
-  // ——— Mutators ———
-  const patchNodes = (patch: Record<string, any>) => {
+  const patchNodesOrDefaults = (patch: Partial<CanvasNode['data']>) => {
+    updateToolDefaults(patch as Partial<typeof toolDefaults>)
+    if (selectedNodes.length === 0) return
     setNodes((nds) =>
-      nds.map((n) => {
-        if (!n.selected) return n
-        return { ...n, data: { ...n.data, ...patch } }
-      })
+      nds.map((n) => (n.selected ? { ...n, data: { ...n.data, ...patch } } : n))
     )
   }
 
-  const patchEdges = (patch: Record<string, any>) => {
+  const patchEdges = (patch: Record<string, unknown>) => {
     setEdges((eds) =>
-      eds.map((e) => {
-        if (!e.selected) return e
-        return { ...e, data: { ...(e.data || {}), ...patch } }
-      })
+      eds.map((e) => (e.selected ? { ...e, data: { ...(e.data || {}), ...patch } } : e))
     )
   }
 
-  const setColor = (color: string) => patchNodes({ color })
-  const setShape = (shape: NodeShape) => patchNodes({ shape })
-  const setFontSize = (fontSize: FontSize) => patchNodes({ fontSize })
-  const setTextAlign = (textAlign: TextAlign) => patchNodes({ textAlign })
-  const setBorderStyle = (borderStyle: BorderStyle) => patchNodes({ borderStyle })
-  const setOpacity = (opacity: number) => patchNodes({ opacity })
-  const toggleLock = () => patchNodes({ locked: !currentLocked })
+  const handleAlign = (alignment: AlignmentKind) => {
+    const selectedIds = new Set(selectedNodes.map((n) => n.id))
+    setNodes((nds) => alignSelectedNodes(nds, selectedIds, alignment))
+  }
 
-  const setEdgeLineStyle = (lineStyle: string) => patchEdges({ lineStyle })
-  const setEdgeArrow = (arrowType: string) => patchEdges({ arrowType })
+  const handleDistribute = (axis: DistributeAxis) => {
+    const selectedIds = new Set(selectedNodes.map((n) => n.id))
+    setNodes((nds) => distributeSelectedNodes(nds, selectedIds, axis))
+  }
+
+  const handleReorder = (action: LayerOrderAction) => {
+    const selectedIds = new Set(selectedNodes.map((n) => n.id))
+    setNodes((nds) => reorderNodesLayer(nds, selectedIds, action))
+  }
+
+  const handleDuplicate = () => {
+    if (selectedNodes.length === 0) return
+    const clones = selectedNodes.map((n) => ({
+      ...n,
+      id: createCanvasNodeId(n.data?.shape || 'node'),
+      position: { x: n.position.x + 24, y: n.position.y + 24 },
+      selected: true,
+      data: { ...n.data },
+    }))
+    setNodes((nds) => [...nds.map((n) => ({ ...n, selected: false })), ...clones])
+  }
+
+  const handleDelete = () => {
+    deleteElements({
+      nodes: selectedNodes.map((n) => ({ id: n.id })),
+      edges: selectedEdges.map((e) => ({ id: e.id })),
+    })
+  }
+
+  const showShapeControls =
+    !singleEdge &&
+    (selectedNodes.some((n) => n.data?.shape !== 'text' && n.data?.shape !== 'freehand') ||
+      (selectedNodes.length === 0 && activeTool !== 'text'))
+
+  const showTextControls =
+    !singleEdge &&
+    (selectedNodes.some((n) => n.data?.shape !== 'freehand') ||
+      (selectedNodes.length === 0 && activeTool !== 'freehand'))
 
   return (
-    <div data-canvas-chrome="true" className="absolute right-4 top-1/2 -translate-y-1/2 z-40 w-52">
-      <div className="flex flex-col gap-3 p-3 bg-bg-surface/90 backdrop-blur-xl border border-border-default rounded-2xl shadow-2xl">
+    <div
+      data-canvas-chrome="true"
+      className="absolute left-4 top-4 z-40 w-[228px] max-h-[calc(100vh-170px)] overflow-y-auto no-scrollbar"
+    >
+      <div className="flex flex-col gap-3 p-3 bg-[#0d1117]/92 backdrop-blur-xl border border-white/[0.09] rounded-xl shadow-[0_12px_36px_rgba(0,0,0,0.55)]">
         {/* Header */}
-        <div className="flex items-center justify-between">
-          <span className="text-[11px] font-semibold text-text-muted uppercase tracking-wider">
+        <div className="flex items-center justify-between border-b border-white/[0.06] pb-2">
+          <span className="text-[11px] font-semibold text-text-secondary tracking-wide">
             {isMulti
               ? `${selectedNodes.length + selectedEdges.length} selected`
               : singleNode
-                ? singleNode.data?.shape === 'text' || singleNode.data?.shape === 'freehand'
-                  ? singleNode.data.shape.charAt(0).toUpperCase() + singleNode.data.shape.slice(1)
-                  : 'Shape'
-                : 'Edge'}
+                ? `${(singleNode.data?.shape || 'shape').toString().replace(/^\w/, (c) => c.toUpperCase())}`
+                : singleEdge
+                  ? 'Connector'
+                  : `New ${activeTool}`}
           </span>
           {selectedNodes.length > 0 && (
             <button
-              onClick={toggleLock}
+              type="button"
+              onClick={() => patchNodesOrDefaults({ locked: !currentLocked })}
               title={currentLocked ? 'Unlock' : 'Lock'}
-              className="text-text-muted hover:text-text-primary transition-colors"
+              className="p-1 rounded-md text-text-muted hover:text-text-primary hover:bg-white/[0.06] transition-colors"
             >
               {currentLocked ? (
-                <Lock className="h-3.5 w-3.5" />
+                <Lock className="h-3.5 w-3.5 text-accent-primary" />
               ) : (
                 <Unlock className="h-3.5 w-3.5" />
               )}
@@ -121,191 +213,445 @@ export function PropertiesPanel() {
           )}
         </div>
 
-        {/* NODE PROPERTIES */}
-        {selectedNodes.length > 0 && (
+        {/* NODE / TOOL INSPECTOR */}
+        {!singleEdge && (
           <>
-            {/* Color */}
-            {singleNode?.data?.shape !== 'freehand' && (
-              <div>
-                <label className="text-[10px] text-text-muted uppercase tracking-wider mb-1.5 block">
-                  Color
-                </label>
-                <div className="flex flex-wrap gap-1.5">
-                  {Object.entries(NODE_COLORS).map(([key, value]) => (
-                    <button
-                      key={key}
-                      onClick={() => setColor(key)}
-                      className={cn(
-                        'w-5 h-5 rounded-full border-2 transition-all relative group',
-                        currentColor === key
-                          ? 'border-accent-primary scale-110 shadow-[0_0_0_2px_var(--bg-surface),0_0_0_4px_var(--accent-primary)]'
-                          : 'border-border-default hover:scale-110'
-                      )}
-                      style={{ backgroundColor: value.fill }}
-                      title={key}
-                    />
-                  ))}
-                </div>
-              </div>
-            )}
-
-            {/* Shape picker (not for text/freehand) */}
-            {singleNode?.data?.shape !== 'text' && singleNode?.data?.shape !== 'freehand' && (
-              <div>
-                <label className="text-[10px] text-text-muted uppercase tracking-wider mb-1.5 block">
-                  Shape
-                </label>
-                <div className="flex flex-wrap gap-1">
-                  {SHAPE_KEYS.map((shape) => (
-                    <button
-                      key={shape}
-                      onClick={() => setShape(shape)}
-                      title={shape}
-                      className={cn(
-                        'w-7 h-7 flex items-center justify-center rounded-lg border transition-all',
-                        currentShape === shape
-                          ? 'bg-accent-primary/15 border-accent-primary text-accent-primary'
-                          : 'border-border-default text-text-secondary hover:border-border-subtle hover:text-text-primary'
-                      )}
-                    >
-                      {SHAPE_ICONS[shape]}
-                    </button>
-                  ))}
-                </div>
-              </div>
-            )}
-
-            {/* Border style (not for text/freehand) */}
-            {singleNode?.data?.shape !== 'text' && singleNode?.data?.shape !== 'freehand' && (
-              <div>
-                <label className="text-[10px] text-text-muted uppercase tracking-wider mb-1.5 block">
-                  Border
-                </label>
-                <div className="flex gap-1">
-                  {(['solid', 'dashed', 'dotted', 'none'] as BorderStyle[]).map((style) => (
-                    <button
-                      key={style}
-                      onClick={() => setBorderStyle(style)}
-                      title={style}
-                      className={cn(
-                        'flex-1 h-7 flex items-center justify-center rounded-lg border text-[10px] transition-all capitalize',
-                        currentBorderStyle === style
-                          ? 'bg-accent-primary/15 border-accent-primary text-accent-primary'
-                          : 'border-border-default text-text-secondary hover:border-border-subtle hover:text-text-primary'
-                      )}
-                    >
-                      {style === 'none' ? (
-                        <Minus className="h-3 w-3" />
-                      ) : (
-                        <svg width="16" height="4" viewBox="0 0 16 4">
-                          <line
-                            x1="0"
-                            y1="2"
-                            x2="16"
-                            y2="2"
-                            stroke="currentColor"
-                            strokeWidth="2"
-                            strokeDasharray={
-                              style === 'dashed' ? '4 2' : style === 'dotted' ? '1 2' : undefined
-                            }
-                          />
-                        </svg>
-                      )}
-                    </button>
-                  ))}
-                </div>
-              </div>
-            )}
-
-            {/* Font size + align (for text, or all nodes) */}
+            {/* Palette */}
             <div>
-              <label className="text-[10px] text-text-muted uppercase tracking-wider mb-1.5 block">
-                Text
-              </label>
-              <div className="flex gap-1 mb-1.5">
-                {(['sm', 'md', 'lg'] as FontSize[]).map((size) => (
+              <SectionLabel>Color</SectionLabel>
+              <div className="grid grid-cols-8 gap-1">
+                {Object.entries(NODE_COLORS).map(([key, value]) => (
                   <button
-                    key={size}
-                    onClick={() => setFontSize(size)}
+                    key={key}
+                    type="button"
+                    onClick={() => patchNodesOrDefaults({ color: key, strokeColor: value.stroke })}
+                    title={key}
                     className={cn(
-                      'flex-1 h-7 flex items-center justify-center rounded-lg border text-xs transition-all',
-                      currentFontSize === size
-                        ? 'bg-accent-primary/15 border-accent-primary text-accent-primary font-semibold'
-                        : 'border-border-default text-text-secondary hover:border-border-subtle hover:text-text-primary'
+                      'w-5 h-5 rounded-md border transition-transform',
+                      currentColor === key
+                        ? 'scale-110 ring-2 ring-accent-primary ring-offset-1 ring-offset-[#0d1117]'
+                        : 'hover:scale-110 border-white/15'
                     )}
-                  >
-                    {size === 'sm' ? 'S' : size === 'md' ? 'M' : 'L'}
-                  </button>
-                ))}
-              </div>
-              <div className="flex gap-1">
-                {(
-                  [
-                    { align: 'left', icon: <AlignLeft className="h-3.5 w-3.5" /> },
-                    { align: 'center', icon: <AlignCenter className="h-3.5 w-3.5" /> },
-                    { align: 'right', icon: <AlignRight className="h-3.5 w-3.5" /> },
-                  ] as { align: TextAlign; icon: React.ReactNode }[]
-                ).map(({ align, icon }) => (
-                  <button
-                    key={align}
-                    onClick={() => setTextAlign(align)}
-                    className={cn(
-                      'flex-1 h-7 flex items-center justify-center rounded-lg border transition-all',
-                      currentTextAlign === align
-                        ? 'bg-accent-primary/15 border-accent-primary text-accent-primary'
-                        : 'border-border-default text-text-secondary hover:border-border-subtle hover:text-text-primary'
-                    )}
-                  >
-                    {icon}
-                  </button>
+                    style={{
+                      backgroundColor: value.fill,
+                      borderColor: value.stroke,
+                    }}
+                  />
                 ))}
               </div>
             </div>
 
+            {showShapeControls && (
+              <>
+                {/* Fill Pattern */}
+                <div>
+                  <SectionLabel>Fill</SectionLabel>
+                  <div className="grid grid-cols-4 gap-1">
+                    {(
+                      [
+                        { id: 'solid', label: 'Solid' },
+                        { id: 'hachure', label: 'Hatch' },
+                        { id: 'cross-hatch', label: 'Cross' },
+                        { id: 'none', label: 'Clear' },
+                      ] as { id: FillStyle; label: string }[]
+                    ).map((opt) => (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        onClick={() => patchNodesOrDefaults({ fillStyle: opt.id })}
+                        className={cn(
+                          'h-7 rounded-lg border text-[10px] font-medium transition-colors',
+                          currentFillStyle === opt.id
+                            ? 'bg-accent-primary/15 border-accent-primary/70 text-accent-primary'
+                            : 'border-white/[0.08] text-text-muted hover:text-text-primary hover:bg-white/[0.04]'
+                        )}
+                      >
+                        {opt.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                {/* Stroke Width + Style */}
+                <div className="grid grid-cols-2 gap-2">
+                  <div>
+                    <SectionLabel>Stroke</SectionLabel>
+                    <div className="flex gap-1">
+                      {[1.5, 2.5, 4].map((w) => (
+                        <button
+                          key={w}
+                          type="button"
+                          onClick={() => patchNodesOrDefaults({ strokeWidth: w })}
+                          title={`${w}px`}
+                          className={cn(
+                            'flex-1 h-7 flex items-center justify-center rounded-lg border transition-colors',
+                            currentStrokeWidth === w
+                              ? 'bg-accent-primary/15 border-accent-primary/70 text-accent-primary'
+                              : 'border-white/[0.08] text-text-secondary hover:bg-white/[0.04]'
+                          )}
+                        >
+                          <span
+                            className="block w-3.5 rounded-full bg-current"
+                            style={{ height: Math.max(1.5, w * 0.85) }}
+                          />
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div>
+                    <SectionLabel>Border</SectionLabel>
+                    <div className="flex gap-1">
+                      {(['solid', 'dashed', 'dotted', 'none'] as BorderStyle[]).map((style) => (
+                        <button
+                          key={style}
+                          type="button"
+                          onClick={() => patchNodesOrDefaults({ borderStyle: style })}
+                          title={style}
+                          className={cn(
+                            'flex-1 h-7 flex items-center justify-center rounded-lg border transition-colors',
+                            currentBorderStyle === style
+                              ? 'bg-accent-primary/15 border-accent-primary/70 text-accent-primary'
+                              : 'border-white/[0.08] text-text-secondary hover:bg-white/[0.04]'
+                          )}
+                        >
+                          {style === 'none' ? (
+                            <Minus className="h-3 w-3" />
+                          ) : (
+                            <svg width="12" height="4" viewBox="0 0 12 4">
+                              <line
+                                x1="0"
+                                y1="2"
+                                x2="12"
+                                y2="2"
+                                stroke="currentColor"
+                                strokeWidth="1.8"
+                                strokeDasharray={
+                                  style === 'dashed' ? '3 2' : style === 'dotted' ? '1 2' : undefined
+                                }
+                              />
+                            </svg>
+                          )}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+
+                {/* Sloppiness + Roundness */}
+                <div className="grid grid-cols-2 gap-2">
+                  <div>
+                    <SectionLabel>Sloppiness</SectionLabel>
+                    <div className="flex gap-1">
+                      {(
+                        [
+                          { level: 0, label: 'Clean' },
+                          { level: 1, label: 'Sketch' },
+                          { level: 2, label: 'Rough' },
+                        ] as { level: RoughnessLevel; label: string }[]
+                      ).map((r) => (
+                        <button
+                          key={r.level}
+                          type="button"
+                          onClick={() => patchNodesOrDefaults({ roughness: r.level })}
+                          title={r.label}
+                          className={cn(
+                            'flex-1 h-7 rounded-lg border text-[10px] transition-colors',
+                            currentRoughness === r.level
+                              ? 'bg-accent-primary/15 border-accent-primary/70 text-accent-primary font-medium'
+                              : 'border-white/[0.08] text-text-muted hover:text-text-primary hover:bg-white/[0.04]'
+                          )}
+                        >
+                          {r.label.slice(0, 3)}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div>
+                    <SectionLabel>Edges</SectionLabel>
+                    <div className="flex gap-1">
+                      {(['sharp', 'round'] as EdgeRoundness[]).map((r) => (
+                        <button
+                          key={r}
+                          type="button"
+                          onClick={() => patchNodesOrDefaults({ roundness: r })}
+                          className={cn(
+                            'flex-1 h-7 rounded-lg border text-[10px] capitalize transition-colors',
+                            currentRoundness === r
+                              ? 'bg-accent-primary/15 border-accent-primary/70 text-accent-primary font-medium'
+                              : 'border-white/[0.08] text-text-muted hover:text-text-primary hover:bg-white/[0.04]'
+                          )}
+                        >
+                          {r}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+              </>
+            )}
+
+            {/* Shape switcher when editing existing shape */}
+            {singleNode &&
+              singleNode.data?.shape !== 'text' &&
+              singleNode.data?.shape !== 'freehand' &&
+              singleNode.data?.shape !== 'frame' && (
+                <div>
+                  <SectionLabel>Shape</SectionLabel>
+                  <div className="grid grid-cols-6 gap-1">
+                    {SHAPE_KEYS.map((shape) => (
+                      <button
+                        key={shape}
+                        type="button"
+                        onClick={() => patchNodesOrDefaults({ shape })}
+                        title={shape}
+                        className={cn(
+                          'h-7 flex items-center justify-center rounded-lg border transition-colors',
+                          currentShape === shape
+                            ? 'bg-accent-primary/15 border-accent-primary/70 text-accent-primary'
+                            : 'border-white/[0.08] text-text-secondary hover:bg-white/[0.04]'
+                        )}
+                      >
+                        {SHAPE_ICONS[shape]}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+            {/* Text controls */}
+            {showTextControls && (
+              <div>
+                <SectionLabel>Typography</SectionLabel>
+                <div className="grid grid-cols-2 gap-1.5">
+                  <div className="flex gap-1">
+                    {(['sm', 'md', 'lg'] as FontSize[]).map((size) => (
+                      <button
+                        key={size}
+                        type="button"
+                        onClick={() => patchNodesOrDefaults({ fontSize: size })}
+                        className={cn(
+                          'flex-1 h-7 rounded-lg border text-[11px] uppercase transition-colors',
+                          currentFontSize === size
+                            ? 'bg-accent-primary/15 border-accent-primary/70 text-accent-primary font-semibold'
+                            : 'border-white/[0.08] text-text-muted hover:text-text-primary'
+                        )}
+                      >
+                        {size}
+                      </button>
+                    ))}
+                  </div>
+                  <div className="flex gap-1">
+                    {(
+                      [
+                        { align: 'left', icon: <AlignLeft className="h-3.5 w-3.5" /> },
+                        { align: 'center', icon: <AlignCenter className="h-3.5 w-3.5" /> },
+                        { align: 'right', icon: <AlignRight className="h-3.5 w-3.5" /> },
+                      ] as { align: TextAlign; icon: React.ReactNode }[]
+                    ).map(({ align, icon }) => (
+                      <button
+                        key={align}
+                        type="button"
+                        onClick={() => patchNodesOrDefaults({ textAlign: align })}
+                        className={cn(
+                          'flex-1 h-7 flex items-center justify-center rounded-lg border transition-colors',
+                          currentTextAlign === align
+                            ? 'bg-accent-primary/15 border-accent-primary/70 text-accent-primary'
+                            : 'border-white/[0.08] text-text-muted hover:text-text-primary'
+                        )}
+                      >
+                        {icon}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            )}
+
             {/* Opacity */}
             <div>
-              <label className="text-[10px] text-text-muted uppercase tracking-wider mb-1.5 flex items-center justify-between">
+              <SectionLabel right={<span className="font-mono text-text-secondary">{currentOpacity}%</span>}>
                 Opacity
-                <span className="text-text-secondary font-mono">{currentOpacity}%</span>
-              </label>
+              </SectionLabel>
               <input
                 type="range"
                 min={10}
                 max={100}
                 step={5}
                 value={currentOpacity}
-                onChange={(e) => setOpacity(Number(e.target.value))}
+                onChange={(e) => patchNodesOrDefaults({ opacity: Number(e.target.value) })}
                 className="w-full h-1 rounded-full accent-accent-primary cursor-pointer"
               />
             </div>
+
+            {/* Align & Distribute (multi-select) */}
+            {selectedNodes.length >= 2 && (
+              <div>
+                <SectionLabel>Align &amp; Distribute</SectionLabel>
+                <div className="grid grid-cols-6 gap-1">
+                  <button
+                    type="button"
+                    onClick={() => handleAlign('left')}
+                    title="Align left"
+                    className="h-7 flex items-center justify-center rounded-lg border border-white/[0.08] text-text-secondary hover:text-text-primary hover:bg-white/[0.05]"
+                  >
+                    <AlignHorizontalJustifyStart className="h-3.5 w-3.5" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleAlign('center')}
+                    title="Align horizontal center"
+                    className="h-7 flex items-center justify-center rounded-lg border border-white/[0.08] text-text-secondary hover:text-text-primary hover:bg-white/[0.05]"
+                  >
+                    <AlignHorizontalJustifyCenter className="h-3.5 w-3.5" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleAlign('right')}
+                    title="Align right"
+                    className="h-7 flex items-center justify-center rounded-lg border border-white/[0.08] text-text-secondary hover:text-text-primary hover:bg-white/[0.05]"
+                  >
+                    <AlignHorizontalJustifyEnd className="h-3.5 w-3.5" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleAlign('top')}
+                    title="Align top"
+                    className="h-7 flex items-center justify-center rounded-lg border border-white/[0.08] text-text-secondary hover:text-text-primary hover:bg-white/[0.05]"
+                  >
+                    <AlignVerticalJustifyStart className="h-3.5 w-3.5" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleAlign('middle')}
+                    title="Align vertical middle"
+                    className="h-7 flex items-center justify-center rounded-lg border border-white/[0.08] text-text-secondary hover:text-text-primary hover:bg-white/[0.05]"
+                  >
+                    <AlignVerticalJustifyCenter className="h-3.5 w-3.5" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleAlign('bottom')}
+                    title="Align bottom"
+                    className="h-7 flex items-center justify-center rounded-lg border border-white/[0.08] text-text-secondary hover:text-text-primary hover:bg-white/[0.05]"
+                  >
+                    <AlignVerticalJustifyEnd className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+                {selectedNodes.length >= 3 && (
+                  <div className="grid grid-cols-2 gap-1 mt-1">
+                    <button
+                      type="button"
+                      onClick={() => handleDistribute('horizontal')}
+                      className="h-7 flex items-center justify-center gap-1 rounded-lg border border-white/[0.08] text-[10px] text-text-secondary hover:text-text-primary hover:bg-white/[0.05]"
+                    >
+                      <AlignHorizontalSpaceBetween className="h-3 w-3" />
+                      <span>Dist H</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleDistribute('vertical')}
+                      className="h-7 flex items-center justify-center gap-1 rounded-lg border border-white/[0.08] text-[10px] text-text-secondary hover:text-text-primary hover:bg-white/[0.05]"
+                    >
+                      <AlignVerticalSpaceBetween className="h-3 w-3" />
+                      <span>Dist V</span>
+                    </button>
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* Layer Order + Quick Actions */}
+            {selectedNodes.length > 0 && (
+              <div className="pt-1 border-t border-white/[0.06] space-y-2">
+                <div>
+                  <SectionLabel>Layers</SectionLabel>
+                  <div className="grid grid-cols-4 gap-1">
+                    <button
+                      type="button"
+                      onClick={() => handleReorder('back')}
+                      title="Send to back"
+                      className="h-7 flex items-center justify-center rounded-lg border border-white/[0.08] text-text-secondary hover:text-text-primary hover:bg-white/[0.05]"
+                    >
+                      <ArrowDownToLine className="h-3.5 w-3.5" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleReorder('backward')}
+                      title="Send backward"
+                      className="h-7 flex items-center justify-center rounded-lg border border-white/[0.08] text-text-secondary hover:text-text-primary hover:bg-white/[0.05]"
+                    >
+                      <ArrowDown className="h-3.5 w-3.5" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleReorder('forward')}
+                      title="Bring forward"
+                      className="h-7 flex items-center justify-center rounded-lg border border-white/[0.08] text-text-secondary hover:text-text-primary hover:bg-white/[0.05]"
+                    >
+                      <ArrowUp className="h-3.5 w-3.5" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleReorder('front')}
+                      title="Bring to front"
+                      className="h-7 flex items-center justify-center rounded-lg border border-white/[0.08] text-text-secondary hover:text-text-primary hover:bg-white/[0.05]"
+                    >
+                      <ArrowUpToLine className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-2 gap-1.5">
+                  <button
+                    type="button"
+                    onClick={handleDuplicate}
+                    title="Duplicate (Ctrl+D)"
+                    className="h-7 flex items-center justify-center gap-1.5 rounded-lg border border-white/[0.08] text-[11px] text-text-secondary hover:text-text-primary hover:bg-white/[0.05]"
+                  >
+                    <Copy className="h-3 w-3" />
+                    <span>Duplicate</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleDelete}
+                    title="Delete selected (Del)"
+                    className="h-7 flex items-center justify-center gap-1.5 rounded-lg border border-state-error/30 text-[11px] text-state-error hover:bg-state-error/10"
+                  >
+                    <Trash2 className="h-3 w-3" />
+                    <span>Delete</span>
+                  </button>
+                </div>
+              </div>
+            )}
           </>
         )}
 
         {/* EDGE PROPERTIES */}
-        {singleEdge && selectedNodes.length === 0 && (
-          <>
+        {singleEdge && (
+          <div className="space-y-2.5">
             <div>
-              <label className="text-[10px] text-text-muted uppercase tracking-wider mb-1.5 block">
-                Line
-              </label>
+              <SectionLabel>Line</SectionLabel>
               <div className="flex gap-1">
                 {(['solid', 'dashed', 'dotted'] as const).map((style) => (
                   <button
                     key={style}
-                    onClick={() => setEdgeLineStyle(style)}
+                    type="button"
+                    onClick={() => patchEdges({ lineStyle: style })}
                     title={style}
                     className={cn(
-                      'flex-1 h-7 flex items-center justify-center rounded-lg border transition-all',
+                      'flex-1 h-7 flex items-center justify-center rounded-lg border transition-colors',
                       currentEdgeLineStyle === style
-                        ? 'bg-accent-primary/15 border-accent-primary text-accent-primary'
-                        : 'border-border-default text-text-secondary hover:border-border-subtle hover:text-text-primary'
+                        ? 'bg-accent-primary/15 border-accent-primary/70 text-accent-primary'
+                        : 'border-white/[0.08] text-text-secondary hover:bg-white/[0.04]'
                     )}
                   >
-                    <svg width="18" height="4" viewBox="0 0 18 4">
+                    <svg width="16" height="4" viewBox="0 0 16 4">
                       <line
                         x1="0"
                         y1="2"
-                        x2="18"
+                        x2="16"
                         y2="2"
                         stroke="currentColor"
                         strokeWidth="2"
@@ -320,20 +666,18 @@ export function PropertiesPanel() {
             </div>
 
             <div>
-              <label className="text-[10px] text-text-muted uppercase tracking-wider mb-1.5 block">
-                Arrow
-              </label>
-              <div className="flex gap-1">
+              <SectionLabel>Arrowhead</SectionLabel>
+              <div className="grid grid-cols-4 gap-1">
                 {(['arrow', 'open', 'none', 'both'] as const).map((type) => (
                   <button
                     key={type}
-                    onClick={() => setEdgeArrow(type)}
-                    title={type}
+                    type="button"
+                    onClick={() => patchEdges({ arrowType: type })}
                     className={cn(
-                      'flex-1 h-7 flex items-center justify-center rounded-lg border text-[10px] capitalize transition-all',
+                      'h-7 rounded-lg border text-[10px] capitalize transition-colors',
                       currentEdgeArrow === type
-                        ? 'bg-accent-primary/15 border-accent-primary text-accent-primary'
-                        : 'border-border-default text-text-secondary hover:border-border-subtle hover:text-text-primary'
+                        ? 'bg-accent-primary/15 border-accent-primary/70 text-accent-primary'
+                        : 'border-white/[0.08] text-text-muted hover:text-text-primary'
                     )}
                   >
                     {type}
@@ -341,7 +685,16 @@ export function PropertiesPanel() {
                 ))}
               </div>
             </div>
-          </>
+
+            <button
+              type="button"
+              onClick={handleDelete}
+              className="w-full h-7 flex items-center justify-center gap-1.5 rounded-lg border border-state-error/30 text-[11px] text-state-error hover:bg-state-error/10"
+            >
+              <Trash2 className="h-3 w-3" />
+              <span>Delete Connector</span>
+            </button>
+          </div>
         )}
       </div>
     </div>

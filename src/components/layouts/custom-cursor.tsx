@@ -25,6 +25,7 @@ type CursorVariant =
   | 'pill'
   | 'cylinder'
   | 'hexagon'
+  | 'frame'
   | 'arrow'
   | 'text'
   | 'freehand'
@@ -33,21 +34,22 @@ type CursorVariant =
   | 'resize'
 
 const HOTSPOTS: Record<CursorVariant, { x: number; y: number }> = {
-  pointer: { x: 4.5, y: 3 },
-  hand: { x: 14, y: 14 },
-  grabbing: { x: 14, y: 14 },
-  rectangle: { x: 11, y: 11 },
-  diamond: { x: 11, y: 11 },
-  circle: { x: 11, y: 11 },
-  pill: { x: 11, y: 11 },
-  cylinder: { x: 11, y: 11 },
-  hexagon: { x: 11, y: 11 },
-  arrow: { x: 11, y: 11 },
-  text: { x: 14, y: 14 },
-  freehand: { x: 4, y: 24 },
-  eraser: { x: 6, y: 22 },
-  connect: { x: 14, y: 14 },
-  resize: { x: 14, y: 14 },
+  pointer: { x: 4, y: 2.5 },
+  hand: { x: 11, y: 11 },
+  grabbing: { x: 11, y: 11 },
+  rectangle: { x: 10, y: 10 },
+  diamond: { x: 10, y: 10 },
+  circle: { x: 10, y: 10 },
+  pill: { x: 10, y: 10 },
+  cylinder: { x: 10, y: 10 },
+  hexagon: { x: 10, y: 10 },
+  frame: { x: 10, y: 10 },
+  arrow: { x: 10, y: 10 },
+  text: { x: 11, y: 11 },
+  freehand: { x: 2.5, y: 19.5 },
+  eraser: { x: 5.5, y: 17.5 },
+  connect: { x: 11, y: 11 },
+  resize: { x: 11, y: 11 },
 }
 
 const VALID_CANVAS_TOOLS = new Set<string>([
@@ -59,6 +61,7 @@ const VALID_CANVAS_TOOLS = new Set<string>([
   'pill',
   'cylinder',
   'hexagon',
+  'frame',
   'arrow',
   'text',
   'freehand',
@@ -428,8 +431,8 @@ export const CustomCursor: React.FC<CustomCursorProps> = ({
       const posSmooth = inCanvas ? CANVAS_POS_SMOOTH : UI_POS_SMOOTH
       currentX = lerp(currentX, mouseX, posSmooth)
       currentY = lerp(currentY, mouseY, posSmooth)
-      hotspotX = lerp(hotspotX, targetHotspotX, HOTSPOT_SMOOTH)
-      hotspotY = lerp(hotspotY, targetHotspotY, HOTSPOT_SMOOTH)
+      hotspotX = inCanvas ? targetHotspotX : lerp(hotspotX, targetHotspotX, HOTSPOT_SMOOTH)
+      hotspotY = inCanvas ? targetHotspotY : lerp(hotspotY, targetHotspotY, HOTSPOT_SMOOTH)
 
       velocityX *= VELOCITY_DECAY
       velocityY *= VELOCITY_DECAY
@@ -439,28 +442,29 @@ export const CustomCursor: React.FC<CustomCursorProps> = ({
       if (currentVariant === 'resize') {
         targetAngle = resizeAngle
       } else if (inCanvas || isClickable || reducedMotion) {
-        // Keep tool cursors upright on the canvas for accurate alignment
-        targetAngle = currentVariant === 'hand' && mouseDown ? -6 : 0
+        // Keep tool cursors strictly upright on the canvas for pixel alignment
+        targetAngle = 0
       } else {
         // Subtle directional lean outside canvas — never spins upside down
-        const lean = Math.max(-14, Math.min(14, velocityX * 0.45))
+        const lean = Math.max(-12, Math.min(12, velocityX * 0.4))
         targetAngle = lean
       }
 
-      if (mouseDown) {
+      if (inCanvas) {
+        // Never shrink/shift precision tool hotspots while drawing or dragging on canvas
+        targetScale = currentVariant === 'connect' ? 1.12 : normalScale
+      } else if (mouseDown) {
         targetScale = clickScale
-      } else if (currentVariant === 'connect') {
-        targetScale = 1.08
-      } else if (!inCanvas && speed >= fastThreshold && !reducedMotion) {
+      } else if (speed >= fastThreshold && !reducedMotion) {
         targetScale = fastScale
-      } else if (!inCanvas && isClickable) {
+      } else if (isClickable) {
         targetScale = 1.06
       } else {
         targetScale = normalScale
       }
 
-      currentAngle = lerp(currentAngle, targetAngle, ROT_SMOOTH)
-      currentScale = lerp(currentScale, targetScale, SCALE_SMOOTH)
+      currentAngle = inCanvas ? targetAngle : lerp(currentAngle, targetAngle, ROT_SMOOTH)
+      currentScale = inCanvas ? targetScale : lerp(currentScale, targetScale, SCALE_SMOOTH)
 
       cursor.style.transform = `translate3d(${(currentX - hotspotX).toFixed(2)}px, ${(currentY - hotspotY).toFixed(2)}px, 0) rotate(${currentAngle.toFixed(2)}deg) scale(${currentScale.toFixed(3)})`
 
@@ -520,6 +524,7 @@ export const CustomCursor: React.FC<CustomCursorProps> = ({
 
       const canvasState = resolveCanvasCursorState(target, mouseDown)
       inCanvas = canvasState.inCanvas
+      cursor.setAttribute('data-in-canvas', inCanvas ? 'true' : 'false')
       setVariant(canvasState.variant, canvasState.resizeAngle)
 
       updateCursorColors(target)
@@ -672,19 +677,23 @@ export const CustomCursor: React.FC<CustomCursorProps> = ({
             position: fixed;
             top: 0;
             left: 0;
-            width: 28px;
-            height: 28px;
+            width: 22px;
+            height: 22px;
             pointer-events: none;
             user-select: none;
             opacity: 0;
-            transform-origin: 4.5px 3px;
+            transform-origin: 4px 2.5px;
             will-change: transform, opacity;
-            transition: opacity 0.12s ease-out;
+            transition: opacity 0.1s ease-out;
             contain: layout style size;
-            filter: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.45));
+            filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.35));
             --cc-fill: #ffffff;
-            --cc-stroke: rgba(8, 8, 9, 0.72);
+            --cc-stroke: rgba(8, 10, 15, 0.85);
             --cc-accent: #00c8d4;
+          }
+
+          .custom-cursor[data-in-canvas="true"] {
+            filter: none;
           }
 
           .custom-cursor svg {
@@ -696,11 +705,14 @@ export const CustomCursor: React.FC<CustomCursorProps> = ({
 
           .custom-cursor .cc-layer {
             opacity: 0;
-            transform: scale(0.78);
+            transform: scale(0.86);
             transform-box: fill-box;
             transform-origin: center;
-            transition: opacity 0.14s cubic-bezier(0.22, 1, 0.36, 1),
-                        transform 0.16s cubic-bezier(0.22, 1, 0.36, 1);
+            transition: opacity 0.09s ease-out, transform 0.1s ease-out;
+          }
+
+          .custom-cursor[data-in-canvas="true"] .cc-layer {
+            transition: opacity 0.05s linear, transform 0.05s linear;
           }
 
           .custom-cursor[data-variant="pointer"] .cc-pointer,
@@ -717,6 +729,7 @@ export const CustomCursor: React.FC<CustomCursorProps> = ({
           .custom-cursor[data-variant="pill"] .cc-crosshair,
           .custom-cursor[data-variant="cylinder"] .cc-crosshair,
           .custom-cursor[data-variant="hexagon"] .cc-crosshair,
+          .custom-cursor[data-variant="frame"] .cc-crosshair,
           .custom-cursor[data-variant="arrow"] .cc-crosshair,
           .custom-cursor[data-variant="rectangle"] .cc-badge-rectangle,
           .custom-cursor[data-variant="diamond"] .cc-badge-diamond,
@@ -724,6 +737,7 @@ export const CustomCursor: React.FC<CustomCursorProps> = ({
           .custom-cursor[data-variant="pill"] .cc-badge-pill,
           .custom-cursor[data-variant="cylinder"] .cc-badge-cylinder,
           .custom-cursor[data-variant="hexagon"] .cc-badge-hexagon,
+          .custom-cursor[data-variant="frame"] .cc-badge-frame,
           .custom-cursor[data-variant="arrow"] .cc-badge-arrow {
             opacity: 1;
             transform: scale(1);
@@ -734,7 +748,7 @@ export const CustomCursor: React.FC<CustomCursorProps> = ({
             stroke: var(--cc-stroke);
             stroke-linecap: round;
             stroke-linejoin: round;
-            transition: fill 0.16s ease-out, stroke 0.16s ease-out;
+            transition: fill 0.12s ease-out, stroke 0.12s ease-out;
           }
 
           @media (pointer: fine) {
@@ -760,176 +774,138 @@ export const CustomCursor: React.FC<CustomCursorProps> = ({
         className={clsx('custom-cursor', className)}
         style={{ zIndex }}
       >
-        <svg viewBox="0 0 28 28" xmlns="http://www.w3.org/2000/svg">
-          {/* 1. Default Ghost Pointer (Select) */}
+        <svg viewBox="0 0 22 22" xmlns="http://www.w3.org/2000/svg">
+          {/* 1. Sleek 20px Ghost Pointer (Select / UI) */}
           <g className="cc-layer cc-pointer">
-            <g transform="translate(-3, -0.5) scale(0.105)">
-              <path d={POINTER_PATH} className="cc-shape" strokeWidth={13} />
+            <g transform="translate(-2.2, -0.4) scale(0.088)">
+              <path d={POINTER_PATH} className="cc-shape" strokeWidth={13.5} />
             </g>
           </g>
 
-          {/* 2. Open Hand (Pan) */}
+          {/* 2. Excalidraw Open Hand (Pan) */}
           <g className="cc-layer cc-hand">
             <path
-              d="M11.5 13V7.2a1.3 1.3 0 0 1 2.6 0v4.3m0-4.3V5.8a1.3 1.3 0 0 1 2.6 0v5.7m0-4.2a1.3 1.3 0 0 1 2.6 0v5.2m0-2.5a1.25 1.25 0 0 1 2.5 0v5.3c0 3.6-2.5 6.4-6.1 6.4h-1.2c-2.6 0-4.3-1.2-5.7-3.4l-2-3.2a1.35 1.35 0 0 1 2.2-1.5l1.6 1.7V8.4a1.3 1.3 0 0 1 2.5 0"
+              d="M9 10.5V5.8a1 1 0 0 1 2 0v3.5m0-3.5V4.6a1 1 0 0 1 2 0v4.7m0-3.4a1 1 0 0 1 2 0v4.2m0-2a1 1 0 0 1 2 0v4.3c0 2.9-2 5.1-4.8 5.1h-.9c-2.1 0-3.4-1-4.6-2.7l-1.5-2.5a1.05 1.05 0 0 1 1.7-1.2l1.2 1.3V6.8a1 1 0 0 1 2 0"
               className="cc-shape"
-              strokeWidth={1.6}
+              strokeWidth={1.35}
             />
           </g>
 
-          {/* 3. Closed Grabbing Hand (Active Pan) */}
+          {/* 3. Excalidraw Grabbing Hand (Active Pan) */}
           <g className="cc-layer cc-grabbing">
             <path
-              d="M8.5 13.5v-2.2a1.3 1.3 0 0 1 2.6 0v1m0-1.6a1.3 1.3 0 0 1 2.6 0v1.6m0-1.4a1.3 1.3 0 0 1 2.6 0v1.4m0-.8a1.25 1.25 0 0 1 2.5 0v4.2c0 3.4-2.3 5.8-5.7 5.8h-1.1c-2.4 0-4.1-1.3-5.1-3.3l-1.1-2.2a1.3 1.3 0 0 1 2.2-1.3l.6.7"
+              d="M7 10.8V9a1 1 0 0 1 2 0v.8m0-1.3a1 1 0 0 1 2 0v1.3m0-1.1a1 1 0 0 1 2 0v1.1m0-.6a1 1 0 0 1 2 0v3.3c0 2.7-1.8 4.6-4.5 4.6h-.9c-1.9 0-3.2-1-4-2.6l-.9-1.8a1 1 0 0 1 1.7-1l.5.5"
               className="cc-shape"
-              strokeWidth={1.6}
+              strokeWidth={1.35}
             />
           </g>
 
-          {/* 4. Precision Crosshair + Shape/Arrow Badges */}
+          {/* 4. Razor-crisp Excalidraw Precision Crosshair + Minimal Corner Glyph */}
           <g className="cc-layer cc-crosshair">
-            {/* Crosshair bars in Ghost rounded style */}
-            <rect x="10" y="2.5" width="2" height="5.5" rx="1" className="cc-shape" strokeWidth={1.1} />
-            <rect x="10" y="14" width="2" height="5.5" rx="1" className="cc-shape" strokeWidth={1.1} />
-            <rect x="2.5" y="10" width="5.5" height="2" rx="1" className="cc-shape" strokeWidth={1.1} />
-            <rect x="14" y="10" width="5.5" height="2" rx="1" className="cc-shape" strokeWidth={1.1} />
-            <circle cx="11" cy="11" r="1.4" fill="var(--cc-accent)" stroke="var(--cc-stroke)" strokeWidth={0.8} />
+            {/* Dark halo for universal contrast */}
+            <path
+              d="M10 2.5 V7.2 M10 12.8 V17.5 M2.5 10 H7.2 M12.8 10 H17.5"
+              fill="none"
+              stroke="rgba(8, 10, 15, 0.85)"
+              strokeWidth={2.6}
+              strokeLinecap="round"
+            />
+            {/* Hairline crisp white crosshair */}
+            <path
+              d="M10 2.5 V7.2 M10 12.8 V17.5 M2.5 10 H7.2 M12.8 10 H17.5"
+              fill="none"
+              stroke="#ffffff"
+              strokeWidth={1.25}
+              strokeLinecap="round"
+            />
+            <circle cx="10" cy="10" r="1.2" fill="var(--cc-accent)" />
 
-            {/* Miniature Shape Badges at bottom-right */}
+            {/* Subtle 6px corner badge */}
             <g className="cc-layer cc-badge-rectangle">
-              <rect
-                x="16.5"
-                y="16.5"
-                width="9"
-                height="7.5"
-                rx="1.8"
-                className="cc-shape"
-                strokeWidth={1.3}
-              />
+              <rect x="14.5" y="14.5" width="6" height="5" rx="1" fill="none" stroke="rgba(8,10,15,0.85)" strokeWidth={2.2} />
+              <rect x="14.5" y="14.5" width="6" height="5" rx="1" fill="none" stroke="#ffffff" strokeWidth={1.15} />
             </g>
             <g className="cc-layer cc-badge-diamond">
-              <polygon
-                points="21,15.5 26,20.5 21,25.5 16,20.5"
-                className="cc-shape"
-                strokeWidth={1.3}
-              />
+              <polygon points="17.5,14 21,17.5 17.5,21 14,17.5" fill="none" stroke="rgba(8,10,15,0.85)" strokeWidth={2.2} />
+              <polygon points="17.5,14 21,17.5 17.5,21 14,17.5" fill="none" stroke="#ffffff" strokeWidth={1.15} />
             </g>
             <g className="cc-layer cc-badge-circle">
-              <circle cx="21" cy="20.5" r="4.3" className="cc-shape" strokeWidth={1.3} />
+              <circle cx="17.5" cy="17.5" r="3" fill="none" stroke="rgba(8,10,15,0.85)" strokeWidth={2.2} />
+              <circle cx="17.5" cy="17.5" r="3" fill="none" stroke="#ffffff" strokeWidth={1.15} />
             </g>
             <g className="cc-layer cc-badge-pill">
-              <rect
-                x="15.5"
-                y="17.5"
-                width="10.5"
-                height="6"
-                rx="3"
-                className="cc-shape"
-                strokeWidth={1.3}
-              />
+              <rect x="13.5" y="15.2" width="7.5" height="4.2" rx="2.1" fill="none" stroke="rgba(8,10,15,0.85)" strokeWidth={2.2} />
+              <rect x="13.5" y="15.2" width="7.5" height="4.2" rx="2.1" fill="none" stroke="#ffffff" strokeWidth={1.15} />
             </g>
             <g className="cc-layer cc-badge-cylinder">
-              <path
-                d="M17 18.2c0-1 1.8-1.7 4-1.7s4 .7 4 1.7v5.3c0 1-1.8 1.7-4 1.7s-4-.7-4-1.7v-5.3Z"
-                className="cc-shape"
-                strokeWidth={1.3}
-              />
-              <ellipse cx="21" cy="18.2" rx="4" ry="1.5" fill="var(--cc-accent)" stroke="var(--cc-stroke)" strokeWidth={1} />
+              <ellipse cx="17.5" cy="15.5" rx="2.8" ry="1.1" fill="none" stroke="#ffffff" strokeWidth={1.1} />
+              <path d="M14.7 15.5v3.5c0 .6 1.3 1.1 2.8 1.1s2.8-.5 2.8-1.1v-3.5" fill="none" stroke="#ffffff" strokeWidth={1.1} />
             </g>
             <g className="cc-layer cc-badge-hexagon">
-              <polygon
-                points="18.2,16.5 23.8,16.5 26.2,20.5 23.8,24.5 18.2,24.5 15.8,20.5"
-                className="cc-shape"
-                strokeWidth={1.3}
-              />
+              <polygon points="15.8,14.5 19.2,14.5 21,17.5 19.2,20.5 15.8,20.5 14,17.5" fill="none" stroke="rgba(8,10,15,0.85)" strokeWidth={2.2} />
+              <polygon points="15.8,14.5 19.2,14.5 21,17.5 19.2,20.5 15.8,20.5 14,17.5" fill="none" stroke="#ffffff" strokeWidth={1.15} />
+            </g>
+            <g className="cc-layer cc-badge-frame">
+              <path d="M15.5 13.5 V20.5 M19.5 13.5 V20.5 M13.5 15.5 H21.5 M13.5 19.5 H21.5" fill="none" stroke="var(--cc-accent)" strokeWidth={1.25} strokeLinecap="round" />
             </g>
             <g className="cc-layer cc-badge-arrow">
-              <path
-                d="M16.5 24.5 L24.5 16.5 M24.5 16.5 L19.5 16.5 M24.5 16.5 L24.5 21.5"
-                fill="none"
-                stroke="var(--cc-stroke)"
-                strokeWidth={3.4}
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              />
-              <path
-                d="M16.5 24.5 L24.5 16.5 M24.5 16.5 L19.5 16.5 M24.5 16.5 L24.5 21.5"
-                fill="none"
-                stroke="var(--cc-accent)"
-                strokeWidth={1.8}
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              />
+              <path d="M14 20.5 L20.2 14.3 M20.2 14.3 H16.2 M20.2 14.3 V18.3" fill="none" stroke="rgba(8,10,15,0.85)" strokeWidth={2.4} strokeLinecap="round" strokeLinejoin="round" />
+              <path d="M14 20.5 L20.2 14.3 M20.2 14.3 H16.2 M20.2 14.3 V18.3" fill="none" stroke="var(--cc-accent)" strokeWidth={1.3} strokeLinecap="round" strokeLinejoin="round" />
             </g>
           </g>
 
-          {/* 5. Ghost Text I-Beam */}
+          {/* 5. Slender Excalidraw Text I-Beam */}
           <g className="cc-layer cc-text">
             <path
-              d="M9.5 5.5c1.5 0 3.2.5 4.5 1.8 1.3-1.3 3-1.8 4.5-1.8v2.2c-1.1 0-2.4.5-3.2 1.4v9.8c.8.9 2.1 1.4 3.2 1.4v2.2c-1.5 0-3.2-.5-4.5-1.8-1.3 1.3-3 1.8-4.5 1.8v-2.2c1.1 0 2.4-.5 3.2-1.4V9.1C11.9 8.2 10.6 7.7 9.5 7.7V5.5Z"
-              className="cc-shape"
-              strokeWidth={1.4}
+              d="M8.5 4.5 H13.5 M11 4.5 V17.5 M8.5 17.5 H13.5 M9.5 11 H12.5"
+              fill="none"
+              stroke="rgba(8, 10, 15, 0.85)"
+              strokeWidth={2.8}
+              strokeLinecap="round"
+            />
+            <path
+              d="M8.5 4.5 H13.5 M11 4.5 V17.5 M8.5 17.5 H13.5 M9.5 11 H12.5"
+              fill="none"
+              stroke="#ffffff"
+              strokeWidth={1.3}
+              strokeLinecap="round"
             />
           </g>
 
-          {/* 6. Ghost Freehand Pen / Stylus */}
+          {/* 6. Fine-Tip Drafting Pen */}
           <g className="cc-layer cc-freehand">
             <path
-              d="M4 24 L6.4 17.6 L19.8 4.2 a2.2 2.2 0 0 1 3.1 0 l.9 .9 a2.2 2.2 0 0 1 0 3.1 L10.4 21.6 Z"
+              d="M2.5 19.5 L4.8 13.6 L15.4 3 a1.6 1.6 0 0 1 2.3 0 l.8 .8 a1.6 1.6 0 0 1 0 2.3 L7.9 16.7 Z"
               className="cc-shape"
-              strokeWidth={1.6}
+              strokeWidth={1.3}
             />
-            <path
-              d="M17.2 6.8 L21.2 10.8"
-              stroke="var(--cc-stroke)"
-              strokeWidth={1.4}
-              strokeLinecap="round"
-            />
-            <circle cx="4.5" cy="23.5" r="1.4" fill="var(--cc-accent)" stroke="var(--cc-stroke)" strokeWidth={0.9} />
+            <circle cx="2.5" cy="19.5" r="1.2" fill="var(--cc-accent)" />
           </g>
 
-          {/* 7. Ghost Eraser */}
+          {/* 7. Crisp Excalidraw Hollow Eraser */}
           <g className="cc-layer cc-eraser">
             <path
-              d="M5.2 18.8 L15.5 7.2 a2.2 2.2 0 0 1 3.2-.1 l4.2 3.8 a2.2 2.2 0 0 1 .1 3.2 L12.7 23.6 a2 2 0 0 1-1.5.7 H7.4 a2 2 0 0 1-1.5-.7 l-.7-.7 a2.2 2.2 0 0 1 0-3.1 Z"
-              className="cc-shape"
-              strokeWidth={1.6}
+              d="M4.2 14.5 L12.2 6.2 a1.6 1.6 0 0 1 2.3 0 l3.3 3.2 a1.6 1.6 0 0 1 0 2.3 L10.2 19 a1.4 1.4 0 0 1-1 .4 H6 a1.4 1.4 0 0 1-1-.4 l-.8-.8 a1.6 1.6 0 0 1 0-2.3 Z"
+              fill="rgba(13, 17, 23, 0.78)"
+              stroke="#ffffff"
+              strokeWidth={1.35}
+              strokeLinejoin="round"
             />
-            <path
-              d="M9.8 13.7 L17.1 20.3"
-              stroke="var(--cc-accent)"
-              strokeWidth={2.2}
-              strokeLinecap="round"
-            />
+            <path d="M8.2 10.6 L13.8 16.1" stroke="var(--cc-accent)" strokeWidth={1.35} />
           </g>
 
-          {/* 8. Snap-Connect Reticle (Over Node Handles) */}
+          {/* 8. Snap-Connect Magnetic Reticle */}
           <g className="cc-layer cc-connect">
-            <circle
-              cx="14"
-              cy="14"
-              r="7.5"
-              fill="rgba(0, 200, 212, 0.16)"
-              stroke="var(--cc-stroke)"
-              strokeWidth={2.6}
-            />
-            <circle
-              cx="14"
-              cy="14"
-              r="7.5"
-              fill="none"
-              stroke="var(--cc-accent)"
-              strokeWidth={1.6}
-            />
-            <circle cx="14" cy="14" r="2.6" className="cc-shape" strokeWidth={1.2} />
+            <circle cx="11" cy="11" r="5.5" fill="rgba(0, 200, 212, 0.16)" stroke="var(--cc-accent)" strokeWidth={1.5} />
+            <circle cx="11" cy="11" r="2" fill="#ffffff" />
           </g>
 
-          {/* 9. Ghost Node Resize Cursor */}
+          {/* 9. Crisp Bidirectional Node Resize */}
           <g className="cc-layer cc-resize">
             <path
-              d="M4.5 14 L9.5 9.5 V12.3 H18.5 V9.5 L23.5 14 L18.5 18.5 V15.7 H9.5 V18.5 Z"
+              d="M3.5 11 L7.5 7.5 V9.7 H14.5 V7.5 L18.5 11 L14.5 14.5 V12.3 H7.5 V14.5 Z"
               className="cc-shape"
-              strokeWidth={1.4}
+              strokeWidth={1.15}
             />
           </g>
         </svg>

@@ -67,6 +67,9 @@ const SHAPE_PREVIEWS: Record<NodeShape, React.ReactNode> = {
       />
     </svg>
   ),
+  frame: (
+    <div className="w-40 h-24 bg-bg-surface/40 border-2 border-dashed border-accent-primary rounded-md opacity-60" />
+  ),
   text: (
     <div className="w-24 h-8 bg-bg-surface border-2 border-accent-primary rounded-lg opacity-50 flex items-center justify-center text-xs text-text-primary">
       Text

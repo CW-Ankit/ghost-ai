@@ -1,18 +1,20 @@
 'use client'
 
-import React, { useState, useEffect, useRef } from 'react'
-import { NodeProps, Handle, Position, NodeResizer, useReactFlow } from '@xyflow/react'
+import React, { useState, useEffect, useRef, useMemo } from 'react'
+import { Handle, Position, NodeResizer, useReactFlow } from '@xyflow/react'
 import {
-  CanvasNode as CanvasNodeType,
-  CanvasNodeData,
   NODE_COLORS,
   NodeShape,
   BorderStyle,
   FontSize,
   TextAlign,
+  FillStyle,
+  RoughnessLevel,
+  EdgeRoundness,
 } from '@/lib/canvas/types'
 import { cn } from '@/lib/utils'
 import { useCanvasContext } from '../../context/canvas-context'
+import { buildRoughShapePaths, hashNodeSeed } from '../../lib/rough-shape'
 
 const FONT_SIZE_MAP: Record<FontSize, string> = {
   sm: 'text-xs',
@@ -26,151 +28,117 @@ const TEXT_ALIGN_MAP: Record<TextAlign, string> = {
   right: 'text-right',
 }
 
-const BORDER_STYLE_MAP: Record<BorderStyle, React.CSSProperties> = {
-  solid: { borderStyle: 'solid' },
-  dashed: { borderStyle: 'dashed' },
-  dotted: { borderStyle: 'dotted' },
-  none: { borderStyle: 'none', borderWidth: 0 },
-}
+function RoughNodeShape({
+  id,
+  shape,
+  width,
+  height,
+  fillColor,
+  strokeColor,
+  fillStyle,
+  borderStyle,
+  strokeWidth,
+  roughness,
+  roundness,
+  seed,
+  selected,
+}: {
+  id: string
+  shape: NodeShape
+  width: number
+  height: number
+  fillColor: string
+  strokeColor: string
+  fillStyle: FillStyle
+  borderStyle: BorderStyle
+  strokeWidth: number
+  roughness: RoughnessLevel
+  roundness: EdgeRoundness
+  seed?: number
+  selected: boolean
+}) {
+  const resolvedSeed = seed ?? hashNodeSeed(id)
+  const paths = useMemo(
+    () =>
+      buildRoughShapePaths({
+        shape,
+        width,
+        height,
+        fillColor,
+        strokeColor: selected ? '#00c8d4' : strokeColor,
+        fillStyle,
+        borderStyle,
+        strokeWidth: selected ? Math.max(strokeWidth, 2) : strokeWidth,
+        roughness,
+        roundness,
+        seed: resolvedSeed,
+      }),
+    [
+      shape,
+      width,
+      height,
+      fillColor,
+      strokeColor,
+      selected,
+      fillStyle,
+      borderStyle,
+      strokeWidth,
+      roughness,
+      roundness,
+      resolvedSeed,
+    ]
+  )
 
-const SHAPE_SVG: Record<
-  NodeShape,
-  (props: { color: string; selected: boolean; borderStyle?: BorderStyle }) => React.ReactNode
-> = {
-  rectangle: ({ color, selected, borderStyle = 'solid' }) => (
-    <div
-      className={cn(
-        'w-full h-full rounded-lg border-2 transition-all',
-        selected
-          ? 'border-accent-primary shadow-[0_0_10px_rgba(0,200,212,0.3)]'
-          : 'border-border-default'
-      )}
-      style={{ backgroundColor: color, ...BORDER_STYLE_MAP[borderStyle] }}
-    />
-  ),
-  pill: ({ color, selected, borderStyle = 'solid' }) => (
-    <div
-      className={cn(
-        'w-full h-full rounded-full border-2 transition-all',
-        selected
-          ? 'border-accent-primary shadow-[0_0_10px_rgba(0,200,212,0.3)]'
-          : 'border-border-default'
-      )}
-      style={{ backgroundColor: color, ...BORDER_STYLE_MAP[borderStyle] }}
-    />
-  ),
-  circle: ({ color, selected, borderStyle = 'solid' }) => (
-    <div
-      className={cn(
-        'w-full h-full rounded-full border-2 transition-all',
-        selected
-          ? 'border-accent-primary shadow-[0_0_10px_rgba(0,200,212,0.3)]'
-          : 'border-border-default'
-      )}
-      style={{ backgroundColor: color, ...BORDER_STYLE_MAP[borderStyle] }}
-    />
-  ),
-  diamond: ({ color, selected, borderStyle = 'solid' }) => (
+  return (
     <svg
-      className="w-full h-full overflow-visible"
-      viewBox="0 0 100 100"
-      preserveAspectRatio="none"
+      width={width}
+      height={height}
+      viewBox={`0 0 ${width} ${height}`}
+      className={cn(
+        'w-full h-full overflow-visible transition-filter duration-150',
+        selected && 'drop-shadow-[0_0_12px_rgba(0,200,212,0.22)]'
+      )}
     >
-      <polygon
-        points="50,0 100,50 50,100 0,50"
-        fill={color}
-        stroke={selected ? 'var(--accent-primary)' : 'var(--border-default)'}
-        strokeWidth="4"
-        strokeDasharray={
-          borderStyle === 'dashed' ? '8 4' : borderStyle === 'dotted' ? '2 4' : undefined
-        }
-        strokeOpacity={borderStyle === 'none' ? 0 : 1}
-        className="transition-all"
-      />
+      {paths.map((p, idx) => (
+        <path
+          key={idx}
+          d={p.d}
+          fill={p.fill || 'none'}
+          stroke={p.stroke || 'none'}
+          strokeWidth={p.strokeWidth}
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+      ))}
     </svg>
-  ),
-  hexagon: ({ color, selected, borderStyle = 'solid' }) => (
-    <svg
-      className="w-full h-full overflow-visible"
-      viewBox="0 0 100 100"
-      preserveAspectRatio="none"
-    >
-      <polygon
-        points="25,0 75,0 100,50 75,100 25,100 0,50"
-        fill={color}
-        stroke={selected ? 'var(--accent-primary)' : 'var(--border-default)'}
-        strokeWidth="4"
-        strokeDasharray={
-          borderStyle === 'dashed' ? '8 4' : borderStyle === 'dotted' ? '2 4' : undefined
-        }
-        strokeOpacity={borderStyle === 'none' ? 0 : 1}
-        className="transition-all"
-      />
-    </svg>
-  ),
-  cylinder: ({ color, selected, borderStyle = 'solid' }) => (
-    <svg
-      className="w-full h-full overflow-visible"
-      viewBox="0 0 100 100"
-      preserveAspectRatio="none"
-    >
-      <ellipse
-        cx="50"
-        cy="20"
-        rx="40"
-        ry="10"
-        fill={color}
-        stroke={selected ? 'var(--accent-primary)' : 'var(--border-default)'}
-        strokeWidth="4"
-        strokeDasharray={
-          borderStyle === 'dashed' ? '8 4' : borderStyle === 'dotted' ? '2 4' : undefined
-        }
-        strokeOpacity={borderStyle === 'none' ? 0 : 1}
-      />
-      <path
-        d="M10,20 L10,80 A40,10 0 0,0 90,80 L90,20"
-        fill={color}
-        stroke={selected ? 'var(--accent-primary)' : 'var(--border-default)'}
-        strokeWidth="4"
-        strokeDasharray={
-          borderStyle === 'dashed' ? '8 4' : borderStyle === 'dotted' ? '2 4' : undefined
-        }
-        strokeOpacity={borderStyle === 'none' ? 0 : 1}
-      />
-      <ellipse
-        cx="50"
-        cy="80"
-        rx="40"
-        ry="10"
-        fill={color}
-        stroke={selected ? 'var(--accent-primary)' : 'var(--border-default)'}
-        strokeWidth="4"
-        strokeDasharray={
-          borderStyle === 'dashed' ? '8 4' : borderStyle === 'dotted' ? '2 4' : undefined
-        }
-        strokeOpacity={borderStyle === 'none' ? 0 : 1}
-      />
-    </svg>
-  ),
-  // text and freehand handled by their own node types — these are fallbacks
-  text: () => null,
-  freehand: () => null,
+  )
 }
 
 function CanvasNodeComponent(props: any) {
-  const { id, data, selected } = props
+  const { id, data, selected, width, height } = props
   const { setNodes } = useReactFlow()
   const { isReadOnly } = useCanvasContext()
   const [isEditing, setIsEditing] = useState(false)
   const [text, setText] = useState(data.label)
   const textareaRef = useRef<HTMLTextAreaElement>(null)
 
+  const shape: NodeShape = data.shape || 'rectangle'
   const color = NODE_COLORS[data.color] || NODE_COLORS.default
   const fontSize: FontSize = data.fontSize || 'md'
   const textAlign: TextAlign = data.textAlign || 'center'
   const borderStyle: BorderStyle = data.borderStyle || 'solid'
+  const fillStyle: FillStyle = data.fillStyle || 'solid'
+  const roughness: RoughnessLevel = data.roughness ?? 1
+  const roundness: EdgeRoundness = data.roundness || 'round'
+  const strokeWidth: number = data.strokeWidth || 2
+  const strokeColor: string = data.strokeColor || color.stroke
   const opacity = data.opacity !== undefined ? data.opacity : 100
   const locked = data.locked || false
+
+  const boxWidth =
+    typeof width === 'number' && width > 0 ? width : shape === 'circle' ? 96 : 160
+  const boxHeight =
+    typeof height === 'number' && height > 0 ? height : shape === 'circle' ? 96 : 76
 
   useEffect(() => {
     setText(data.label)
@@ -303,16 +271,30 @@ function CanvasNodeComponent(props: any) {
 
       <div
         className={cn(
-          'relative w-full h-full transition-all duration-200 flex items-center justify-center text-center rounded-xl',
-          'px-4 py-3',
+          'relative w-full h-full transition-all duration-200 flex items-center justify-center text-center',
           data.diff === 'added' &&
-            'ring-2 ring-accent-primary/60 ring-offset-2 ring-offset-bg-base',
-          data.diff === 'modified' && 'ring-2 ring-accent-ai/60 ring-offset-2 ring-offset-bg-base'
+            'ring-2 ring-accent-primary/60 ring-offset-2 ring-offset-bg-base rounded-xl',
+          data.diff === 'modified' &&
+            'ring-2 ring-accent-ai/60 ring-offset-2 ring-offset-bg-base rounded-xl'
         )}
       >
-        {SHAPE_SVG[data.shape as NodeShape]?.({ color: color.fill, selected, borderStyle })}
+        <RoughNodeShape
+          id={id}
+          shape={shape}
+          width={boxWidth}
+          height={boxHeight}
+          fillColor={color.fill}
+          strokeColor={strokeColor}
+          fillStyle={fillStyle}
+          borderStyle={borderStyle}
+          strokeWidth={strokeWidth}
+          roughness={roughness}
+          roundness={roundness}
+          seed={data.seed}
+          selected={selected}
+        />
 
-        <div className="absolute inset-0 flex items-center justify-center pointer-events-none p-4">
+        <div className="absolute inset-0 flex items-center justify-center pointer-events-none px-3.5 py-2.5">
           {isEditing ? (
             <textarea
               ref={textareaRef}

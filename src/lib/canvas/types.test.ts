@@ -21,6 +21,7 @@ describe('Canvas Tools & Types', () => {
       'pill',
       'cylinder',
       'hexagon',
+      'frame',
       'text',
       'arrow',
       'freehand',
@@ -32,9 +33,10 @@ describe('Canvas Tools & Types', () => {
     })
   })
 
-  it('supports text and freehand as valid node shapes', () => {
+  it('supports text, freehand, and frame as valid node shapes', () => {
     expect(NODE_SHAPES).toContain('text')
     expect(NODE_SHAPES).toContain('freehand')
+    expect(NODE_SHAPES).toContain('frame')
     expect(NODE_SHAPES).toContain('rectangle')
     expect(NODE_SHAPES).toContain('diamond')
     expect(NODE_SHAPES).toContain('circle')
@@ -55,6 +57,7 @@ describe('Canvas Tools & Types', () => {
 
     Object.values(NODE_COLORS).forEach((color) => {
       expect(color.fill).toMatch(/^#/)
+      expect(color.stroke).toMatch(/^#/)
       expect(color.text).toMatch(/^#/)
     })
   })

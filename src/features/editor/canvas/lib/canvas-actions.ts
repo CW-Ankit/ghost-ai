@@ -1,0 +1,180 @@
+import type { CanvasNode } from '@/lib/canvas/types'
+
+export type AlignmentKind = 'left' | 'center' | 'right' | 'top' | 'middle' | 'bottom'
+export type DistributeAxis = 'horizontal' | 'vertical'
+export type LayerOrderAction = 'front' | 'forward' | 'backward' | 'back'
+
+export function getNodeDimensions(node: Pick<CanvasNode, 'style' | 'measured' | 'data'>): {
+  width: number
+  height: number
+} {
+  const measuredW = node.measured?.width
+  const measuredH = node.measured?.height
+  const styleW = typeof node.style?.width === 'number' ? node.style.width : undefined
+  const styleH = typeof node.style?.height === 'number' ? node.style.height : undefined
+
+  const defaultW = node.data?.shape === 'frame' ? 420 : node.data?.shape === 'circle' ? 96 : 160
+  const defaultH = node.data?.shape === 'frame' ? 280 : node.data?.shape === 'circle' ? 96 : 76
+
+  return {
+    width: measuredW || styleW || defaultW,
+    height: measuredH || styleH || defaultH,
+  }
+}
+
+export function alignSelectedNodes(
+  nodes: CanvasNode[],
+  selectedIds: Set<string>,
+  alignment: AlignmentKind
+): CanvasNode[] {
+  const targets = nodes.filter((n) => selectedIds.has(n.id) && !n.data?.locked)
+  if (targets.length < 2) return nodes
+
+  const boxes = targets.map((n) => {
+    const { width, height } = getNodeDimensions(n)
+    return {
+      id: n.id,
+      x: n.position.x,
+      y: n.position.y,
+      width,
+      height,
+      right: n.position.x + width,
+      bottom: n.position.y + height,
+    }
+  })
+
+  const minX = Math.min(...boxes.map((b) => b.x))
+  const maxRight = Math.max(...boxes.map((b) => b.right))
+  const centerX = (minX + maxRight) / 2
+  const minY = Math.min(...boxes.map((b) => b.y))
+  const maxBottom = Math.max(...boxes.map((b) => b.bottom))
+  const centerY = (minY + maxBottom) / 2
+
+  const byId = new Map(boxes.map((b) => [b.id, b]))
+
+  return nodes.map((node) => {
+    const box = byId.get(node.id)
+    if (!box) return node
+
+    let x = node.position.x
+    let y = node.position.y
+    if (alignment === 'left') x = minX
+    else if (alignment === 'center') x = centerX - box.width / 2
+    else if (alignment === 'right') x = maxRight - box.width
+    else if (alignment === 'top') y = minY
+    else if (alignment === 'middle') y = centerY - box.height / 2
+    else if (alignment === 'bottom') y = maxBottom - box.height
+
+    return { ...node, position: { x: Math.round(x), y: Math.round(y) } }
+  })
+}
+
+export function distributeSelectedNodes(
+  nodes: CanvasNode[],
+  selectedIds: Set<string>,
+  axis: DistributeAxis
+): CanvasNode[] {
+  const targets = nodes.filter((n) => selectedIds.has(n.id) && !n.data?.locked)
+  if (targets.length < 3) return nodes
+
+  const items = targets.map((n) => {
+    const { width, height } = getNodeDimensions(n)
+    return { node: n, width, height }
+  })
+
+  const positionMap = new Map<string, { x: number; y: number }>()
+
+  if (axis === 'horizontal') {
+    const sorted = [...items].sort((a, b) => a.node.position.x - b.node.position.x)
+    const first = sorted[0]
+    const last = sorted[sorted.length - 1]
+    const totalSpan = last.node.position.x + last.width - first.node.position.x
+    const occupied = sorted.reduce((sum, item) => sum + item.width, 0)
+    const gap = (totalSpan - occupied) / (sorted.length - 1)
+    let cursorX = first.node.position.x
+    sorted.forEach((item) => {
+      positionMap.set(item.node.id, { x: Math.round(cursorX), y: item.node.position.y })
+      cursorX += item.width + gap
+    })
+  } else {
+    const sorted = [...items].sort((a, b) => a.node.position.y - b.node.position.y)
+    const first = sorted[0]
+    const last = sorted[sorted.length - 1]
+    const totalSpan = last.node.position.y + last.height - first.node.position.y
+    const occupied = sorted.reduce((sum, item) => sum + item.height, 0)
+    const gap = (totalSpan - occupied) / (sorted.length - 1)
+    let cursorY = first.node.position.y
+    sorted.forEach((item) => {
+      positionMap.set(item.node.id, { x: item.node.position.x, y: Math.round(cursorY) })
+      cursorY += item.height + gap
+    })
+  }
+
+  return nodes.map((node) => {
+    const nextPos = positionMap.get(node.id)
+    return nextPos ? { ...node, position: nextPos } : node
+  })
+}
+
+export function reorderNodesLayer(
+  nodes: CanvasNode[],
+  selectedIds: Set<string>,
+  action: LayerOrderAction
+): CanvasNode[] {
+  if (selectedIds.size === 0) return nodes
+
+  const selected = nodes.filter((n) => selectedIds.has(n.id))
+  const rest = nodes.filter((n) => !selectedIds.has(n.id))
+
+  if (action === 'front') {
+    return [...rest, ...selected]
+  }
+  if (action === 'back') {
+    return [...selected, ...rest]
+  }
+
+  const next = [...nodes]
+  if (action === 'forward') {
+    for (let i = next.length - 2; i >= 0; i -= 1) {
+      if (selectedIds.has(next[i].id) && !selectedIds.has(next[i + 1].id)) {
+        const tmp = next[i]
+        next[i] = next[i + 1]
+        next[i + 1] = tmp
+      }
+    }
+    return next
+  }
+
+  for (let i = 1; i < next.length; i += 1) {
+    if (selectedIds.has(next[i].id) && !selectedIds.has(next[i - 1].id)) {
+      const tmp = next[i]
+      next[i] = next[i - 1]
+      next[i - 1] = tmp
+    }
+  }
+  return next
+}
+
+/**
+ * Returns IDs of nodes whose visual centers fall inside the given Frame node's
+ * bounds (excluding locked nodes and other frames), so dragging an Architecture
+ * Container moves its child nodes smoothly with it.
+ */
+export function findEnclosedNodeIds(frameNode: CanvasNode, allNodes: CanvasNode[]): string[] {
+  const frameDim = getNodeDimensions(frameNode)
+  const left = frameNode.position.x
+  const top = frameNode.position.y
+  const right = left + frameDim.width
+  const bottom = top + frameDim.height
+
+  return allNodes
+    .filter((candidate) => {
+      if (candidate.id === frameNode.id) return false
+      if (candidate.data?.shape === 'frame' || candidate.data?.locked) return false
+      const dim = getNodeDimensions(candidate)
+      const cx = candidate.position.x + dim.width / 2
+      const cy = candidate.position.y + dim.height / 2
+      return cx >= left && cx <= right && cy >= top && cy <= bottom
+    })
+    .map((n) => n.id)
+}

@@ -8,6 +8,7 @@ export const NODE_SHAPES = [
   'pill',
   'cylinder',
   'hexagon',
+  'frame',
   'text',
   'freehand',
 ] as const
@@ -16,18 +17,19 @@ export type NodeShape = (typeof NODE_SHAPES)[number]
 
 export type NodeColor = {
   fill: string
+  stroke: string
   text: string
 }
 
 export const NODE_COLORS: Record<string, NodeColor> = {
-  default: { fill: '#1F1F1F', text: '#EDEDED' },
-  blue: { fill: '#10233D', text: '#52A8FF' },
-  purple: { fill: '#2E1938', text: '#BF7AF0' },
-  orange: { fill: '#331B00', text: '#FF990A' },
-  red: { fill: '#3C1618', text: '#FF6166' },
-  pink: { fill: '#3A1726', text: '#F75F8F' },
-  green: { fill: '#0F2E18', text: '#62C073' },
-  teal: { fill: '#062822', text: '#0AC7B4' },
+  default: { fill: '#171b22', stroke: '#4b5565', text: '#f0f2f6' },
+  blue: { fill: '#10233D', stroke: '#52A8FF', text: '#8ec8ff' },
+  purple: { fill: '#261735', stroke: '#BF7AF0', text: '#d8aff8' },
+  orange: { fill: '#2f1c07', stroke: '#FF990A', text: '#ffba52' },
+  red: { fill: '#35161a', stroke: '#FF6166', text: '#ff9498' },
+  pink: { fill: '#331626', stroke: '#F75F8F', text: '#fa94b4' },
+  green: { fill: '#0f2918', stroke: '#62C073', text: '#8fdba0' },
+  teal: { fill: '#072726', stroke: '#00c8d4', text: '#5ce6ef' },
 }
 
 export type NodeColorKey = keyof typeof NODE_COLORS
@@ -35,6 +37,9 @@ export type NodeColorKey = keyof typeof NODE_COLORS
 export type FontSize = 'sm' | 'md' | 'lg'
 export type TextAlign = 'left' | 'center' | 'right'
 export type BorderStyle = 'solid' | 'dashed' | 'dotted' | 'none'
+export type FillStyle = 'solid' | 'hachure' | 'cross-hatch' | 'none'
+export type RoughnessLevel = 0 | 1 | 2
+export type EdgeRoundness = 'sharp' | 'round'
 
 // Declared as a type alias (not an interface) so it satisfies the
 // `Record<string, unknown>` constraint of @xyflow/react's Node generic.
@@ -42,18 +47,46 @@ export type CanvasNodeData = {
   label: string
   color: NodeColorKey
   shape: NodeShape
-  // Extended properties (all optional for backwards compatibility)
+  // Extended Excalidraw & architectural properties (optional for backwards compatibility)
   fontSize?: FontSize
   textAlign?: TextAlign
   borderStyle?: BorderStyle
+  fillStyle?: FillStyle
+  roughness?: RoughnessLevel
+  roundness?: EdgeRoundness
+  seed?: number
   opacity?: number
   locked?: boolean
-  // Freehand path data
+  // Freehand / stroke data
   pathData?: string
   strokeColor?: string
   strokeWidth?: number
   // Diff badges from AI generation
   diff?: 'added' | 'modified'
+}
+
+export interface CanvasToolDefaults {
+  color: NodeColorKey
+  fillStyle: FillStyle
+  borderStyle: BorderStyle
+  strokeWidth: number
+  roughness: RoughnessLevel
+  roundness: EdgeRoundness
+  fontSize: FontSize
+  textAlign: TextAlign
+  opacity: number
+}
+
+export const DEFAULT_TOOL_STYLE: CanvasToolDefaults = {
+  color: 'default',
+  fillStyle: 'solid',
+  borderStyle: 'solid',
+  strokeWidth: 2,
+  roughness: 1,
+  roundness: 'round',
+  fontSize: 'md',
+  textAlign: 'center',
+  opacity: 100,
 }
 
 export type CanvasNode = Node<CanvasNodeData>
@@ -69,6 +102,7 @@ export const CANVAS_TOOLS = [
   'pill',
   'cylinder',
   'hexagon',
+  'frame',
   'text',
   'arrow',
   'freehand',

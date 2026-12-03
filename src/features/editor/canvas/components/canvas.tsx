@@ -23,6 +23,7 @@ import { LiveObject, LiveMap, type Json, type JsonObject, type LsonObject } from
 import { CanvasNode } from './nodes/canvas-node'
 import { TextNode } from './nodes/text-node'
 import { FreehandNode } from './nodes/freehand-node'
+import { FrameNode } from './nodes/frame-node'
 import { CanvasEdge } from './edges/canvas-edge'
 import { CanvasToolbar } from './toolbar'
 import { CanvasControlBar } from './canvas-control-bar'
@@ -31,6 +32,7 @@ import { LiveCursors } from './live-cursors'
 import { CanvasContextProvider, useCanvasContext } from '../context/canvas-context'
 import { CanvasToolProvider, useCanvasTool } from '../context/canvas-tool-context'
 import { PropertiesPanel } from './properties-panel'
+import { ShortcutsDialog } from './shortcuts-dialog'
 import { ContextMenu, ContextMenuState } from './context-menu'
 import { GhostConnecting, GhostEmptyCanvas } from '@/components/illustrations'
 import { useKeyboardShortcuts } from '@/features/editor/canvas/hooks/use-keyboard-shortcuts'
@@ -40,6 +42,7 @@ import { useSaveContext } from '../context/save-context'
 import {
   CanvasNode as CanvasNodeType,
   CanvasEdge as CanvasEdgeType,
+  NODE_COLORS,
   NodeShape,
   CanvasTool,
   SerializedCanvasNode,
@@ -51,6 +54,8 @@ import {
   isEditableEventTarget,
   parseCanvasSnapshot,
 } from '@/features/editor/canvas/lib/canvas-helpers'
+import { buildSmoothFreehandPath, hashNodeSeed } from '@/features/editor/canvas/lib/rough-shape'
+import { findEnclosedNodeIds, getNodeDimensions } from '@/features/editor/canvas/lib/canvas-actions'
 import { useQuery } from 'convex/react'
 import { api } from '@/convex/_generated/api'
 import { Id } from '@/convex/_generated/dataModel'
@@ -60,6 +65,7 @@ const nodeTypes = {
   canvasNode: CanvasNode,
   textNode: TextNode,
   freehandNode: FreehandNode,
+  frameNode: FrameNode,
 }
 
 const edgeTypes = {
@@ -67,7 +73,15 @@ const edgeTypes = {
 }
 
 // Map tool name -> ReactFlow interaction mode
-const SHAPE_TOOLS = ['rectangle', 'diamond', 'circle', 'pill', 'cylinder', 'hexagon'] as const
+const SHAPE_TOOLS = [
+  'rectangle',
+  'diamond',
+  'circle',
+  'pill',
+  'cylinder',
+  'hexagon',
+  'frame',
+] as const
 type ShapeTool = (typeof SHAPE_TOOLS)[number]
 
 function isShapeTool(tool: CanvasTool): tool is ShapeTool {
@@ -75,9 +89,10 @@ function isShapeTool(tool: CanvasTool): tool is ShapeTool {
 }
 
 function getDefaultNodeSize(shape: NodeShape): { width: number; height: number } {
-  if (shape === 'circle') return { width: 80, height: 80 }
-  if (shape === 'diamond') return { width: 120, height: 90 }
-  return { width: 150, height: 70 }
+  if (shape === 'frame') return { width: 420, height: 280 }
+  if (shape === 'circle') return { width: 96, height: 96 }
+  if (shape === 'diamond') return { width: 132, height: 96 }
+  return { width: 160, height: 76 }
 }
 
 const BACKGROUND_VARIANTS: Record<'dots' | 'lines' | 'crosses', BackgroundVariant> = {
@@ -131,7 +146,7 @@ function CanvasInner({ projectId }: { projectId: string }) {
   const params = useParams()
   const roomId = params?.roomId as string
   const { isReadOnly } = useCanvasContext()
-  const { activeTool, setTool } = useCanvasTool()
+  const { activeTool, setTool, toolLocked, toolDefaults } = useCanvasTool()
   const { settings } = useAppSettings()
 
   const { nodes, edges, onNodesChange, onEdgesChange, onConnect, onDelete } =
@@ -153,21 +168,64 @@ function CanvasInner({ projectId }: { projectId: string }) {
   const canRedo = useCanRedo()
   const updateMyPresence = useUpdateMyPresence()
 
-  // ——— Freehand drawing state (refs are the source of truth while the
-  // gesture is active; state only drives the live preview) ———
+  // ——— Spacebar temporary pan (Excalidraw-style) ———
+  const [isSpacePanning, setIsSpacePanning] = useState(false)
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.code !== 'Space' || e.repeat || isEditableEventTarget(e.target)) return
+      e.preventDefault()
+      setIsSpacePanning(true)
+    }
+    const onKeyUp = (e: KeyboardEvent) => {
+      if (e.code === 'Space') setIsSpacePanning(false)
+    }
+    const onBlur = () => setIsSpacePanning(false)
+    window.addEventListener('keydown', onKeyDown)
+    window.addEventListener('keyup', onKeyUp)
+    window.addEventListener('blur', onBlur)
+    return () => {
+      window.removeEventListener('keydown', onKeyDown)
+      window.removeEventListener('keyup', onKeyUp)
+      window.removeEventListener('blur', onBlur)
+    }
+  }, [])
+
+  // ——— Freehand drawing state ———
   const [isDrawing, setIsDrawing] = useState(false)
   const [drawScreenPoints, setDrawScreenPoints] = useState<{ x: number; y: number }[]>([])
   const isDrawingRef = useRef(false)
   const drawPointsRef = useRef<{ x: number; y: number }[]>([])
 
-  // ——— Drag-to-place shape state ———
+  // ——— Drag-to-place shape / frame state ———
   const [shapeDrag, setShapeDrag] = useState<{
     start: { x: number; y: number }
     current: { x: number; y: number }
+    shiftKey: boolean
   } | null>(null)
   const shapeDragRef = useRef<{
     start: { x: number; y: number }
     current: { x: number; y: number }
+    shiftKey: boolean
+  } | null>(null)
+
+  // ——— Drag-to-connect arrow state ———
+  const [arrowDrag, setArrowDrag] = useState<{
+    start: { x: number; y: number }
+    current: { x: number; y: number }
+    sourceNodeId: string
+  } | null>(null)
+  const arrowDragRef = useRef<{
+    start: { x: number; y: number }
+    current: { x: number; y: number }
+    sourceNodeId: string
+  } | null>(null)
+
+  // ——— Frame drag child tracking ———
+  const frameDragRef = useRef<{
+    frameId: string
+    startFramePos: { x: number; y: number }
+    children: { id: string; startPos: { x: number; y: number } }[]
   } | null>(null)
 
   // ——— Context menu state ———
@@ -176,11 +234,11 @@ function CanvasInner({ projectId }: { projectId: string }) {
   // ——— Clipboard state ———
   const clipboardRef = useRef<CanvasNodeType[]>([])
 
-  const handleZoomIn = useCallback(() => zoomIn({ duration: 300 }), [zoomIn])
-  const handleZoomOut = useCallback(() => zoomOut({ duration: 300 }), [zoomOut])
+  const handleZoomIn = useCallback(() => zoomIn({ duration: 240 }), [zoomIn])
+  const handleZoomOut = useCallback(() => zoomOut({ duration: 240 }), [zoomOut])
   const handleFitView = useCallback(() => fitView({ duration: 300 }), [fitView])
 
-  // ——— Finish freehand drawing (B2: path is relative to the node origin) ———
+  // ——— Finish freehand drawing (smooth quadratic ink) ———
   const finishFreehand = useCallback(() => {
     isDrawingRef.current = false
     setIsDrawing(false)
@@ -189,7 +247,6 @@ function CanvasInner({ projectId }: { projectId: string }) {
     drawPointsRef.current = []
     if (points.length < 2) return
 
-    // Calculate bounding box
     const xs = points.map((p) => p.x)
     const ys = points.map((p) => p.y)
     const minX = Math.min(...xs)
@@ -199,14 +256,10 @@ function CanvasInner({ projectId }: { projectId: string }) {
     const w = Math.max(maxX - minX, 20)
     const h = Math.max(maxY - minY, 20)
 
-    // Build SVG path relative to the node origin — the node is positioned at
-    // the bbox min, so every point must be offset by (minX, minY) or the
-    // stroke renders displaced by exactly that amount.
-    const pathData = points.reduce((path, pt, i) => {
-      const x = pt.x - minX
-      const y = pt.y - minY
-      return i === 0 ? `M ${x} ${y}` : `${path} L ${x} ${y}`
-    }, '')
+    const localPoints = points.map((pt) => ({ x: pt.x - minX, y: pt.y - minY }))
+    const pathData = buildSmoothFreehandPath(localPoints)
+    const activeStroke =
+      NODE_COLORS[toolDefaults.color]?.stroke || 'var(--text-primary)'
 
     const newNode: CanvasNodeType = {
       id: createCanvasNodeId('freehand'),
@@ -216,17 +269,18 @@ function CanvasInner({ projectId }: { projectId: string }) {
       data: {
         label: '',
         shape: 'freehand',
-        color: 'default',
+        color: toolDefaults.color,
         pathData,
-        strokeColor: 'var(--text-primary)',
-        strokeWidth: 2,
+        strokeColor: activeStroke,
+        strokeWidth: toolDefaults.strokeWidth,
+        opacity: toolDefaults.opacity,
       },
     }
     setNodes((nds) => [...nds, newNode])
-    setTool('select')
-  }, [setNodes, setTool])
+    if (!toolLocked) setTool('select')
+  }, [setNodes, setTool, toolLocked, toolDefaults])
 
-  // ——— Finish shape drag-to-place ———
+  // ——— Finish shape / frame drag-to-place ———
   const finishShapeDrag = useCallback(() => {
     const drag = shapeDragRef.current
     shapeDragRef.current = null
@@ -241,7 +295,6 @@ function CanvasInner({ projectId }: { projectId: string }) {
     let height: number
 
     if (dx < 8 && dy < 8) {
-      // Click with no drag — use default size
       const defaults = getDefaultNodeSize(shape)
       width = defaults.width
       height = defaults.height
@@ -250,27 +303,87 @@ function CanvasInner({ projectId }: { projectId: string }) {
         y: drag.start.y - height / 2,
       })
     } else {
-      // Use drag bounds
+      let endX = drag.current.x
+      let endY = drag.current.y
+      if (drag.shiftKey) {
+        const size = Math.max(Math.abs(endX - drag.start.x), Math.abs(endY - drag.start.y))
+        endX = drag.start.x + Math.sign(endX - drag.start.x || 1) * size
+        endY = drag.start.y + Math.sign(endY - drag.start.y || 1) * size
+      }
       const startFlow = screenToFlowPosition({ x: drag.start.x, y: drag.start.y })
-      const endFlow = screenToFlowPosition({ x: drag.current.x, y: drag.current.y })
+      const endFlow = screenToFlowPosition({ x: endX, y: endY })
       position = {
         x: Math.min(startFlow.x, endFlow.x),
         y: Math.min(startFlow.y, endFlow.y),
       }
-      width = Math.abs(endFlow.x - startFlow.x) || 150
-      height = Math.abs(endFlow.y - startFlow.y) || 70
+      width = Math.max(Math.abs(endFlow.x - startFlow.x), 48)
+      height = Math.max(Math.abs(endFlow.y - startFlow.y), 40)
     }
 
+    const id = createCanvasNodeId(shape)
+    const isFrame = shape === 'frame'
     const newNode: CanvasNodeType = {
-      id: createCanvasNodeId(shape),
-      type: 'canvasNode',
+      id,
+      type: isFrame ? 'frameNode' : 'canvasNode',
       position,
       style: { width, height },
-      data: { label: '', shape, color: 'default' },
+      ...(isFrame ? { zIndex: -10 } : {}),
+      data: {
+        label: isFrame ? 'Container' : '',
+        shape,
+        color: isFrame && toolDefaults.color === 'default' ? 'teal' : toolDefaults.color,
+        fillStyle: toolDefaults.fillStyle,
+        borderStyle: isFrame ? 'dashed' : toolDefaults.borderStyle,
+        strokeWidth: toolDefaults.strokeWidth,
+        roughness: toolDefaults.roughness,
+        roundness: toolDefaults.roundness,
+        fontSize: toolDefaults.fontSize,
+        textAlign: toolDefaults.textAlign,
+        opacity: toolDefaults.opacity,
+        seed: hashNodeSeed(id),
+      },
     }
-    setNodes((nds) => [...nds, newNode])
-    setTool('select')
-  }, [activeTool, screenToFlowPosition, setNodes, setTool])
+    setNodes((nds) => (isFrame ? [newNode, ...nds] : [...nds, newNode]))
+    if (!toolLocked) setTool('select')
+  }, [activeTool, screenToFlowPosition, setNodes, setTool, toolLocked, toolDefaults])
+
+  // ——— Find node hit by flow coordinates (ignoring frames unless fallback) ———
+  const findNodeAtFlowPosition = useCallback(
+    (flowPos: { x: number; y: number }, excludeId?: string) => {
+      const candidates = getNodes().filter((n) => {
+        if (n.id === excludeId) return false
+        const { width, height } = getNodeDimensions(n)
+        return (
+          flowPos.x >= n.position.x &&
+          flowPos.x <= n.position.x + width &&
+          flowPos.y >= n.position.y &&
+          flowPos.y <= n.position.y + height
+        )
+      })
+      return candidates.find((n) => n.data?.shape !== 'frame') ?? candidates[0] ?? null
+    },
+    [getNodes]
+  )
+
+  // ——— Finish drag-to-connect arrow ———
+  const finishArrowDrag = useCallback(() => {
+    const drag = arrowDragRef.current
+    arrowDragRef.current = null
+    setArrowDrag(null)
+    if (!drag) return
+
+    const targetFlow = screenToFlowPosition({ x: drag.current.x, y: drag.current.y })
+    const targetNode = findNodeAtFlowPosition(targetFlow, drag.sourceNodeId)
+    if (!targetNode) return
+
+    onConnect({
+      source: drag.sourceNodeId,
+      target: targetNode.id,
+      sourceHandle: null,
+      targetHandle: null,
+    })
+    if (!toolLocked) setTool('select')
+  }, [screenToFlowPosition, findNodeAtFlowPosition, onConnect, toolLocked, setTool])
 
   const handleMouseMove = useCallback(
     (event: React.MouseEvent) => {
@@ -278,13 +391,26 @@ function CanvasInner({ projectId }: { projectId: string }) {
       updateMyPresence({ cursor: position })
 
       if (isDrawingRef.current) {
-        // The button was released outside the canvas — finish the gesture
         if (event.buttons === 0) {
           finishFreehand()
           return
         }
         drawPointsRef.current = [...drawPointsRef.current, position]
         setDrawScreenPoints((pts) => [...pts, { x: event.clientX, y: event.clientY }])
+        return
+      }
+
+      if (arrowDragRef.current && activeTool === 'arrow') {
+        if (event.buttons === 0) {
+          finishArrowDrag()
+          return
+        }
+        const next = {
+          ...arrowDragRef.current,
+          current: { x: event.clientX, y: event.clientY },
+        }
+        arrowDragRef.current = next
+        setArrowDrag(next)
         return
       }
 
@@ -296,31 +422,35 @@ function CanvasInner({ projectId }: { projectId: string }) {
         const next = {
           ...shapeDragRef.current,
           current: { x: event.clientX, y: event.clientY },
+          shiftKey: event.shiftKey,
         }
         shapeDragRef.current = next
         setShapeDrag(next)
       }
     },
-    [screenToFlowPosition, updateMyPresence, activeTool, finishFreehand, finishShapeDrag]
+    [
+      screenToFlowPosition,
+      updateMyPresence,
+      activeTool,
+      finishFreehand,
+      finishShapeDrag,
+      finishArrowDrag,
+    ]
   )
 
-  // ——— Always clear the cursor presence when the pointer leaves the canvas ———
   const handleMouseLeave = useCallback(() => {
     updateMyPresence({ cursor: null })
   }, [updateMyPresence])
 
-  // ——— Window-level mouseup fallback so gestures finish (or the move handler
-  // notices a released button) even when the pointer is released outside the
-  // canvas ———
+  // ——— Window-level mouseup fallback ———
   const shapeDragActive = shapeDrag !== null
+  const arrowDragActive = arrowDrag !== null
   useEffect(() => {
-    if (isReadOnly || (!isDrawing && !shapeDragActive)) return
+    if (isReadOnly || (!isDrawing && !shapeDragActive && !arrowDragActive)) return
     const handleGestureEnd = () => {
-      if (isDrawingRef.current) {
-        finishFreehand()
-      } else if (shapeDragRef.current) {
-        finishShapeDrag()
-      }
+      if (isDrawingRef.current) finishFreehand()
+      else if (shapeDragRef.current) finishShapeDrag()
+      else if (arrowDragRef.current) finishArrowDrag()
     }
     window.addEventListener('mouseup', handleGestureEnd)
     window.addEventListener('pointerup', handleGestureEnd)
@@ -328,7 +458,15 @@ function CanvasInner({ projectId }: { projectId: string }) {
       window.removeEventListener('mouseup', handleGestureEnd)
       window.removeEventListener('pointerup', handleGestureEnd)
     }
-  }, [isReadOnly, isDrawing, shapeDragActive, finishFreehand, finishShapeDrag])
+  }, [
+    isReadOnly,
+    isDrawing,
+    shapeDragActive,
+    arrowDragActive,
+    finishFreehand,
+    finishShapeDrag,
+    finishArrowDrag,
+  ])
 
   // ——— Keyboard shortcuts ———
   useKeyboardShortcuts({
@@ -386,20 +524,32 @@ function CanvasInner({ projectId }: { projectId: string }) {
     return () => window.removeEventListener('keydown', handleKeyDown)
   }, [isReadOnly, getNodes, setNodes])
 
-  // ——— Mouse down — start shape drag or freehand ———
+  // ——— Mouse down — start shape drag, arrow drag, or freehand ———
   const handleMouseDown = useCallback(
     (event: React.MouseEvent) => {
-      if (isReadOnly) return
+      if (isReadOnly || isSpacePanning) return
       if (event.button !== 0) return
 
-      // Eraser handled via node click
-      if (activeTool === 'eraser') return
+      if (activeTool === 'eraser' || activeTool === 'text') return
 
-      // Text — place on click (not drag)
-      if (activeTool === 'text') return
+      if (activeTool === 'arrow') {
+        if (event.target instanceof HTMLElement && event.target.closest('.react-flow__handle')) {
+          return
+        }
+        const startFlow = screenToFlowPosition({ x: event.clientX, y: event.clientY })
+        const sourceNode = findNodeAtFlowPosition(startFlow)
+        if (sourceNode) {
+          const next = {
+            start: { x: event.clientX, y: event.clientY },
+            current: { x: event.clientX, y: event.clientY },
+            sourceNodeId: sourceNode.id,
+          }
+          arrowDragRef.current = next
+          setArrowDrag(next)
+        }
+        return
+      }
 
-      // Only start a gesture on the canvas surface itself (pane or grid
-      // background), never on floating UI rendered inside the wrapper
       if (!isCanvasSurfaceTarget(event.target)) return
 
       if (activeTool === 'freehand') {
@@ -416,37 +566,94 @@ function CanvasInner({ projectId }: { projectId: string }) {
         const next = {
           start: { x: event.clientX, y: event.clientY },
           current: { x: event.clientX, y: event.clientY },
+          shiftKey: event.shiftKey,
         }
         shapeDragRef.current = next
         setShapeDrag(next)
       }
     },
-    [isReadOnly, activeTool, screenToFlowPosition]
+    [isReadOnly, isSpacePanning, activeTool, screenToFlowPosition, findNodeAtFlowPosition]
   )
+
+  // ——— Frame drag handlers (move enclosed children cleanly with parent frame) ———
+  const handleNodeDragStart = useCallback(
+    (_: React.MouseEvent | MouseEvent | TouchEvent, node: CanvasNodeType) => {
+      if (node.data?.shape !== 'frame') {
+        frameDragRef.current = null
+        return
+      }
+      const all = getNodes()
+      const enclosedIds = findEnclosedNodeIds(node, all)
+      if (enclosedIds.length === 0) {
+        frameDragRef.current = null
+        return
+      }
+      const byId = new Map(all.map((n) => [n.id, n]))
+      frameDragRef.current = {
+        frameId: node.id,
+        startFramePos: { ...node.position },
+        children: enclosedIds
+          .map((cid) => byId.get(cid))
+          .filter((child): child is CanvasNodeType => Boolean(child))
+          .map((child) => ({ id: child.id, startPos: { ...child.position } })),
+      }
+    },
+    [getNodes]
+  )
+
+  const handleNodeDrag = useCallback(
+    (_: React.MouseEvent | MouseEvent | TouchEvent, node: CanvasNodeType) => {
+      const active = frameDragRef.current
+      if (!active || active.frameId !== node.id) return
+      const dx = node.position.x - active.startFramePos.x
+      const dy = node.position.y - active.startFramePos.y
+      const childStarts = new Map(active.children.map((c) => [c.id, c.startPos]))
+      setNodes((nds) =>
+        nds.map((n) => {
+          const startPos = childStarts.get(n.id)
+          if (!startPos) return n
+          return { ...n, position: { x: startPos.x + dx, y: startPos.y + dy } }
+        })
+      )
+    },
+    [setNodes]
+  )
+
+  const handleNodeDragStop = useCallback(() => {
+    frameDragRef.current = null
+  }, [])
 
   // ——— Canvas click — place text node ———
   const handleCanvasClick = useCallback(
     (event: React.MouseEvent) => {
-      if (isReadOnly) return
-      // Only fire when clicking directly on the canvas background (pane)
+      if (isReadOnly || isSpacePanning) return
       if (!isCanvasSurfaceTarget(event.target)) return
 
       if (activeTool === 'text') {
         const position = screenToFlowPosition({ x: event.clientX, y: event.clientY })
         const id = createCanvasNodeId('text')
         markNodeForAutoEdit(id)
+        const activeColor = NODE_COLORS[toolDefaults.color]?.text || 'var(--text-primary)'
         const newNode: CanvasNodeType = {
           id,
           type: 'textNode',
           position,
           style: { width: 160 },
-          data: { label: '', shape: 'text', color: 'default' },
+          data: {
+            label: '',
+            shape: 'text',
+            color: toolDefaults.color,
+            strokeColor: toolDefaults.color === 'default' ? 'var(--text-primary)' : activeColor,
+            fontSize: toolDefaults.fontSize,
+            textAlign: toolDefaults.textAlign,
+            opacity: toolDefaults.opacity,
+          },
         }
         setNodes((nds) => [...nds, newNode])
-        setTool('select')
+        if (!toolLocked) setTool('select')
       }
     },
-    [isReadOnly, activeTool, screenToFlowPosition, setNodes, setTool]
+    [isReadOnly, isSpacePanning, activeTool, screenToFlowPosition, setNodes, setTool, toolLocked, toolDefaults]
   )
 
   // ——— Eraser — delete on node/edge click (deletes from shared storage) ———
@@ -727,13 +934,18 @@ function CanvasInner({ projectId }: { projectId: string }) {
     )
   }
 
+  const effectiveTool = isSpacePanning ? 'hand' : activeTool
+
   // Determine fallback native cursor based on active tool (used when custom cursor is inactive)
   const cursorClass =
-    activeTool === 'hand'
+    effectiveTool === 'hand'
       ? 'cursor-grab active:cursor-grabbing'
-      : activeTool === 'eraser' || activeTool === 'arrow' || activeTool === 'freehand' || isShapeTool(activeTool)
+      : effectiveTool === 'eraser' ||
+          effectiveTool === 'arrow' ||
+          effectiveTool === 'freehand' ||
+          isShapeTool(effectiveTool)
         ? 'cursor-crosshair'
-        : activeTool === 'text'
+        : effectiveTool === 'text'
           ? 'cursor-text'
           : 'cursor-default'
 
@@ -747,7 +959,7 @@ function CanvasInner({ projectId }: { projectId: string }) {
   return (
     <div
       data-canvas-surface="true"
-      data-canvas-tool={activeTool}
+      data-canvas-tool={effectiveTool}
       className={`h-full w-full ${themeBgClass} relative overflow-hidden ${cursorClass}`}
       onMouseMove={handleMouseMove}
       onMouseLeave={handleMouseLeave}
@@ -764,12 +976,17 @@ function CanvasInner({ projectId }: { projectId: string }) {
         onDelete={isReadOnly ? undefined : onDelete}
         onNodeClick={handleNodeClick}
         onEdgeClick={handleEdgeClick}
+        onNodeDragStart={isReadOnly ? undefined : handleNodeDragStart}
+        onNodeDrag={isReadOnly ? undefined : handleNodeDrag}
+        onNodeDragStop={isReadOnly ? undefined : handleNodeDragStop}
         onNodeContextMenu={handleNodeContextMenu}
         onEdgeContextMenu={handleEdgeContextMenu}
-        nodesDraggable={!isReadOnly && activeTool === 'select'}
-        nodesConnectable={!isReadOnly && (activeTool === 'select' || activeTool === 'arrow')}
-        elementsSelectable={activeTool === 'select'}
-        panOnDrag={activeTool === 'hand' || activeTool === 'select'}
+        nodesDraggable={!isReadOnly && effectiveTool === 'select'}
+        nodesConnectable={!isReadOnly && (effectiveTool === 'select' || effectiveTool === 'arrow')}
+        elementsSelectable={effectiveTool === 'select'}
+        selectionOnDrag={!isReadOnly && effectiveTool === 'select'}
+        panOnScroll={true}
+        panOnDrag={isReadOnly || effectiveTool === 'hand' ? true : [1, 2]}
         deleteKeyCode={isReadOnly ? null : ['Backspace', 'Delete']}
         onlyRenderVisibleElements={true}
         minZoom={0.05}
@@ -795,11 +1012,11 @@ function CanvasInner({ projectId }: { projectId: string }) {
           <MiniMap
             pannable
             zoomable
-            className="!bg-bg-surface border border-border-default rounded-xl overflow-hidden shadow-xl"
-            style={{ backgroundColor: '#121821' }}
-            bgColor="#121821"
-            maskColor="rgba(11, 16, 22, 0.78)"
-            maskStrokeColor="rgba(0, 200, 212, 0.35)"
+            className="!bg-[#0d1117]/95 border border-white/[0.09] rounded-xl overflow-hidden shadow-2xl !bottom-4 !right-4"
+            style={{ backgroundColor: '#0d1117' }}
+            bgColor="#0d1117"
+            maskColor="rgba(5, 8, 12, 0.78)"
+            maskStrokeColor="rgba(0, 200, 212, 0.4)"
             maskStrokeWidth={1}
             nodeColor="var(--accent-primary)"
             nodeStrokeColor="rgba(255, 255, 255, 0.16)"
@@ -821,7 +1038,7 @@ function CanvasInner({ projectId }: { projectId: string }) {
         isReadOnly={isReadOnly}
       />
 
-      {/* Left toolbar (read-only users get select/pan tools only) */}
+      {/* Top-center Excalidraw tool dock */}
       <CanvasToolbar />
 
       {/* Empty canvas hint */}
@@ -831,13 +1048,16 @@ function CanvasInner({ projectId }: { projectId: string }) {
           <p className="text-xs font-medium text-text-secondary">
             {isReadOnly
               ? 'Nothing has been mapped on this canvas yet.'
-              : 'Pick a shape on the left or ask Ghost AI on the right to start mapping.'}
+              : 'Pick a tool above or ask Ghost AI on the right to start mapping.'}
           </p>
         </div>
       )}
 
-      {/* Floating properties panel */}
+      {/* Top-left floating Excalidraw Inspector */}
       <PropertiesPanel />
+
+      {/* Excalidraw shortcuts help dialog */}
+      <ShortcutsDialog />
 
       {/* Context menu */}
       {contextMenu && (
@@ -849,37 +1069,62 @@ function CanvasInner({ projectId }: { projectId: string }) {
         />
       )}
 
-      {/* Freehand in-progress SVG overlay (fixed so screen points map 1:1) */}
+      {/* Smooth freehand in-progress SVG overlay */}
       {activeTool === 'freehand' && isDrawing && drawScreenPoints.length > 1 && (
-        <svg
-          className="fixed inset-0 w-full h-full pointer-events-none z-50"
-        >
+        <svg className="fixed inset-0 w-full h-full pointer-events-none z-50">
           <path
-            d={drawScreenPoints.reduce((path, pt, i) => {
-              return i === 0 ? `M ${pt.x} ${pt.y}` : `${path} L ${pt.x} ${pt.y}`
-            }, '')}
+            d={buildSmoothFreehandPath(drawScreenPoints)}
             fill="none"
-            stroke="var(--text-primary)"
-            strokeWidth={2}
+            stroke={NODE_COLORS[toolDefaults.color]?.stroke || 'var(--text-primary)'}
+            strokeWidth={toolDefaults.strokeWidth}
             strokeLinecap="round"
             strokeLinejoin="round"
-            opacity={0.7}
+            opacity={0.85}
           />
         </svg>
       )}
 
-      {/* Shape drag-to-place preview rectangle */}
+      {/* Arrow drag-to-connect live preview */}
+      {arrowDrag && activeTool === 'arrow' && (
+        <svg className="fixed inset-0 w-full h-full pointer-events-none z-50">
+          <line
+            x1={arrowDrag.start.x}
+            y1={arrowDrag.start.y}
+            x2={arrowDrag.current.x}
+            y2={arrowDrag.current.y}
+            stroke="#00c8d4"
+            strokeWidth={2}
+            strokeDasharray="6 4"
+          />
+          <circle cx={arrowDrag.current.x} cy={arrowDrag.current.y} r={4} fill="#00c8d4" />
+        </svg>
+      )}
+
+      {/* Shape / Frame drag-to-place live preview */}
       {shapeDrag &&
         isShapeTool(activeTool) &&
         (() => {
-          const x = Math.min(shapeDrag.start.x, shapeDrag.current.x)
-          const y = Math.min(shapeDrag.start.y, shapeDrag.current.y)
-          const w = Math.abs(shapeDrag.current.x - shapeDrag.start.x)
-          const h = Math.abs(shapeDrag.current.y - shapeDrag.start.y)
+          let endX = shapeDrag.current.x
+          let endY = shapeDrag.current.y
+          if (shapeDrag.shiftKey) {
+            const size = Math.max(
+              Math.abs(endX - shapeDrag.start.x),
+              Math.abs(endY - shapeDrag.start.y)
+            )
+            endX = shapeDrag.start.x + Math.sign(endX - shapeDrag.start.x || 1) * size
+            endY = shapeDrag.start.y + Math.sign(endY - shapeDrag.start.y || 1) * size
+          }
+          const x = Math.min(shapeDrag.start.x, endX)
+          const y = Math.min(shapeDrag.start.y, endY)
+          const w = Math.abs(endX - shapeDrag.start.x)
+          const h = Math.abs(endY - shapeDrag.start.y)
           if (w < 4 && h < 4) return null
+          const isRound = activeTool === 'circle' || activeTool === 'pill'
           return (
             <div
-              className="fixed pointer-events-none z-50 border-2 border-accent-primary/70 bg-accent-primary/10 rounded-lg"
+              className={`fixed pointer-events-none z-50 border-2 border-accent-primary/80 bg-accent-primary/10 ${
+                activeTool === 'frame' ? 'border-dashed rounded-none' : isRound ? 'rounded-full' : 'rounded-lg'
+              }`}
               style={{ left: x, top: y, width: w, height: h }}
             />
           )

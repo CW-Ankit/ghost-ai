@@ -2,6 +2,7 @@
 
 import React from 'react'
 import { ZoomIn, ZoomOut, Maximize2, Undo2, Redo2 } from 'lucide-react'
+import { useReactFlow, useViewport } from '@xyflow/react'
 import { EditorButton } from '@/components/ui/editor-button'
 
 interface CanvasControlBarProps {
@@ -25,69 +26,77 @@ export function CanvasControlBar({
   canRedo,
   isReadOnly = false,
 }: CanvasControlBarProps) {
+  const { zoom } = useViewport()
+  const { zoomTo } = useReactFlow()
+  const zoomPercent = Math.round(zoom * 100)
+
   return (
-    <div data-canvas-chrome="true" className="absolute bottom-6 left-6 z-40">
-      <div className="flex items-center gap-1.5 p-1.5 bg-bg-surface/80 backdrop-blur-md border border-border-default rounded-2xl shadow-2xl">
-        {/* Zoom Controls */}
-        <div className="flex items-center gap-1.5">
+    <div data-canvas-chrome="true" className="absolute bottom-4 left-4 z-40 flex items-center gap-2">
+      {/* Excalidraw-style Zoom Capsule */}
+      <div className="flex items-center gap-0.5 p-1 bg-[#0d1117]/92 backdrop-blur-xl border border-white/[0.09] rounded-xl shadow-xl">
+        <EditorButton
+          tone="socket"
+          size="icon-sm"
+          onClick={onZoomOut}
+          aria-label="Zoom Out"
+          title="Zoom Out (-)"
+        >
+          <ZoomOut className="h-3.5 w-3.5" />
+        </EditorButton>
+        <button
+          type="button"
+          onClick={() => zoomTo(1, { duration: 250 })}
+          title="Reset Zoom to 100%"
+          className="min-w-[46px] h-7 px-1.5 text-[11px] font-mono text-text-secondary hover:text-text-primary hover:bg-white/[0.06] rounded-md transition-colors"
+        >
+          {zoomPercent}%
+        </button>
+        <EditorButton
+          tone="socket"
+          size="icon-sm"
+          onClick={onZoomIn}
+          aria-label="Zoom In"
+          title="Zoom In (+)"
+        >
+          <ZoomIn className="h-3.5 w-3.5" />
+        </EditorButton>
+        <div className="h-4 w-px bg-white/[0.08] mx-0.5" />
+        <EditorButton
+          tone="socket"
+          size="icon-sm"
+          onClick={onFitView}
+          aria-label="Fit View"
+          title="Fit all elements"
+        >
+          <Maximize2 className="h-3.5 w-3.5" />
+        </EditorButton>
+      </div>
+
+      {/* Undo / Redo Capsule */}
+      {!isReadOnly && (
+        <div className="flex items-center gap-0.5 p-1 bg-[#0d1117]/92 backdrop-blur-xl border border-white/[0.09] rounded-xl shadow-xl">
           <EditorButton
             tone="socket"
-            size="icon-md"
-            onClick={onZoomOut}
-            aria-label="Zoom Out"
-            title="Zoom Out (-)"
+            size="icon-sm"
+            onClick={onUndo}
+            disabled={!canUndo}
+            aria-label="Undo"
+            title="Undo (Ctrl+Z)"
           >
-            <ZoomOut className="h-4 w-4" />
+            <Undo2 className="h-3.5 w-3.5" />
           </EditorButton>
           <EditorButton
             tone="socket"
-            size="icon-md"
-            onClick={onFitView}
-            aria-label="Fit View"
-            title="Fit View"
+            size="icon-sm"
+            onClick={onRedo}
+            disabled={!canRedo}
+            aria-label="Redo"
+            title="Redo (Ctrl+Shift+Z)"
           >
-            <Maximize2 className="h-4 w-4" />
-          </EditorButton>
-          <EditorButton
-            tone="socket"
-            size="icon-md"
-            onClick={onZoomIn}
-            aria-label="Zoom In"
-            title="Zoom In (+)"
-          >
-            <ZoomIn className="h-4 w-4" />
+            <Redo2 className="h-3.5 w-3.5" />
           </EditorButton>
         </div>
-
-        {/* History Controls (only in editable mode) */}
-        {!isReadOnly && (
-          <>
-            <div className="h-5 w-[1px] bg-border-subtle mx-0.5" />
-            <div className="flex items-center gap-1.5">
-              <EditorButton
-                tone="socket"
-                size="icon-md"
-                onClick={onUndo}
-                disabled={!canUndo}
-                aria-label="Undo"
-                title="Undo (Ctrl+Z)"
-              >
-                <Undo2 className="h-4 w-4" />
-              </EditorButton>
-              <EditorButton
-                tone="socket"
-                size="icon-md"
-                onClick={onRedo}
-                disabled={!canRedo}
-                aria-label="Redo"
-                title="Redo (Ctrl+Shift+Z / Ctrl+Y)"
-              >
-                <Redo2 className="h-4 w-4" />
-              </EditorButton>
-            </div>
-          </>
-        )}
-      </div>
+      )}
     </div>
   )
 }

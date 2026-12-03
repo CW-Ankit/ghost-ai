@@ -1,17 +1,31 @@
 'use client'
 
 import React, { createContext, useContext, useState, useCallback, useEffect } from 'react'
-import { CanvasTool } from '@/lib/canvas/types'
+import { CanvasTool, CanvasToolDefaults, DEFAULT_TOOL_STYLE } from '@/lib/canvas/types'
 import { isEditableEventTarget } from '@/features/editor/canvas/lib/canvas-helpers'
 
 interface CanvasToolContextValue {
   activeTool: CanvasTool
   setTool: (tool: CanvasTool) => void
+  toolLocked: boolean
+  setToolLocked: React.Dispatch<React.SetStateAction<boolean>>
+  toggleToolLocked: () => void
+  toolDefaults: CanvasToolDefaults
+  updateToolDefaults: (patch: Partial<CanvasToolDefaults>) => void
+  showShortcuts: boolean
+  setShowShortcuts: React.Dispatch<React.SetStateAction<boolean>>
 }
 
 const CanvasToolContext = createContext<CanvasToolContextValue>({
   activeTool: 'select',
   setTool: () => {},
+  toolLocked: false,
+  setToolLocked: () => {},
+  toggleToolLocked: () => {},
+  toolDefaults: DEFAULT_TOOL_STYLE,
+  updateToolDefaults: () => {},
+  showShortcuts: false,
+  setShowShortcuts: () => {},
 })
 
 export function CanvasToolProvider({
@@ -22,58 +36,97 @@ export function CanvasToolProvider({
   isReadOnly?: boolean
 }) {
   const [activeTool, setActiveTool] = useState<CanvasTool>('select')
+  const [toolLocked, setToolLocked] = useState(false)
+  const [toolDefaults, setToolDefaults] = useState<CanvasToolDefaults>(DEFAULT_TOOL_STYLE)
+  const [showShortcuts, setShowShortcuts] = useState(false)
 
-  const setTool = useCallback(
-    (tool: CanvasTool) => {
-      setActiveTool(tool)
-    },
-    []
-  )
+  const setTool = useCallback((tool: CanvasTool) => {
+    setActiveTool(tool)
+  }, [])
 
-  // Global keyboard shortcuts for tool switching. Read-only viewers never
-  // switch tools: panOnDrag only allows panning in select/hand mode, and with
-  // the editing toolbar hidden they could not switch back.
+  const toggleToolLocked = useCallback(() => {
+    setToolLocked((prev) => !prev)
+  }, [])
+
+  const updateToolDefaults = useCallback((patch: Partial<CanvasToolDefaults>) => {
+    setToolDefaults((prev) => ({ ...prev, ...patch }))
+  }, [])
+
+  // Global keyboard shortcuts for tool switching (letter + Excalidraw number keys).
+  // Read-only viewers never switch editing tools.
   useEffect(() => {
-    if (isReadOnly) return
+    if (isReadOnly) {
+      const handleReadOnlyKeys = (e: KeyboardEvent) => {
+        if (isEditableEventTarget(e.target) || e.ctrlKey || e.metaKey || e.altKey) return
+        if (e.key === '?') setShowShortcuts((prev) => !prev)
+      }
+      window.addEventListener('keydown', handleReadOnlyKeys)
+      return () => window.removeEventListener('keydown', handleReadOnlyKeys)
+    }
 
     const handleKeyDown = (e: KeyboardEvent) => {
       if (isEditableEventTarget(e.target)) return
       if (e.ctrlKey || e.metaKey || e.altKey) return
 
+      if (e.key === '?') {
+        e.preventDefault()
+        setShowShortcuts((prev) => !prev)
+        return
+      }
+
       switch (e.key.toLowerCase()) {
+        case 'q':
+          setToolLocked((prev) => !prev)
+          break
         case 'v':
-        case 'escape':
+        case '1':
           setTool('select')
           break
+        case 'escape':
+          setTool('select')
+          setShowShortcuts(false)
+          break
         case 'h':
+        case '0':
           setTool('hand')
           break
         case 'r':
+        case '2':
           setTool('rectangle')
           break
         case 'd':
+        case '3':
           setTool('diamond')
           break
         case 'o':
+        case '4':
           setTool('circle')
           break
         case 'p':
+        case '5':
           setTool('pill')
           break
         case 'c':
+        case '6':
           setTool('cylinder')
           break
         case 'x':
+        case '7':
           setTool('hexagon')
           break
-        case 't':
-          setTool('text')
+        case 'g':
+        case '8':
+          setTool('frame')
           break
         case 'a':
+        case '9':
           setTool('arrow')
           break
         case 'f':
           setTool('freehand')
+          break
+        case 't':
+          setTool('text')
           break
         case 'e':
           setTool('eraser')
@@ -86,7 +139,19 @@ export function CanvasToolProvider({
   }, [setTool, isReadOnly])
 
   return (
-    <CanvasToolContext.Provider value={{ activeTool, setTool }}>
+    <CanvasToolContext.Provider
+      value={{
+        activeTool,
+        setTool,
+        toolLocked,
+        setToolLocked,
+        toggleToolLocked,
+        toolDefaults,
+        updateToolDefaults,
+        showShortcuts,
+        setShowShortcuts,
+      }}
+    >
       {children}
     </CanvasToolContext.Provider>
   )
