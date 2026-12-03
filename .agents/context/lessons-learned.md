@@ -379,3 +379,9 @@ This document serves as the project's engineering memory, recording mistakes, bu
 - **Mistake**: Moving `app/` into `src/app/` during repository reorganization while leaving `proxy.ts` at the repository root instead of `src/proxy.ts`.
 - **Symptom**: Next.js 16 built with an empty `.next/server/middleware-manifest.json` (`middleware: {}`), so `clerkMiddleware` never ran: `/__clerk/v1/*` returned 404, `/editor` loaded unauthenticated instead of redirecting to `/sign-in`, `/api/projects` and `/api/ai/*` crashed with 500 (`auth()` called without `clerkMiddleware()`), and `/editor/[roomId]` threw a runtime error.
 - **Solution**: Moved `proxy.ts` into `src/proxy.ts` (same level as `src/app/`) and passed normalized `proxyUrl` via `resolveClerkProxyUrl()`. Verify `.next/server/middleware-manifest.json` registers the proxy after any directory restructure.
+
+### 16.6 Next.js 16 `cacheComponents` `HANGING_PROMISE_REJECTION` on `/editor/[roomId]`
+
+- **Mistake**: Running `checkProjectAccess()` (which calls `ConvexHttpClient.query()` raced against `setTimeout`) inside a `<Suspense>` child in `src/app/(workspace)/editor/[roomId]/page.tsx` without awaiting `connection()` first.
+- **Symptom**: Vercel production runtime logs emitted `Error checking project access: Error: During prerendering, fetch() rejects when the prerender is complete... digest: 'HANGING_PROMISE_REJECTION'` on `/editor/test-room` when Next.js 16 `cacheComponents` / `partialPrefetching` initiated a prerender pass.
+- **Solution**: Call `await connection()` from `next/server` at the start of `EditorRoomContent` (inside `<Suspense>`) so Next.js cleanly defers `auth()` and Convex queries to request time.

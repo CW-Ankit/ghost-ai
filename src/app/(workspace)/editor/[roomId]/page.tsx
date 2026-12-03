@@ -1,5 +1,6 @@
 import { Suspense } from 'react'
 import { redirect } from 'next/navigation'
+import { connection } from 'next/server'
 import { WorkspaceShell } from '@/features/editor'
 import { auth } from '@clerk/nextjs/server'
 import { CanvasProvider } from '@/features/editor'
@@ -7,6 +8,7 @@ import { Canvas } from '@/features/editor'
 import { checkProjectAccess } from '@/lib/server/project-access'
 
 async function EditorRoomContent({ params }: { params: Promise<{ roomId: string }> }) {
+  await connection()
   const { roomId } = await params
 
   // 1. Auth & Public Access Check
