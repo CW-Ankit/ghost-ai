@@ -7,7 +7,7 @@ import ConvexClientProvider from '@/providers/convex-client-provider'
 import { CustomCursor } from '@/components/layouts/custom-cursor'
 import { Analytics } from '@vercel/analytics/next'
 import { SpeedInsights } from '@vercel/speed-insights/next'
-import { resolveClerkProxyUrl } from '@/lib/clerk-proxy'
+import { resolveClerkProxyUrl, resolveClerkRouteUrl } from '@/lib/clerk-proxy'
 
 const googleSansFlex = localFont({
   src: './fonts/GoogleSansFlex-Variable.woff2',
@@ -27,6 +27,16 @@ export default function RootLayout({
   children: React.ReactNode
 }>) {
   const clerkProxyUrl = resolveClerkProxyUrl()
+  const signInUrl = resolveClerkRouteUrl(process.env.NEXT_PUBLIC_CLERK_SIGN_IN_URL, '/sign-in')
+  const signUpUrl = resolveClerkRouteUrl(process.env.NEXT_PUBLIC_CLERK_SIGN_UP_URL, '/sign-up')
+  const afterSignInUrl = resolveClerkRouteUrl(
+    process.env.NEXT_PUBLIC_CLERK_AFTER_SIGN_IN_URL,
+    '/editor'
+  )
+  const afterSignUpUrl = resolveClerkRouteUrl(
+    process.env.NEXT_PUBLIC_CLERK_AFTER_SIGN_UP_URL,
+    '/editor'
+  )
 
   return (
     <html lang="en" className={`${googleSansFlex.variable} dark h-full antialiased`}>
@@ -36,6 +46,10 @@ export default function RootLayout({
       >
         <ClerkProvider
           {...(clerkProxyUrl ? { proxyUrl: clerkProxyUrl } : {})}
+          signInUrl={signInUrl}
+          signUpUrl={signUpUrl}
+          signInFallbackRedirectUrl={afterSignInUrl}
+          signUpFallbackRedirectUrl={afterSignUpUrl}
           appearance={{
             cssLayerName: 'clerk',
             theme: shadcn,

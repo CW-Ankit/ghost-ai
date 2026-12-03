@@ -12,3 +12,14 @@ export function resolveClerkProxyUrl(): string | undefined {
   }
   return cleaned || undefined
 }
+
+/**
+ * Resolves a local Clerk route or redirect path, ignoring unreachable
+ * `accounts.ghost-ai-zeta.vercel.app` fallback URLs if configured in env.
+ */
+export function resolveClerkRouteUrl(raw: string | undefined, fallback: string): string {
+  const cleaned = raw?.trim()
+  if (!cleaned) return fallback
+  if (cleaned.includes('accounts.ghost-ai-zeta.vercel.app')) return fallback
+  return cleaned
+}

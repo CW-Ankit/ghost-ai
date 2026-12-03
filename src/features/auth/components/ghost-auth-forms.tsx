@@ -139,25 +139,43 @@ function IdentifierSummaryChip({ value, onEdit }: { value: string; onEdit: () =>
 }
 
 function SSOCallbackView() {
-  const [timedOut, setTimedOut] = useState(false)
+  const [callbackState, setCallbackState] = useState<'checking' | 'active' | 'missing'>('checking')
 
   useEffect(() => {
+    const hasCallbackParams =
+      typeof window !== 'undefined' &&
+      (window.location.search.length > 1 || window.location.hash.length > 1)
+
+    const frame = requestAnimationFrame(() => {
+      setCallbackState(hasCallbackParams ? 'active' : 'missing')
+    })
+
+    if (!hasCallbackParams) {
+      return () => cancelAnimationFrame(frame)
+    }
+
     const timer = window.setTimeout(() => {
-      setTimedOut(true)
+      setCallbackState('missing')
     }, 6000)
-    return () => window.clearTimeout(timer)
+
+    return () => {
+      cancelAnimationFrame(frame)
+      window.clearTimeout(timer)
+    }
   }, [])
 
   return (
     <AuthCardShell title="Finishing sign-in">
       <div className="py-8 flex flex-col items-center justify-center gap-3 text-text-muted text-center">
-        <Loader2 className="h-7 w-7 animate-spin text-accent-primary" />
-        <p className="text-xs">Redirecting to your workspace...</p>
-        {timedOut && (
-          <div className="pt-2 space-y-2">
-            <p className="text-[11px] text-text-faint">
-              Missing or expired callback session.
-            </p>
+        {callbackState !== 'missing' ? (
+          <>
+            <Loader2 className="h-7 w-7 animate-spin text-accent-primary" />
+            <p className="text-xs">Redirecting to your workspace...</p>
+          </>
+        ) : (
+          <div className="space-y-2.5">
+            <AlertCircle className="h-6 w-6 mx-auto text-state-error" />
+            <p className="text-xs text-text-secondary">Missing or expired callback session.</p>
             <Link
               href="/sign-in"
               className="inline-block text-xs font-medium text-accent-primary hover:underline"
@@ -167,10 +185,15 @@ function SSOCallbackView() {
           </div>
         )}
       </div>
-      <AuthenticateWithRedirectCallback
-        signInForceRedirectUrl="/editor"
-        signUpForceRedirectUrl="/editor"
-      />
+      {callbackState === 'active' && (
+        <AuthenticateWithRedirectCallback
+          signInUrl="/sign-in"
+          signUpUrl="/sign-up"
+          continueSignUpUrl="/sign-up"
+          signInForceRedirectUrl="/editor"
+          signUpForceRedirectUrl="/editor"
+        />
+      )}
     </AuthCardShell>
   )
 }

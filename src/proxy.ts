@@ -1,6 +1,6 @@
 import { clerkMiddleware } from '@clerk/nextjs/server'
 import { NextResponse } from 'next/server'
-import { resolveClerkProxyUrl } from '@/lib/clerk-proxy'
+import { resolveClerkProxyUrl, resolveClerkRouteUrl } from '@/lib/clerk-proxy'
 
 const PUBLIC_ROUTE_PATTERNS = [
   /^\/$/,
@@ -13,7 +13,7 @@ const PUBLIC_ROUTE_PATTERNS = [
   /^\/__clerk(?:\/.*)?$/,
 ]
 
-const EDITOR_ROOM_PATTERN = /^\/editor\/.+$/
+const PROTECTED_WORKSPACE_PATTERN = /^\/editor\/?$/
 
 // OAuth callbacks host AuthenticateWithRedirectCallback and must be reachable
 // even for already signed-in users, or the SSO handshake dies silently.
@@ -24,6 +24,8 @@ function isPublicRoute(pathname: string): boolean {
 }
 
 const clerkProxyUrl = resolveClerkProxyUrl()
+const signInUrl = resolveClerkRouteUrl(process.env.NEXT_PUBLIC_CLERK_SIGN_IN_URL, '/sign-in')
+const signUpUrl = resolveClerkRouteUrl(process.env.NEXT_PUBLIC_CLERK_SIGN_UP_URL, '/sign-up')
 
 export default clerkMiddleware(
   async (auth, req) => {
@@ -42,21 +44,22 @@ export default clerkMiddleware(
       return
     }
 
-    // Allow editor room route through so public view access can be verified per room
-    if (EDITOR_ROOM_PATTERN.test(pathname)) {
-      return
-    }
-
     if (!userId) {
       if (pathname.startsWith('/api/')) {
         return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
       }
-      const signInUrl = new URL('/sign-in', req.url)
-      return NextResponse.redirect(signInUrl)
+      // Only gate the authenticated workspace root here; `/editor/[roomId]`
+      // verifies public vs private access per room, and unknown routes 404 naturally.
+      if (PROTECTED_WORKSPACE_PATTERN.test(pathname)) {
+        const redirectTarget = new URL(signInUrl, req.url)
+        return NextResponse.redirect(redirectTarget)
+      }
     }
   },
   {
     ...(clerkProxyUrl ? { proxyUrl: clerkProxyUrl } : {}),
+    signInUrl,
+    signUpUrl,
     frontendApiProxy: {
       enabled: true,
       path: '/__clerk',
