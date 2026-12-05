@@ -29,6 +29,9 @@ interface FingerprintNode {
   id: string
   type?: string
   position?: { x?: number; y?: number }
+  width?: number
+  height?: number
+  zIndex?: number
   style?: CSSProperties | Record<string, unknown> | null
   data?: Record<string, unknown>
 }
@@ -54,6 +57,9 @@ export function getCanvasFingerprint(
       type: n.type || 'canvasNode',
       x: Math.round(n.position?.x ?? 0),
       y: Math.round(n.position?.y ?? 0),
+      width: n.width ?? null,
+      height: n.height ?? null,
+      zIndex: n.zIndex ?? null,
       style: stableValue(n.style ?? null),
       data: stableValue(n.data ?? {}),
     }))

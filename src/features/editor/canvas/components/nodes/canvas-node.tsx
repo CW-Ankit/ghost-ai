@@ -1,7 +1,7 @@
 'use client'
 
 import React, { useState, useEffect, useRef, useMemo } from 'react'
-import { Handle, Position, NodeResizer, useReactFlow } from '@xyflow/react'
+import { Handle, Position, NodeResizer, NodeProps, useReactFlow } from '@xyflow/react'
 import {
   NODE_COLORS,
   NodeShape,
@@ -11,10 +11,12 @@ import {
   FillStyle,
   RoughnessLevel,
   EdgeRoundness,
+  CanvasNode as CanvasNodeType,
 } from '@/lib/canvas/types'
 import { cn } from '@/lib/utils'
 import { useCanvasContext } from '../../context/canvas-context'
 import { buildRoughShapePaths, hashNodeSeed } from '../../lib/rough-shape'
+import { consumeNodeAutoEdit } from '../../lib/canvas-helpers'
 
 const FONT_SIZE_MAP: Record<FontSize, string> = {
   sm: 'text-xs',
@@ -26,6 +28,14 @@ const TEXT_ALIGN_MAP: Record<TextAlign, string> = {
   left: 'text-left',
   center: 'text-center',
   right: 'text-right',
+}
+
+function getShapeContentPadding(shape: NodeShape): string {
+  if (shape === 'diamond') return 'px-7 py-5'
+  if (shape === 'hexagon') return 'px-7 py-2.5'
+  if (shape === 'circle') return 'px-4 py-4'
+  if (shape === 'cylinder') return 'pt-6 pb-3 px-3.5'
+  return 'px-3.5 py-2.5'
 }
 
 function RoughNodeShape({
@@ -114,11 +124,14 @@ function RoughNodeShape({
   )
 }
 
-function CanvasNodeComponent(props: any) {
-  const { id, data, selected, width, height } = props
-  const { setNodes } = useReactFlow()
+const HANDLE_CLASS =
+  '!w-2.5 !h-2.5 !bg-[#0d1117] !border-2 !border-text-secondary hover:!border-accent-primary hover:!scale-125 opacity-0 group-hover:opacity-100 transition-all duration-150'
+
+function CanvasNodeComponent({ id, data, selected, width, height }: NodeProps<CanvasNodeType>) {
+  const { setNodes } = useReactFlow<CanvasNodeType>()
   const { isReadOnly } = useCanvasContext()
   const [isEditing, setIsEditing] = useState(false)
+  const [shiftHeld, setShiftHeld] = useState(false)
   const [text, setText] = useState(data.label)
   const textareaRef = useRef<HTMLTextAreaElement>(null)
 
@@ -133,7 +146,7 @@ function CanvasNodeComponent(props: any) {
   const strokeWidth: number = data.strokeWidth || 2
   const strokeColor: string = data.strokeColor || color.stroke
   const opacity = data.opacity !== undefined ? data.opacity : 100
-  const locked = data.locked || false
+  const locked = Boolean(data.locked)
 
   const boxWidth =
     typeof width === 'number' && width > 0 ? width : shape === 'circle' ? 96 : 160
@@ -150,6 +163,40 @@ function CanvasNodeComponent(props: any) {
       textareaRef.current.select()
     }
   }, [isEditing])
+
+  useEffect(() => {
+    if (!isReadOnly && !locked && consumeNodeAutoEdit(id)) {
+      setIsEditing(true)
+    }
+  }, [id, isReadOnly, locked])
+
+  useEffect(() => {
+    if (isReadOnly || locked) return
+    const handleEditTrigger = (event: Event) => {
+      const detail = (event as CustomEvent<{ nodeId?: string }>).detail
+      if (detail?.nodeId === id) {
+        setIsEditing(true)
+      }
+    }
+    window.addEventListener('ghost:edit-node-label', handleEditTrigger)
+    return () => window.removeEventListener('ghost:edit-node-label', handleEditTrigger)
+  }, [id, isReadOnly, locked])
+
+  useEffect(() => {
+    if (!selected) return
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Shift') setShiftHeld(true)
+    }
+    const onKeyUp = (e: KeyboardEvent) => {
+      if (e.key === 'Shift') setShiftHeld(false)
+    }
+    window.addEventListener('keydown', onKeyDown)
+    window.addEventListener('keyup', onKeyUp)
+    return () => {
+      window.removeEventListener('keydown', onKeyDown)
+      window.removeEventListener('keyup', onKeyUp)
+    }
+  }, [selected])
 
   const handleDoubleClick = (e: React.MouseEvent) => {
     if (isReadOnly || locked) return
@@ -182,6 +229,8 @@ function CanvasNodeComponent(props: any) {
     }
   }
 
+  const paddingClass = getShapeContentPadding(shape)
+
   return (
     <div
       className="relative w-full h-full group"
@@ -191,7 +240,7 @@ function CanvasNodeComponent(props: any) {
       {data.diff && (
         <div
           className={cn(
-            'absolute -top-3 -right-2 px-1.5 py-0.5 rounded-full text-[9px] font-semibold tracking-wider uppercase select-none shadow-md z-30 pointer-events-none transition-all duration-300 animate-in fade-in zoom-in-90',
+            'absolute -top-3 -right-2 px-1.5 py-0.5 rounded-md text-[9px] font-semibold tracking-wider uppercase select-none shadow-md z-30 pointer-events-none transition-all duration-300 animate-in fade-in zoom-in-90',
             data.diff === 'added'
               ? 'bg-accent-primary-dim text-accent-primary border border-accent-primary/60 shadow-[0_0_12px_rgba(0,200,212,0.3)]'
               : 'bg-accent-ai-dim text-accent-ai-text border border-accent-ai/60 shadow-[0_0_12px_rgba(100,87,249,0.3)]'
@@ -202,13 +251,13 @@ function CanvasNodeComponent(props: any) {
       )}
       <NodeResizer
         isVisible={selected && !isReadOnly && !locked}
-        minWidth={100}
-        minHeight={50}
+        minWidth={48}
+        minHeight={40}
+        keepAspectRatio={shiftHeld}
         handleClassName="border-accent-primary bg-accent-primary"
       />
-      {/* Lock indicator */}
       {locked && selected && (
-        <div className="absolute -top-5 left-1/2 -translate-x-1/2 text-[9px] text-text-muted uppercase tracking-wider">
+        <div className="absolute -top-5 left-1/2 -translate-x-1/2 text-[9px] text-text-muted uppercase tracking-wider select-none">
           Locked
         </div>
       )}
@@ -217,56 +266,56 @@ function CanvasNodeComponent(props: any) {
         type="target"
         position={Position.Top}
         isConnectable={!isReadOnly && !locked}
-        className="w-2 h-2 bg-border-subtle border-none opacity-0 group-hover:opacity-100 transition-opacity"
+        className={HANDLE_CLASS}
       />
       <Handle
         id="top-source"
         type="source"
         position={Position.Top}
         isConnectable={!isReadOnly && !locked}
-        className="w-2 h-2 bg-border-subtle border-none opacity-0 group-hover:opacity-100 transition-opacity"
+        className={HANDLE_CLASS}
       />
       <Handle
         id="right-target"
         type="target"
         position={Position.Right}
         isConnectable={!isReadOnly && !locked}
-        className="w-2 h-2 bg-border-subtle border-none opacity-0 group-hover:opacity-100 transition-opacity"
+        className={HANDLE_CLASS}
       />
       <Handle
         id="right-source"
         type="source"
         position={Position.Right}
         isConnectable={!isReadOnly && !locked}
-        className="w-2 h-2 bg-border-subtle border-none opacity-0 group-hover:opacity-100 transition-opacity"
+        className={HANDLE_CLASS}
       />
       <Handle
         id="bottom-target"
         type="target"
         position={Position.Bottom}
         isConnectable={!isReadOnly && !locked}
-        className="w-2 h-2 bg-border-subtle border-none opacity-0 group-hover:opacity-100 transition-opacity"
+        className={HANDLE_CLASS}
       />
       <Handle
         id="bottom-source"
         type="source"
         position={Position.Bottom}
         isConnectable={!isReadOnly && !locked}
-        className="w-2 h-2 bg-border-subtle border-none opacity-0 group-hover:opacity-100 transition-opacity"
+        className={HANDLE_CLASS}
       />
       <Handle
         id="left-target"
         type="target"
         position={Position.Left}
         isConnectable={!isReadOnly && !locked}
-        className="w-2 h-2 bg-border-subtle border-none opacity-0 group-hover:opacity-100 transition-opacity"
+        className={HANDLE_CLASS}
       />
       <Handle
         id="left-source"
         type="source"
         position={Position.Left}
         isConnectable={!isReadOnly && !locked}
-        className="w-2 h-2 bg-border-subtle border-none opacity-0 group-hover:opacity-100 transition-opacity"
+        className={HANDLE_CLASS}
       />
 
       <div
@@ -294,15 +343,15 @@ function CanvasNodeComponent(props: any) {
           selected={selected}
         />
 
-        <div className="absolute inset-0 flex items-center justify-center pointer-events-none px-3.5 py-2.5">
+        <div className={cn('absolute inset-0 flex items-center justify-center pointer-events-none', paddingClass)}>
           {isEditing ? (
             <textarea
               ref={textareaRef}
               className={cn(
-                'absolute inset-0 w-full h-full bg-transparent resize-none outline-none border-none p-2',
+                'w-full h-full bg-transparent resize-none outline-none border-none p-1',
                 FONT_SIZE_MAP[fontSize],
                 TEXT_ALIGN_MAP[textAlign],
-                'font-medium pointer-events-auto'
+                'font-medium pointer-events-auto leading-snug'
               )}
               style={{ color: color.text }}
               value={text}
@@ -316,7 +365,7 @@ function CanvasNodeComponent(props: any) {
               className={cn(
                 FONT_SIZE_MAP[fontSize],
                 TEXT_ALIGN_MAP[textAlign],
-                'font-medium whitespace-pre-wrap break-words leading-snug line-clamp-4 max-w-full'
+                'font-medium whitespace-pre-wrap break-words leading-snug line-clamp-5 max-w-full'
               )}
               style={{ color: color.text }}
             >

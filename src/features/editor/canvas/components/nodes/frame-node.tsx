@@ -1,11 +1,19 @@
 'use client'
 
 import React, { useEffect, useMemo, useRef, useState } from 'react'
-import { NodeResizer, useReactFlow } from '@xyflow/react'
-import { BorderStyle, FontSize, NODE_COLORS, RoughnessLevel } from '@/lib/canvas/types'
+import { NodeProps, NodeResizer, useReactFlow } from '@xyflow/react'
+import {
+  BorderStyle,
+  CanvasNode,
+  FillStyle,
+  FontSize,
+  NODE_COLORS,
+  RoughnessLevel,
+} from '@/lib/canvas/types'
 import { cn } from '@/lib/utils'
 import { useCanvasContext } from '../../context/canvas-context'
 import { buildRoughShapePaths, hashNodeSeed } from '../../lib/rough-shape'
+import { consumeNodeAutoEdit } from '../../lib/canvas-helpers'
 
 const LABEL_SIZE: Record<FontSize, string> = {
   sm: 'text-[11px]',
@@ -13,16 +21,17 @@ const LABEL_SIZE: Record<FontSize, string> = {
   lg: 'text-sm',
 }
 
-function FrameNodeComponent(props: any) {
-  const { id, data, selected, width, height } = props
-  const { setNodes } = useReactFlow()
+function FrameNodeComponent({ id, data, selected, width, height }: NodeProps<CanvasNode>) {
+  const { setNodes } = useReactFlow<CanvasNode>()
   const { isReadOnly } = useCanvasContext()
   const [isEditing, setIsEditing] = useState(false)
+  const [shiftHeld, setShiftHeld] = useState(false)
   const [label, setLabel] = useState<string>(data.label || 'Frame')
   const inputRef = useRef<HTMLInputElement>(null)
 
   const color = NODE_COLORS[data.color] || NODE_COLORS.teal
   const borderStyle: BorderStyle = data.borderStyle || 'dashed'
+  const fillStyle: FillStyle = data.fillStyle || 'solid'
   const fontSize: FontSize = data.fontSize || 'md'
   const strokeWidth: number = data.strokeWidth || 1.5
   const roughness: RoughnessLevel = data.roughness ?? 1
@@ -43,6 +52,40 @@ function FrameNodeComponent(props: any) {
       inputRef.current.select()
     }
   }, [isEditing])
+
+  useEffect(() => {
+    if (!isReadOnly && !locked && consumeNodeAutoEdit(id)) {
+      setIsEditing(true)
+    }
+  }, [id, isReadOnly, locked])
+
+  useEffect(() => {
+    if (isReadOnly || locked) return
+    const handleEditTrigger = (event: Event) => {
+      const detail = (event as CustomEvent<{ nodeId?: string }>).detail
+      if (detail?.nodeId === id) {
+        setIsEditing(true)
+      }
+    }
+    window.addEventListener('ghost:edit-node-label', handleEditTrigger)
+    return () => window.removeEventListener('ghost:edit-node-label', handleEditTrigger)
+  }, [id, isReadOnly, locked])
+
+  useEffect(() => {
+    if (!selected) return
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Shift') setShiftHeld(true)
+    }
+    const onKeyUp = (e: KeyboardEvent) => {
+      if (e.key === 'Shift') setShiftHeld(false)
+    }
+    window.addEventListener('keydown', onKeyDown)
+    window.addEventListener('keyup', onKeyUp)
+    return () => {
+      window.removeEventListener('keydown', onKeyDown)
+      window.removeEventListener('keyup', onKeyUp)
+    }
+  }, [selected])
 
   const commitLabel = () => {
     setIsEditing(false)
@@ -65,14 +108,14 @@ function FrameNodeComponent(props: any) {
         height: boxHeight,
         fillColor: `${color.fill}38`,
         strokeColor: selected ? '#00c8d4' : color.stroke,
-        fillStyle: data.fillStyle === 'none' ? 'none' : 'solid',
+        fillStyle,
         borderStyle,
         strokeWidth,
         roughness,
         roundness: 'sharp',
         seed,
       }),
-    [boxWidth, boxHeight, color.fill, color.stroke, selected, data.fillStyle, borderStyle, strokeWidth, roughness, seed]
+    [boxWidth, boxHeight, color.fill, color.stroke, selected, fillStyle, borderStyle, strokeWidth, roughness, seed]
   )
 
   return (
@@ -89,6 +132,7 @@ function FrameNodeComponent(props: any) {
         isVisible={selected && !isReadOnly && !locked}
         minWidth={200}
         minHeight={140}
+        keepAspectRatio={shiftHeld}
         handleClassName="border-accent-primary bg-accent-primary"
       />
 

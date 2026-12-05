@@ -61,6 +61,8 @@ export type CanvasNodeData = {
   pathData?: string
   strokeColor?: string
   strokeWidth?: number
+  viewBoxWidth?: number
+  viewBoxHeight?: number
   // Diff badges from AI generation
   diff?: 'added' | 'modified'
 }
@@ -136,6 +138,9 @@ export interface SerializedCanvasNode {
   position: { x: number; y: number }
   data?: Record<string, unknown>
   style?: CSSProperties
+  zIndex?: number
+  width?: number
+  height?: number
 }
 
 export interface SerializedCanvasEdge {

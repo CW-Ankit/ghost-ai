@@ -117,24 +117,26 @@ export function distributeSelectedNodes(
   })
 }
 
-export function reorderNodesLayer(
-  nodes: CanvasNode[],
+export function getNodeZIndex(node: Pick<CanvasNode, 'zIndex' | 'style' | 'data'>): number {
+  if (typeof node.zIndex === 'number') return node.zIndex
+  if (typeof node.style?.zIndex === 'number') return node.style.zIndex
+  return node.data?.shape === 'frame' ? -10 : 0
+}
+
+function reorderTier(
+  tierNodes: CanvasNode[],
   selectedIds: Set<string>,
   action: LayerOrderAction
 ): CanvasNode[] {
-  if (selectedIds.size === 0) return nodes
+  if (tierNodes.length <= 1) return tierNodes
+  const selected = tierNodes.filter((n) => selectedIds.has(n.id))
+  if (selected.length === 0) return tierNodes
+  const rest = tierNodes.filter((n) => !selectedIds.has(n.id))
 
-  const selected = nodes.filter((n) => selectedIds.has(n.id))
-  const rest = nodes.filter((n) => !selectedIds.has(n.id))
+  if (action === 'front') return [...rest, ...selected]
+  if (action === 'back') return [...selected, ...rest]
 
-  if (action === 'front') {
-    return [...rest, ...selected]
-  }
-  if (action === 'back') {
-    return [...selected, ...rest]
-  }
-
-  const next = [...nodes]
+  const next = [...tierNodes]
   if (action === 'forward') {
     for (let i = next.length - 2; i >= 0; i -= 1) {
       if (selectedIds.has(next[i].id) && !selectedIds.has(next[i + 1].id)) {
@@ -154,6 +156,104 @@ export function reorderNodesLayer(
     }
   }
   return next
+}
+
+/**
+ * Reorders nodes deterministically by assigning normalized `zIndex` values
+ * (required because Liveblocks stores nodes in an unordered `LiveMap` and
+ * React Flow renders stack order via `node.zIndex`). Frames stay in a negative
+ * background tier so regular nodes sent "to back" remain above container frames.
+ */
+export function reorderNodesLayer(
+  nodes: CanvasNode[],
+  selectedIds: Set<string>,
+  action: LayerOrderAction
+): CanvasNode[] {
+  if (selectedIds.size === 0 || nodes.length === 0) return nodes
+
+  const indexed = nodes.map((node, index) => ({
+    node,
+    index,
+    z: getNodeZIndex(node),
+  }))
+
+  const frames = indexed
+    .filter((entry) => entry.node.data?.shape === 'frame')
+    .sort((a, b) => a.z - b.z || a.index - b.index)
+    .map((entry) => entry.node)
+
+  const foreground = indexed
+    .filter((entry) => entry.node.data?.shape !== 'frame')
+    .sort((a, b) => a.z - b.z || a.index - b.index)
+    .map((entry) => entry.node)
+
+  const orderedFrames = reorderTier(frames, selectedIds, action)
+  const orderedForeground = reorderTier(foreground, selectedIds, action)
+
+  const nextZMap = new Map<string, number>()
+  const frameBase = -10 - orderedFrames.length
+  orderedFrames.forEach((n, idx) => {
+    nextZMap.set(n.id, frameBase + idx)
+  })
+  orderedForeground.forEach((n, idx) => {
+    nextZMap.set(n.id, idx)
+  })
+
+  const orderedAll = [...orderedFrames, ...orderedForeground]
+  return orderedAll.map((node) => {
+    const nextZ = nextZMap.get(node.id) ?? 0
+    if (node.style && 'zIndex' in node.style) {
+      const { zIndex: _ignored, ...restStyle } = node.style
+      return { ...node, zIndex: nextZ, style: restStyle }
+    }
+    return { ...node, zIndex: nextZ }
+  })
+}
+
+/**
+ * Resizes and repositions a Frame node to snugly wrap its enclosed children.
+ */
+export function fitFrameToEnclosedNodes(
+  frameId: string,
+  nodes: CanvasNode[],
+  padding = 32
+): CanvasNode[] {
+  const frame = nodes.find((n) => n.id === frameId && n.data?.shape === 'frame')
+  if (!frame || frame.data?.locked) return nodes
+
+  const enclosedIds = new Set(findEnclosedNodeIds(frame, nodes))
+  if (enclosedIds.size === 0) return nodes
+
+  const children = nodes.filter((n) => enclosedIds.has(n.id))
+  const boxes = children.map((n) => {
+    const dim = getNodeDimensions(n)
+    return {
+      left: n.position.x,
+      top: n.position.y,
+      right: n.position.x + dim.width,
+      bottom: n.position.y + dim.height,
+    }
+  })
+
+  const minX = Math.min(...boxes.map((b) => b.left)) - padding
+  const minY = Math.min(...boxes.map((b) => b.top)) - (padding + 10)
+  const maxX = Math.max(...boxes.map((b) => b.right)) + padding
+  const maxY = Math.max(...boxes.map((b) => b.bottom)) + padding
+
+  const width = Math.max(200, Math.round(maxX - minX))
+  const height = Math.max(140, Math.round(maxY - minY))
+
+  return nodes.map((n) =>
+    n.id === frameId
+      ? {
+          ...n,
+          position: { x: Math.round(minX), y: Math.round(minY) },
+          width,
+          height,
+          style: { ...n.style, width, height },
+        }
+      : n
+  )
 }
 
 /**

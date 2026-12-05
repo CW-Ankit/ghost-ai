@@ -1,10 +1,11 @@
 'use client'
 
 import React, { useState, useEffect, useRef } from 'react'
-import { NodeProps, useReactFlow } from '@xyflow/react'
+import { NodeProps, NodeResizer, useReactFlow } from '@xyflow/react'
 import { cn } from '@/lib/utils'
 import { useCanvasContext } from '../../context/canvas-context'
-import { FontSize, TextAlign } from '@/lib/canvas/types'
+import { CanvasNode, FontSize, NODE_COLORS, TextAlign } from '@/lib/canvas/types'
+import { consumeNodeAutoEdit } from '../../lib/canvas-helpers'
 
 const FONT_SIZE_MAP: Record<FontSize, string> = {
   sm: 'text-sm',
@@ -18,9 +19,8 @@ const TEXT_ALIGN_MAP: Record<TextAlign, string> = {
   right: 'text-right',
 }
 
-function TextNodeComponent(props: any) {
-  const { id, data, selected } = props
-  const { setNodes } = useReactFlow()
+function TextNodeComponent({ id, data, selected }: NodeProps<CanvasNode>) {
+  const { setNodes } = useReactFlow<CanvasNode>()
   const { isReadOnly } = useCanvasContext()
   const [isEditing, setIsEditing] = useState(false)
   const [text, setText] = useState(data.label || '')
@@ -29,7 +29,12 @@ function TextNodeComponent(props: any) {
   const fontSize: FontSize = data.fontSize || 'md'
   const textAlign: TextAlign = data.textAlign || 'center'
   const opacity = data.opacity !== undefined ? data.opacity : 100
-  const strokeColor = data.strokeColor || 'var(--text-primary)'
+  const locked = Boolean(data.locked)
+  const paletteText =
+    data.color && data.color !== 'default'
+      ? NODE_COLORS[data.color]?.text
+      : 'var(--text-primary)'
+  const textColor = data.strokeColor || paletteText || 'var(--text-primary)'
 
   useEffect(() => {
     setText(data.label || '')
@@ -37,17 +42,32 @@ function TextNodeComponent(props: any) {
 
   useEffect(() => {
     if (isEditing && textareaRef.current) {
-      textareaRef.current.focus()
-      textareaRef.current.select()
+      const el = textareaRef.current
+      el.focus()
+      el.select()
+      el.style.height = 'auto'
+      el.style.height = `${el.scrollHeight}px`
     }
   }, [isEditing])
 
-  // Auto-enter edit on mount if newly created (empty label)
+  // Auto-enter edit only once when this client just placed the node
   useEffect(() => {
-    if (!data.label && !isReadOnly) {
+    if (!isReadOnly && consumeNodeAutoEdit(id)) {
       setIsEditing(true)
     }
-  }, []) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [id, isReadOnly])
+
+  useEffect(() => {
+    if (isReadOnly || locked) return
+    const handleEditTrigger = (event: Event) => {
+      const detail = (event as CustomEvent<{ nodeId?: string }>).detail
+      if (detail?.nodeId === id) {
+        setIsEditing(true)
+      }
+    }
+    window.addEventListener('ghost:edit-node-label', handleEditTrigger)
+    return () => window.removeEventListener('ghost:edit-node-label', handleEditTrigger)
+  }, [id, isReadOnly, locked])
 
   const commitEdit = () => {
     setIsEditing(false)
@@ -78,24 +98,39 @@ function TextNodeComponent(props: any) {
   return (
     <div
       className={cn(
-        'relative min-w-[80px] min-h-[32px] flex items-center justify-center cursor-text',
+        'relative w-full min-w-[60px] min-h-[28px] flex items-center justify-center',
+        locked ? 'cursor-default' : 'cursor-text',
         selected && 'ring-1 ring-accent-primary/50 rounded-lg'
       )}
       style={{ opacity: opacity / 100 }}
-      onDoubleClick={() => !isReadOnly && setIsEditing(true)}
+      onDoubleClick={(e) => {
+        if (isReadOnly || locked) return
+        e.stopPropagation()
+        setIsEditing(true)
+      }}
     >
+      <NodeResizer
+        isVisible={selected && !isReadOnly && !locked}
+        minWidth={60}
+        minHeight={28}
+        handleClassName="border-accent-primary bg-accent-primary"
+      />
       {isEditing ? (
         <textarea
           ref={textareaRef}
           className={cn(
-            'bg-transparent resize-none outline-none border-none w-full h-full p-1',
+            'bg-transparent resize-none outline-none border-none w-full p-1 overflow-hidden leading-snug',
             FONT_SIZE_MAP[fontSize],
             TEXT_ALIGN_MAP[textAlign],
             'font-medium'
           )}
-          style={{ color: strokeColor, minWidth: 80, minHeight: 32 }}
+          style={{ color: textColor, minWidth: 60, minHeight: 28 }}
           value={text}
-          onChange={(e) => setText(e.target.value)}
+          onChange={(e) => {
+            setText(e.target.value)
+            e.target.style.height = 'auto'
+            e.target.style.height = `${e.target.scrollHeight}px`
+          }}
           onBlur={commitEdit}
           onKeyDown={handleKeyDown}
           onMouseDown={(e) => e.stopPropagation()}
@@ -104,12 +139,12 @@ function TextNodeComponent(props: any) {
       ) : (
         <span
           className={cn(
-            'block p-1 whitespace-pre-wrap break-words pointer-events-none select-none',
+            'block w-full p-1 whitespace-pre-wrap break-words pointer-events-none select-none leading-snug',
             FONT_SIZE_MAP[fontSize],
             TEXT_ALIGN_MAP[textAlign],
             'font-medium'
           )}
-          style={{ color: strokeColor }}
+          style={{ color: textColor }}
         >
           {text || <span className="opacity-30 italic text-text-muted">Text</span>}
         </span>

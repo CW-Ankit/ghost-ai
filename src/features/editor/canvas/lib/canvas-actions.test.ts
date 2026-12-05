@@ -1,10 +1,17 @@
 import { describe, it, expect } from 'vitest'
 import type { CanvasEdge, CanvasNode } from '@/lib/canvas/types'
-import { buildRoughShapePaths, buildSmoothFreehandPath, hashNodeSeed } from './rough-shape'
+import {
+  buildRoughShapePaths,
+  buildSmoothFreehandPath,
+  hashNodeSeed,
+  simplifyFreehandPoints,
+} from './rough-shape'
 import {
   alignSelectedNodes,
   distributeSelectedNodes,
   findEnclosedNodeIds,
+  fitFrameToEnclosedNodes,
+  getNodeZIndex,
   mapConnectorSettingToEdgeLineType,
   reorderNodesLayer,
   resolveOptimalHandles,
@@ -72,21 +79,48 @@ describe('canvas-actions layout & frame helpers', () => {
     expect(distributed.map((n) => n.position.x)).toEqual([10, 160, 310])
   })
 
-  it('reorders layers front/back cleanly', () => {
+  it('reorders layers front/back deterministically with zIndex and frame tier separation', () => {
+    const frame = makeNode('frame', 0, 0, 400, 300, 'frame')
     const a = makeNode('a', 0, 0)
     const b = makeNode('b', 10, 10)
     const c = makeNode('c', 20, 20)
 
-    expect(reorderNodesLayer([a, b, c], new Set(['a']), 'front').map((n) => n.id)).toEqual([
-      'b',
-      'c',
-      'a',
-    ])
-    expect(reorderNodesLayer([a, b, c], new Set(['c']), 'back').map((n) => n.id)).toEqual([
-      'c',
-      'a',
-      'b',
-    ])
+    const frontRes = reorderNodesLayer([frame, a, b, c], new Set(['a']), 'front')
+    const byIdFront = new Map(frontRes.map((n) => [n.id, getNodeZIndex(n)]))
+    expect(byIdFront.get('a')).toBeGreaterThan(byIdFront.get('c')!)
+    expect(byIdFront.get('frame')).toBeLessThan(byIdFront.get('b')!)
+
+    const backRes = reorderNodesLayer([frame, a, b, c], new Set(['c']), 'back')
+    const byIdBack = new Map(backRes.map((n) => [n.id, getNodeZIndex(n)]))
+    expect(byIdBack.get('c')).toBeLessThan(byIdBack.get('a')!)
+    expect(byIdBack.get('c')).toBeGreaterThan(byIdBack.get('frame')!)
+  })
+
+  it('fits a frame snugly around its enclosed children', () => {
+    const frame = makeNode('vpc', 0, 0, 600, 500, 'frame')
+    const insideA = makeNode('api', 100, 120, 140, 60)
+    const insideB = makeNode('db', 300, 200, 120, 70)
+    const outside = makeNode('cdn', 800, 800, 120, 60)
+
+    const updated = fitFrameToEnclosedNodes('vpc', [frame, insideA, insideB, outside], 30)
+    const nextFrame = updated.find((n) => n.id === 'vpc')!
+    expect(nextFrame.position).toEqual({ x: 70, y: 80 })
+    expect(nextFrame.width).toBe(380)
+    expect(nextFrame.height).toBe(220)
+  })
+
+  it('simplifies collinear freehand points while keeping endpoints', () => {
+    const pts = [
+      { x: 0, y: 0 },
+      { x: 10, y: 0.2 },
+      { x: 20, y: 0.1 },
+      { x: 30, y: 0 },
+      { x: 40, y: 25 },
+    ]
+    const simplified = simplifyFreehandPoints(pts, 1.5)
+    expect(simplified.length).toBeLessThan(pts.length)
+    expect(simplified[0]).toEqual({ x: 0, y: 0 })
+    expect(simplified[simplified.length - 1]).toEqual({ x: 40, y: 25 })
   })
 
   it('finds enclosed child nodes inside an architecture frame', () => {

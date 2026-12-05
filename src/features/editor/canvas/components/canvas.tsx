@@ -6,6 +6,7 @@ import {
   Background,
   MiniMap,
   useReactFlow,
+  useViewport,
   MarkerType,
   BackgroundVariant,
   addEdge,
@@ -56,7 +57,11 @@ import {
   isEditableEventTarget,
   parseCanvasSnapshot,
 } from '@/features/editor/canvas/lib/canvas-helpers'
-import { buildSmoothFreehandPath, hashNodeSeed } from '@/features/editor/canvas/lib/rough-shape'
+import {
+  buildSmoothFreehandPath,
+  hashNodeSeed,
+  simplifyFreehandPoints,
+} from '@/features/editor/canvas/lib/rough-shape'
 import {
   findEnclosedNodeIds,
   getNodeDimensions,
@@ -171,6 +176,7 @@ function CanvasInner({ projectId }: { projectId: string }) {
     setEdges,
   } = useReactFlow<CanvasNodeType, CanvasEdgeType>()
 
+  const { zoom } = useViewport()
   const undo = useUndo()
   const redo = useRedo()
   const canUndo = useCanUndo()
@@ -266,7 +272,8 @@ function CanvasInner({ projectId }: { projectId: string }) {
     const h = Math.max(maxY - minY, 20)
 
     const localPoints = points.map((pt) => ({ x: pt.x - minX, y: pt.y - minY }))
-    const pathData = buildSmoothFreehandPath(localPoints)
+    const simplified = simplifyFreehandPoints(localPoints, 1.35)
+    const pathData = buildSmoothFreehandPath(simplified)
     const activeStroke =
       NODE_COLORS[toolDefaults.color]?.stroke || 'var(--text-primary)'
 
@@ -280,6 +287,8 @@ function CanvasInner({ projectId }: { projectId: string }) {
         shape: 'freehand',
         color: toolDefaults.color,
         pathData,
+        viewBoxWidth: w,
+        viewBoxHeight: h,
         strokeColor: activeStroke,
         strokeWidth: toolDefaults.strokeWidth,
         opacity: toolDefaults.opacity,
@@ -821,6 +830,9 @@ function CanvasInner({ projectId }: { projectId: string }) {
               position: toJsonObject(n.position),
               data: new LiveObject<LsonObject>(toJsonObject(n.data)),
               ...(n.style ? { style: toJsonObject(n.style) } : {}),
+              ...(typeof n.zIndex === 'number' ? { zIndex: n.zIndex } : {}),
+              ...(typeof n.width === 'number' ? { width: n.width } : {}),
+              ...(typeof n.height === 'number' ? { height: n.height } : {}),
             })
           )
         })
@@ -869,6 +881,9 @@ function CanvasInner({ projectId }: { projectId: string }) {
               position: toJsonObject(node.position),
               data: new LiveObject<LsonObject>(toJsonObject(node.data)),
               ...(node.style ? { style: toJsonObject(node.style) } : {}),
+              ...(typeof node.zIndex === 'number' ? { zIndex: node.zIndex } : {}),
+              ...(typeof node.width === 'number' ? { width: node.width } : {}),
+              ...(typeof node.height === 'number' ? { height: node.height } : {}),
             })
           )
         }
@@ -1133,7 +1148,7 @@ function CanvasInner({ projectId }: { projectId: string }) {
             d={buildSmoothFreehandPath(drawScreenPoints)}
             fill="none"
             stroke={NODE_COLORS[toolDefaults.color]?.stroke || 'var(--text-primary)'}
-            strokeWidth={toolDefaults.strokeWidth}
+            strokeWidth={Math.max(1, toolDefaults.strokeWidth * zoom)}
             strokeLinecap="round"
             strokeLinejoin="round"
             opacity={0.85}

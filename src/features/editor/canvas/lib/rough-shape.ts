@@ -206,3 +206,47 @@ export function buildSmoothFreehandPath(points: { x: number; y: number }[]): str
   segments.push(`L ${last.x.toFixed(1)} ${last.y.toFixed(1)}`)
   return segments.join(' ')
 }
+
+function perpendicularDistance(
+  pt: { x: number; y: number },
+  start: { x: number; y: number },
+  end: { x: number; y: number }
+): number {
+  const dx = end.x - start.x
+  const dy = end.y - start.y
+  const lenSq = dx * dx + dy * dy
+  if (lenSq === 0) return Math.hypot(pt.x - start.x, pt.y - start.y)
+  return Math.abs(dy * pt.x - dx * pt.y + end.x * start.y - end.y * start.x) / Math.sqrt(lenSq)
+}
+
+/**
+ * Ramer-Douglas-Peucker simplification for freehand strokes so Liveblocks
+ * storage stays compact without losing smooth ink curvature.
+ */
+export function simplifyFreehandPoints(
+  points: { x: number; y: number }[],
+  tolerance = 1.4
+): { x: number; y: number }[] {
+  if (points.length <= 2) return points
+
+  let maxDist = 0
+  let splitIdx = 0
+  const first = points[0]
+  const last = points[points.length - 1]
+
+  for (let i = 1; i < points.length - 1; i += 1) {
+    const d = perpendicularDistance(points[i], first, last)
+    if (d > maxDist) {
+      maxDist = d
+      splitIdx = i
+    }
+  }
+
+  if (maxDist > tolerance) {
+    const left = simplifyFreehandPoints(points.slice(0, splitIdx + 1), tolerance)
+    const right = simplifyFreehandPoints(points.slice(splitIdx), tolerance)
+    return [...left.slice(0, -1), ...right]
+  }
+
+  return [first, last]
+}
