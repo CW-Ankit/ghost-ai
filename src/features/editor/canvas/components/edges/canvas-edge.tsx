@@ -40,7 +40,7 @@ function CanvasEdgeComponent({
   const edgeData = (data as CanvasEdgeData | undefined) ?? {}
   const [isEditing, setIsEditing] = useState(false)
   const [isHovered, setIsHovered] = useState(false)
-  const [label, setLabel] = useState<string>(edgeData.label || '')
+  const [draftLabel, setDraftLabel] = useState<string>(edgeData.label || '')
   const inputRef = useRef<HTMLInputElement>(null)
 
   const lineStyle: EdgeLineStyle = edgeData.lineStyle || 'solid'
@@ -49,10 +49,12 @@ function CanvasEdgeComponent({
   const strokeColor: string = edgeData.strokeColor || 'var(--border-subtle)'
   const baseStrokeWidth: number = edgeData.strokeWidth || 1.5
   const isAnimated = Boolean(edgeData.animated)
+  const committedLabel = edgeData.label || ''
 
-  useEffect(() => {
-    setLabel(edgeData.label || '')
-  }, [edgeData.label])
+  const startEditing = React.useCallback(() => {
+    setDraftLabel(committedLabel)
+    setIsEditing(true)
+  }, [committedLabel])
 
   useEffect(() => {
     if (isEditing && inputRef.current) {
@@ -66,12 +68,12 @@ function CanvasEdgeComponent({
     const handleEditTrigger = (event: Event) => {
       const detail = (event as CustomEvent<{ edgeId?: string }>).detail
       if (detail?.edgeId === id) {
-        setIsEditing(true)
+        startEditing()
       }
     }
     window.addEventListener('ghost:edit-edge-label', handleEditTrigger)
     return () => window.removeEventListener('ghost:edit-edge-label', handleEditTrigger)
-  }, [id, isReadOnly])
+  }, [id, isReadOnly, startEditing])
 
   let edgePath: string
   let labelX: number
@@ -108,14 +110,13 @@ function CanvasEdgeComponent({
   const handleDoubleClick = (e: React.MouseEvent) => {
     if (isReadOnly) return
     e.stopPropagation()
-    setIsEditing(true)
+    startEditing()
   }
 
   const handleBlur = () => {
     setIsEditing(false)
-    const trimmed = label.trim()
-    setLabel(trimmed)
-    if (trimmed !== (edgeData.label || '')) {
+    const trimmed = draftLabel.trim()
+    if (trimmed !== committedLabel) {
       setEdges((eds) =>
         eds.map((edge) => {
           if (edge.id === id) {
@@ -133,7 +134,7 @@ function CanvasEdgeComponent({
       handleBlur()
     } else if (e.key === 'Escape') {
       e.stopPropagation()
-      setLabel(edgeData.label || '')
+      setDraftLabel(committedLabel)
       setIsEditing(false)
     }
   }
@@ -248,7 +249,7 @@ function CanvasEdgeComponent({
           style={{
             position: 'absolute',
             transform: `translate(-50%, -50%) translate(${labelX}px,${labelY}px)`,
-            pointerEvents: isEditing || Boolean(label) || isHovered || selected ? 'all' : 'none',
+            pointerEvents: isEditing || Boolean(committedLabel) || isHovered || selected ? 'all' : 'none',
           }}
           className="flex items-center justify-center nodrag nopan"
           onMouseEnter={() => setIsHovered(true)}
@@ -258,9 +259,9 @@ function CanvasEdgeComponent({
             <input
               ref={inputRef}
               className="bg-bg-surface border border-accent-primary/70 text-text-primary text-[11px] font-medium px-2 py-0.5 rounded-md outline-none min-w-[64px] max-w-[200px] shadow-lg text-center"
-              value={label}
+              value={draftLabel}
               placeholder="Label..."
-              onChange={(e) => setLabel(e.target.value)}
+              onChange={(e) => setDraftLabel(e.target.value)}
               onBlur={handleBlur}
               onKeyDown={handleKeyDown}
               onMouseDown={(e) => e.stopPropagation()}
@@ -270,7 +271,7 @@ function CanvasEdgeComponent({
               className={cn(
                 'px-2 py-0.5 rounded-md text-[10px] font-medium transition-all select-none whitespace-nowrap',
                 isReadOnly ? 'cursor-default' : 'cursor-pointer',
-                label
+                committedLabel
                   ? cn(
                       'bg-[#0d1117]/95 border text-text-primary shadow-sm',
                       selected ? 'border-accent-primary/70' : 'border-white/[0.12]'
@@ -282,7 +283,7 @@ function CanvasEdgeComponent({
               )}
               onDoubleClick={isReadOnly ? undefined : handleDoubleClick}
             >
-              {label || (isReadOnly ? '' : 'Add label')}
+              {committedLabel || (isReadOnly ? '' : 'Add label')}
             </div>
           )}
         </div>

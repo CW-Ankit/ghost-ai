@@ -57,16 +57,15 @@ export function CanvasToolProvider({
     const mapped = SETTINGS_HEX_TO_COLOR_KEY[settings.defaultShapeColor]
     if (prevShapeColorRef.current === null) {
       prevShapeColorRef.current = settings.defaultShapeColor
-      // Only override neutral default on mount if user explicitly picked a non-default swatch
       if (settings.defaultShapeColor !== '#7ecbd4' && mapped) {
-        setToolDefaults((prev) => ({ ...prev, color: mapped }))
+        queueMicrotask(() => setToolDefaults((prev) => ({ ...prev, color: mapped })))
       }
       return
     }
     if (prevShapeColorRef.current !== settings.defaultShapeColor) {
       prevShapeColorRef.current = settings.defaultShapeColor
       if (mapped) {
-        setToolDefaults((prev) => ({ ...prev, color: mapped }))
+        queueMicrotask(() => setToolDefaults((prev) => ({ ...prev, color: mapped })))
       }
     }
   }, [settings.defaultShapeColor])

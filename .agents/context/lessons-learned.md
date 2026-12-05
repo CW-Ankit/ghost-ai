@@ -385,3 +385,9 @@ This document serves as the project's engineering memory, recording mistakes, bu
 - **Mistake**: Running `checkProjectAccess()` (which calls `ConvexHttpClient.query()` raced against `setTimeout`) inside a `<Suspense>` child in `src/app/(workspace)/editor/[roomId]/page.tsx` without awaiting `connection()` first.
 - **Symptom**: Vercel production runtime logs emitted `Error checking project access: Error: During prerendering, fetch() rejects when the prerender is complete... digest: 'HANGING_PROMISE_REJECTION'` on `/editor/test-room` when Next.js 16 `cacheComponents` / `partialPrefetching` initiated a prerender pass.
 - **Solution**: Call `await connection()` from `next/server` at the start of `EditorRoomContent` (inside `<Suspense>`) so Next.js cleanly defers `auth()` and Convex queries to request time.
+
+### 16.7 `@liveblocks/react-flow` `LiveMap` Layer Ordering & Deletion Semantics
+
+- **Mistake**: Assuming array reordering in `setNodes` updates visual layer order across Liveblocks collaborators, or that filtering arrays in `setNodes`/`setEdges` deletes items from Liveblocks storage.
+- **Symptom**: `reorderNodesLayer` had no persistent effect across collaborators because `useLiveblocksFlow` stores nodes in an unordered `LiveMap` (`Object.values(nodesMap)`), and `applyNodeChanges`/`applyEdgeChanges` explicitly ignore `change.type === 'remove'` (deletions only execute via `onDelete` / `deleteElements`).
+- **Solution**: Persist layer order on `node.zIndex` (keeping `frame` nodes in a negative tier below foreground nodes), always delete via React Flow's `deleteElements(...)`, and update reconnected edges in place via `setEdges` preserving the edge `id` (`replace` reconciliation) rather than replacing IDs.

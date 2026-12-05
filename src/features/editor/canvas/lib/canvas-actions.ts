@@ -439,10 +439,8 @@ export function computeAlignmentGuides(
 ): AlignmentSnapResult {
   const dragDim = getNodeDimensions(draggedNode)
   const dragLeft = draggedNode.position.x
-  const dragCenterX = dragLeft + dragDim.width / 2
   const dragRight = dragLeft + dragDim.width
   const dragTop = draggedNode.position.y
-  const dragCenterY = dragTop + dragDim.height / 2
   const dragBottom = dragTop + dragDim.height
 
   let bestDx = threshold + 1

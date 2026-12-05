@@ -172,9 +172,9 @@ describe('canvas-actions layout & frame helpers', () => {
   it('clones selected nodes together with internal edges and remaps endpoints', () => {
     const a = makeNode('a', 10, 20)
     const b = makeNode('b', 210, 20)
-    const c = makeNode('c', 410, 20)
+    const nodeC = makeNode('c', 410, 20)
     const internalEdge: CanvasEdge = { id: 'e-ab', source: 'a', target: 'b', data: { label: 'RPC' } }
-    const externalEdge: CanvasEdge = { id: 'e-bc', source: 'b', target: 'c', data: { label: 'SQL' } }
+    const externalEdge: CanvasEdge = { id: 'e-bc', source: 'b', target: nodeC.id, data: { label: 'SQL' } }
 
     const { clonedNodes, clonedEdges } = cloneSelectionWithEdges(
       [a, b],
