@@ -57,13 +57,17 @@ export default clerkMiddleware(
     }
   },
   {
-    ...(clerkProxyUrl ? { proxyUrl: clerkProxyUrl } : {}),
+    ...(clerkProxyUrl
+      ? {
+          proxyUrl: clerkProxyUrl,
+          frontendApiProxy: {
+            enabled: true,
+            path: '/__clerk',
+          },
+        }
+      : {}),
     signInUrl,
     signUpUrl,
-    frontendApiProxy: {
-      enabled: true,
-      path: '/__clerk',
-    },
   }
 )
 
