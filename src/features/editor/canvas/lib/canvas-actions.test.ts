@@ -14,6 +14,7 @@ import {
   fitFrameToEnclosedNodes,
   getNodeZIndex,
   mapConnectorSettingToEdgeLineType,
+  nudgeSelectedNodes,
   reorderNodesLayer,
   resolveOptimalHandles,
   reverseCanvasEdge,
@@ -183,5 +184,16 @@ describe('canvas-actions layout & frame helpers', () => {
     expect(clonedEdges[0].source).toBe(clonedNodes[0].id)
     expect(clonedEdges[0].target).toBe(clonedNodes[1].id)
     expect(clonedEdges[0].data).toEqual({ label: 'RPC' })
+  })
+
+  it('nudges selected unlocked nodes while leaving locked nodes untouched', () => {
+    const unlocked = makeNode('u', 100, 100)
+    const locked: CanvasNode = {
+      ...makeNode('l', 200, 200),
+      data: { label: 'l', shape: 'rectangle', color: 'default', locked: true },
+    }
+    const nudged = nudgeSelectedNodes([unlocked, locked], new Set(['u', 'l']), 15, -15)
+    expect(nudged[0].position).toEqual({ x: 115, y: 85 })
+    expect(nudged[1].position).toEqual({ x: 200, y: 200 })
   })
 })

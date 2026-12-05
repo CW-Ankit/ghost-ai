@@ -381,3 +381,28 @@ export function cloneSelectionWithEdges(
 
   return { clonedNodes, clonedEdges }
 }
+
+/**
+ * Nudges selected unlocked nodes by (dx, dy) pixels in flow space.
+ */
+export function nudgeSelectedNodes(
+  nodes: CanvasNode[],
+  selectedIds: Set<string>,
+  dx: number,
+  dy: number
+): CanvasNode[] {
+  if (selectedIds.size === 0 || (dx === 0 && dy === 0)) return nodes
+  let changed = false
+  const next = nodes.map((node) => {
+    if (!selectedIds.has(node.id) || node.data?.locked) return node
+    changed = true
+    return {
+      ...node,
+      position: {
+        x: Math.round(node.position.x + dx),
+        y: Math.round(node.position.y + dy),
+      },
+    }
+  })
+  return changed ? next : nodes
+}

@@ -20,6 +20,7 @@ import {
   useRedo,
   useCanUndo,
   useCanRedo,
+  useHistory,
   useUpdateMyPresence,
 } from '@liveblocks/react'
 import { LiveObject, LiveMap, type Json, type JsonObject, type LsonObject } from '@liveblocks/client'
@@ -67,6 +68,8 @@ import {
   findEnclosedNodeIds,
   getNodeDimensions,
   mapConnectorSettingToEdgeLineType,
+  nudgeSelectedNodes,
+  reorderNodesLayer,
   resolveOptimalHandles,
 } from '@/features/editor/canvas/lib/canvas-actions'
 import { useQuery } from 'convex/react'
@@ -169,6 +172,8 @@ function CanvasInner({ projectId }: { projectId: string }) {
     screenToFlowPosition,
     zoomIn,
     zoomOut,
+    zoomTo,
+    setCenter,
     fitView,
     getNodes,
     getEdges,
@@ -183,6 +188,7 @@ function CanvasInner({ projectId }: { projectId: string }) {
   const redo = useRedo()
   const canUndo = useCanUndo()
   const canRedo = useCanRedo()
+  const history = useHistory()
   const updateMyPresence = useUpdateMyPresence()
 
   // ——— Spacebar temporary pan (Excalidraw-style) ———
@@ -591,21 +597,73 @@ function CanvasInner({ projectId }: { projectId: string }) {
     canRedo: !isReadOnly && canRedo,
   })
 
-  // Copy / Paste / Duplicate shortcuts
+  // Clipboard, selection, nudge, zoom & layer keyboard shortcuts
   useEffect(() => {
-    if (isReadOnly) return
     const handleKeyDown = (e: KeyboardEvent) => {
       if (isEditableEventTarget(e.target)) return
 
       const isMac = /Mac|iPod|iPhone|iPad/.test(navigator.userAgent)
       const isModifier = isMac ? e.metaKey : e.ctrlKey
 
+      // Navigation shortcuts (available to both editors and read-only viewers)
+      if (isModifier && e.key === '0') {
+        e.preventDefault()
+        zoomTo(1, { duration: 240 })
+        return
+      }
+      if (!isModifier && e.shiftKey && e.code === 'Digit1') {
+        e.preventDefault()
+        fitView({ duration: 300, padding: 0.2 })
+        return
+      }
+      if (!isModifier && e.shiftKey && e.code === 'Digit2') {
+        e.preventDefault()
+        const selected = getNodes().filter((n) => n.selected)
+        if (selected.length > 0) {
+          fitView({ nodes: selected, duration: 300, padding: 0.35 })
+        }
+        return
+      }
+
+      if (isReadOnly) return
+
+      if (e.key === 'Escape' && activeTool === 'select') {
+        const hasSelected = getNodes().some((n) => n.selected) || getEdges().some((edge) => edge.selected)
+        if (hasSelected) {
+          setNodes((nds) => nds.map((n) => (n.selected ? { ...n, selected: false } : n)))
+          setEdges((eds) => eds.map((edge) => (edge.selected ? { ...edge, selected: false } : edge)))
+        }
+        return
+      }
+
+      if (isModifier && e.key.toLowerCase() === 'a') {
+        e.preventDefault()
+        setNodes((nds) => nds.map((n) => (n.selected ? n : { ...n, selected: true })))
+        setEdges((eds) => eds.map((edge) => (edge.selected ? edge : { ...edge, selected: true })))
+        return
+      }
+
       if (isModifier && e.key.toLowerCase() === 'c') {
         handleCopySelection()
+        return
+      }
+
+      if (isModifier && e.key.toLowerCase() === 'x') {
+        handleCopySelection()
+        const selectedUnlocked = getNodes().filter((n) => n.selected && !n.data?.locked)
+        const selectedEdges = getEdges().filter((edge) => edge.selected)
+        if (selectedUnlocked.length > 0 || selectedEdges.length > 0) {
+          deleteElements({
+            nodes: selectedUnlocked.map((n) => ({ id: n.id })),
+            edges: selectedEdges.map((edge) => ({ id: edge.id })),
+          })
+        }
+        return
       }
 
       if (isModifier && e.key.toLowerCase() === 'v') {
         handlePasteClipboard()
+        return
       }
 
       if (isModifier && e.key.toLowerCase() === 'd') {
@@ -620,12 +678,81 @@ function CanvasInner({ projectId }: { projectId: string }) {
         if (clonedEdges.length > 0) {
           setEdges((eds) => [...eds.map((edge) => ({ ...edge, selected: false })), ...clonedEdges])
         }
+        return
+      }
+
+      if (isModifier && (e.key === ']' || e.key === '}')) {
+        e.preventDefault()
+        const selectedIds = new Set(getNodes().filter((n) => n.selected).map((n) => n.id))
+        if (selectedIds.size > 0) {
+          setNodes((nds) => reorderNodesLayer(nds, selectedIds, e.shiftKey ? 'front' : 'forward'))
+        }
+        return
+      }
+
+      if (isModifier && (e.key === '[' || e.key === '{')) {
+        e.preventDefault()
+        const selectedIds = new Set(getNodes().filter((n) => n.selected).map((n) => n.id))
+        if (selectedIds.size > 0) {
+          setNodes((nds) => reorderNodesLayer(nds, selectedIds, e.shiftKey ? 'back' : 'backward'))
+        }
+        return
+      }
+
+      if (!isModifier && e.key === 'Enter') {
+        const selectedNodes = getNodes().filter((n) => n.selected)
+        const selectedEdges = getEdges().filter((edge) => edge.selected)
+        if (
+          selectedNodes.length === 1 &&
+          selectedEdges.length === 0 &&
+          selectedNodes[0].data?.shape !== 'freehand' &&
+          !selectedNodes[0].data?.locked
+        ) {
+          e.preventDefault()
+          window.dispatchEvent(
+            new CustomEvent('ghost:edit-node-label', { detail: { nodeId: selectedNodes[0].id } })
+          )
+        } else if (selectedEdges.length === 1 && selectedNodes.length === 0) {
+          e.preventDefault()
+          window.dispatchEvent(
+            new CustomEvent('ghost:edit-edge-label', { detail: { edgeId: selectedEdges[0].id } })
+          )
+        }
+        return
+      }
+
+      if (
+        !isModifier &&
+        (e.key === 'ArrowUp' ||
+          e.key === 'ArrowDown' ||
+          e.key === 'ArrowLeft' ||
+          e.key === 'ArrowRight')
+      ) {
+        const selectedIds = new Set(getNodes().filter((n) => n.selected).map((n) => n.id))
+        if (selectedIds.size === 0) return
+        e.preventDefault()
+        const step = e.shiftKey ? 15 : 1
+        const dx = e.key === 'ArrowLeft' ? -step : e.key === 'ArrowRight' ? step : 0
+        const dy = e.key === 'ArrowUp' ? -step : e.key === 'ArrowDown' ? step : 0
+        setNodes((nds) => nudgeSelectedNodes(nds, selectedIds, dx, dy))
       }
     }
 
     window.addEventListener('keydown', handleKeyDown)
     return () => window.removeEventListener('keydown', handleKeyDown)
-  }, [isReadOnly, getNodes, getEdges, setNodes, setEdges, handleCopySelection, handlePasteClipboard])
+  }, [
+    isReadOnly,
+    activeTool,
+    getNodes,
+    getEdges,
+    setNodes,
+    setEdges,
+    deleteElements,
+    zoomTo,
+    fitView,
+    handleCopySelection,
+    handlePasteClipboard,
+  ])
 
   // ——— Mouse down — start shape drag, arrow drag, or freehand ———
   const handleMouseDown = useCallback(
@@ -691,6 +818,7 @@ function CanvasInner({ projectId }: { projectId: string }) {
         frameDragRef.current = null
         return
       }
+      history.pause()
       const byId = new Map(all.map((n) => [n.id, n]))
       frameDragRef.current = {
         frameId: node.id,
@@ -701,7 +829,7 @@ function CanvasInner({ projectId }: { projectId: string }) {
           .map((child) => ({ id: child.id, startPos: { ...child.position } })),
       }
     },
-    [getNodes]
+    [getNodes, history]
   )
 
   const handleNodeDrag = useCallback(
@@ -723,8 +851,11 @@ function CanvasInner({ projectId }: { projectId: string }) {
   )
 
   const handleNodeDragStop = useCallback(() => {
+    if (frameDragRef.current) {
+      history.resume()
+    }
     frameDragRef.current = null
-  }, [])
+  }, [history])
 
   // ——— Canvas click — place text node ———
   const handleCanvasClick = useCallback(
@@ -759,14 +890,24 @@ function CanvasInner({ projectId }: { projectId: string }) {
     [isReadOnly, isSpacePanning, activeTool, screenToFlowPosition, setNodes, setTool, toolLocked, toolDefaults]
   )
 
-  // ——— Eraser — delete on node/edge click (deletes from shared storage) ———
+  // ——— Node click: eraser delete OR optional auto-pan on select ———
   const handleNodeClick = useCallback(
     (_: React.MouseEvent, node: CanvasNodeType) => {
-      if (isReadOnly || activeTool !== 'eraser') return
-      if (node.data.locked) return
-      deleteElements({ nodes: [{ id: node.id }] })
+      if (!isReadOnly && activeTool === 'eraser') {
+        if (node.data.locked) return
+        deleteElements({ nodes: [{ id: node.id }] })
+        return
+      }
+      if (settings.autoPanOnSelect && activeTool === 'select') {
+        const dim = getNodeDimensions(node)
+        setCenter(
+          node.position.x + dim.width / 2,
+          node.position.y + dim.height / 2,
+          { zoom, duration: 280 }
+        )
+      }
     },
-    [isReadOnly, activeTool, deleteElements]
+    [isReadOnly, activeTool, deleteElements, settings.autoPanOnSelect, setCenter, zoom]
   )
 
   const handleEdgeClick = useCallback(
