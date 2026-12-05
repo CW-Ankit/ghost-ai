@@ -9,8 +9,11 @@ import {
 import {
   alignSelectedNodes,
   cloneSelectionWithEdges,
+  computeAlignmentGuides,
   distributeSelectedNodes,
+  findElementsHitBySegment,
   findEnclosedNodeIds,
+  findEnclosingFrame,
   fitFrameToEnclosedNodes,
   getNodeZIndex,
   mapConnectorSettingToEdgeLineType,
@@ -195,5 +198,37 @@ describe('canvas-actions layout & frame helpers', () => {
     const nudged = nudgeSelectedNodes([unlocked, locked], new Set(['u', 'l']), 15, -15)
     expect(nudged[0].position).toEqual({ x: 115, y: 85 })
     expect(nudged[1].position).toEqual({ x: 200, y: 200 })
+  })
+
+  it('computes alignment snap guides and finds enclosing frame targets', () => {
+    const frame = makeNode('frame', 0, 0, 500, 400, 'frame')
+    const anchor = makeNode('anchor', 100, 100, 120, 60)
+    const dragged = makeNode('drag', 103, 240, 120, 60)
+
+    const result = computeAlignmentGuides(dragged, [frame, anchor, dragged], new Set(), 6)
+    expect(result.snappedX).toBe(100)
+    expect(result.verticalGuide?.x).toBe(100)
+
+    const enclosedTarget = findEnclosingFrame(dragged, [frame, anchor, dragged])
+    expect(enclosedTarget?.id).toBe('frame')
+  })
+
+  it('detects unlocked nodes and edges swept by an eraser segment', () => {
+    const a = makeNode('a', 50, 50, 100, 60)
+    const b = makeNode('b', 300, 50, 100, 60)
+    const locked: CanvasNode = {
+      ...makeNode('locked', 50, 200, 100, 60),
+      data: { label: 'locked', shape: 'rectangle', color: 'default', locked: true },
+    }
+    const edge: CanvasEdge = { id: 'e1', source: 'a', target: 'b' }
+
+    const hit = findElementsHitBySegment(
+      { x: 0, y: 80 },
+      { x: 240, y: 80 },
+      [a, b, locked],
+      [edge]
+    )
+    expect(hit.nodeIds).toEqual(['a'])
+    expect(hit.edgeIds).toEqual(['e1'])
   })
 })

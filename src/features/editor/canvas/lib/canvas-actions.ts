@@ -406,3 +406,227 @@ export function nudgeSelectedNodes(
   })
   return changed ? next : nodes
 }
+
+export interface VerticalAlignmentGuide {
+  x: number
+  y1: number
+  y2: number
+}
+
+export interface HorizontalAlignmentGuide {
+  y: number
+  x1: number
+  x2: number
+}
+
+export interface AlignmentSnapResult {
+  snappedX: number | null
+  snappedY: number | null
+  verticalGuide: VerticalAlignmentGuide | null
+  horizontalGuide: HorizontalAlignmentGuide | null
+}
+
+/**
+ * Computes Excalidraw/Figma-style magnetic alignment guides while dragging a node.
+ * Checks left/center/right X anchors and top/middle/bottom Y anchors against
+ * nearby nodes within `threshold` flow pixels.
+ */
+export function computeAlignmentGuides(
+  draggedNode: CanvasNode,
+  allNodes: CanvasNode[],
+  excludeIds: Set<string> = new Set(),
+  threshold = 6
+): AlignmentSnapResult {
+  const dragDim = getNodeDimensions(draggedNode)
+  const dragLeft = draggedNode.position.x
+  const dragCenterX = dragLeft + dragDim.width / 2
+  const dragRight = dragLeft + dragDim.width
+  const dragTop = draggedNode.position.y
+  const dragCenterY = dragTop + dragDim.height / 2
+  const dragBottom = dragTop + dragDim.height
+
+  let bestDx = threshold + 1
+  let snappedX: number | null = null
+  let verticalGuide: VerticalAlignmentGuide | null = null
+
+  let bestDy = threshold + 1
+  let snappedY: number | null = null
+  let horizontalGuide: HorizontalAlignmentGuide | null = null
+
+  for (const other of allNodes) {
+    if (other.id === draggedNode.id || excludeIds.has(other.id)) continue
+    if (other.data?.shape === 'freehand') continue
+
+    const oDim = getNodeDimensions(other)
+    const oLeft = other.position.x
+    const oCenterX = oLeft + oDim.width / 2
+    const oRight = oLeft + oDim.width
+    const oTop = other.position.y
+    const oCenterY = oTop + oDim.height / 2
+    const oBottom = oTop + oDim.height
+
+    const xCandidates: Array<{ targetX: number; guideX: number }> = [
+      { targetX: oLeft, guideX: oLeft },
+      { targetX: oCenterX - dragDim.width / 2, guideX: oCenterX },
+      { targetX: oRight - dragDim.width, guideX: oRight },
+      { targetX: oRight, guideX: oRight },
+      { targetX: oLeft - dragDim.width, guideX: oLeft },
+    ]
+
+    for (const c of xCandidates) {
+      const dist = Math.abs(dragLeft - c.targetX)
+      if (dist < bestDx) {
+        bestDx = dist
+        snappedX = Math.round(c.targetX)
+        verticalGuide = {
+          x: c.guideX,
+          y1: Math.min(dragTop, oTop) - 24,
+          y2: Math.max(dragBottom, oBottom) + 24,
+        }
+      }
+    }
+
+    const yCandidates: Array<{ targetY: number; guideY: number }> = [
+      { targetY: oTop, guideY: oTop },
+      { targetY: oCenterY - dragDim.height / 2, guideY: oCenterY },
+      { targetY: oBottom - dragDim.height, guideY: oBottom },
+      { targetY: oBottom, guideY: oBottom },
+      { targetY: oTop - dragDim.height, guideY: oTop },
+    ]
+
+    for (const c of yCandidates) {
+      const dist = Math.abs(dragTop - c.targetY)
+      if (dist < bestDy) {
+        bestDy = dist
+        snappedY = Math.round(c.targetY)
+        horizontalGuide = {
+          y: c.guideY,
+          x1: Math.min(dragLeft, oLeft) - 24,
+          x2: Math.max(dragRight, oRight) + 24,
+        }
+      }
+    }
+  }
+
+  return {
+    snappedX: bestDx <= threshold ? snappedX : null,
+    snappedY: bestDy <= threshold ? snappedY : null,
+    verticalGuide: bestDx <= threshold ? verticalGuide : null,
+    horizontalGuide: bestDy <= threshold ? horizontalGuide : null,
+  }
+}
+
+/**
+ * Returns the smallest enclosing Frame node containing the given node's center,
+ * used to highlight container drop targets while dragging.
+ */
+export function findEnclosingFrame(
+  node: CanvasNode,
+  allNodes: CanvasNode[]
+): CanvasNode | null {
+  if (node.data?.shape === 'frame') return null
+  const dim = getNodeDimensions(node)
+  const cx = node.position.x + dim.width / 2
+  const cy = node.position.y + dim.height / 2
+
+  let bestFrame: CanvasNode | null = null
+  let bestArea = Infinity
+
+  for (const candidate of allNodes) {
+    if (candidate.id === node.id || candidate.data?.shape !== 'frame') continue
+    const fDim = getNodeDimensions(candidate)
+    if (
+      cx >= candidate.position.x &&
+      cx <= candidate.position.x + fDim.width &&
+      cy >= candidate.position.y &&
+      cy <= candidate.position.y + fDim.height
+    ) {
+      const area = fDim.width * fDim.height
+      if (area < bestArea) {
+        bestArea = area
+        bestFrame = candidate
+      }
+    }
+  }
+  return bestFrame
+}
+
+function segmentIntersectsRect(
+  p1: { x: number; y: number },
+  p2: { x: number; y: number },
+  rx: number,
+  ry: number,
+  rw: number,
+  rh: number
+): boolean {
+  const minX = Math.min(p1.x, p2.x)
+  const maxX = Math.max(p1.x, p2.x)
+  const minY = Math.min(p1.y, p2.y)
+  const maxY = Math.max(p1.y, p2.y)
+  if (maxX < rx || minX > rx + rw || maxY < ry || minY > ry + rh) return false
+
+  const samples = 6
+  for (let i = 0; i <= samples; i += 1) {
+    const t = i / samples
+    const px = p1.x + (p2.x - p1.x) * t
+    const py = p1.y + (p2.y - p1.y) * t
+    if (px >= rx && px <= rx + rw && py >= ry && py <= ry + rh) return true
+  }
+  return false
+}
+
+function pointToSegmentDistance(
+  p: { x: number; y: number },
+  a: { x: number; y: number },
+  b: { x: number; y: number }
+): number {
+  const dx = b.x - a.x
+  const dy = b.y - a.y
+  const lenSq = dx * dx + dy * dy
+  if (lenSq === 0) return Math.hypot(p.x - a.x, p.y - a.y)
+  const t = Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / lenSq))
+  return Math.hypot(p.x - (a.x + t * dx), p.y - (a.y + t * dy))
+}
+
+/**
+ * Finds unlocked nodes and edges intersected by a sweeping eraser pointer segment
+ * in flow coordinates.
+ */
+export function findElementsHitBySegment(
+  p1: { x: number; y: number },
+  p2: { x: number; y: number },
+  nodes: CanvasNode[],
+  edges: CanvasEdge[]
+): { nodeIds: string[]; edgeIds: string[] } {
+  const nodeIds: string[] = []
+  const nodeMap = new Map<string, CanvasNode>()
+  for (const n of nodes) {
+    nodeMap.set(n.id, n)
+    if (n.data?.locked) continue
+    const dim = getNodeDimensions(n)
+    if (segmentIntersectsRect(p1, p2, n.position.x, n.position.y, dim.width, dim.height)) {
+      nodeIds.push(n.id)
+    }
+  }
+
+  const edgeIds: string[] = []
+  const midEraser = { x: (p1.x + p2.x) / 2, y: (p1.y + p2.y) / 2 }
+  for (const e of edges) {
+    const src = nodeMap.get(e.source)
+    const tgt = nodeMap.get(e.target)
+    if (!src || !tgt) continue
+    const sDim = getNodeDimensions(src)
+    const tDim = getNodeDimensions(tgt)
+    const sCenter = { x: src.position.x + sDim.width / 2, y: src.position.y + sDim.height / 2 }
+    const tCenter = { x: tgt.position.x + tDim.width / 2, y: tgt.position.y + tDim.height / 2 }
+    const edgeMid = { x: (sCenter.x + tCenter.x) / 2, y: (sCenter.y + tCenter.y) / 2 }
+    if (
+      pointToSegmentDistance(midEraser, sCenter, tCenter) <= 18 ||
+      pointToSegmentDistance(edgeMid, p1, p2) <= 20
+    ) {
+      edgeIds.push(e.id)
+    }
+  }
+
+  return { nodeIds, edgeIds }
+}

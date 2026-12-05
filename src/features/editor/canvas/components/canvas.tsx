@@ -65,12 +65,17 @@ import {
 } from '@/features/editor/canvas/lib/rough-shape'
 import {
   cloneSelectionWithEdges,
+  computeAlignmentGuides,
+  findElementsHitBySegment,
   findEnclosedNodeIds,
+  findEnclosingFrame,
   getNodeDimensions,
+  HorizontalAlignmentGuide,
   mapConnectorSettingToEdgeLineType,
   nudgeSelectedNodes,
   reorderNodesLayer,
   resolveOptimalHandles,
+  VerticalAlignmentGuide,
 } from '@/features/editor/canvas/lib/canvas-actions'
 import { useQuery } from 'convex/react'
 import { api } from '@/convex/_generated/api'
@@ -183,7 +188,7 @@ function CanvasInner({ projectId }: { projectId: string }) {
     setEdges,
   } = useReactFlow<CanvasNodeType, CanvasEdgeType>()
 
-  const { zoom } = useViewport()
+  const { x: viewportX, y: viewportY, zoom } = useViewport()
   const undo = useUndo()
   const redo = useRedo()
   const canUndo = useCanUndo()
@@ -255,12 +260,29 @@ function CanvasInner({ projectId }: { projectId: string }) {
     start: { x: number; y: number }
     current: { x: number; y: number }
     sourceNodeId: string
+    targetNodeId: string | null
   } | null>(null)
   const arrowDragRef = useRef<{
     start: { x: number; y: number }
     current: { x: number; y: number }
     sourceNodeId: string
+    targetNodeId: string | null
   } | null>(null)
+
+  // ——— Sweeping eraser trail state ———
+  const [isErasing, setIsErasing] = useState(false)
+  const [eraserTrailScreen, setEraserTrailScreen] = useState<{ x: number; y: number }[]>([])
+  const isErasingRef = useRef(false)
+  const lastEraserFlowRef = useRef<{ x: number; y: number } | null>(null)
+  const pendingEraseNodesRef = useRef<Set<string>>(new Set())
+  const pendingEraseEdgesRef = useRef<Set<string>>(new Set())
+
+  // ——— Smart alignment guides & drop-over-frame highlight ———
+  const [snapGuides, setSnapGuides] = useState<{
+    vertical: VerticalAlignmentGuide | null
+    horizontal: HorizontalAlignmentGuide | null
+  }>({ vertical: null, horizontal: null })
+  const [dropTargetFrameId, setDropTargetFrameId] = useState<string | null>(null)
 
   // ——— Frame drag child tracking ———
   const frameDragRef = useRef<{
@@ -522,10 +544,44 @@ function CanvasInner({ projectId }: { projectId: string }) {
     if (!toolLocked) setTool('select')
   }, [screenToFlowPosition, getNode, findNodeAtFlowPosition, handleConnect, toolLocked, setTool])
 
+  // ——— Finish sweeping eraser ———
+  const finishSweepingEraser = useCallback(() => {
+    isErasingRef.current = false
+    lastEraserFlowRef.current = null
+    setIsErasing(false)
+    setEraserTrailScreen([])
+
+    const nodeIds = Array.from(pendingEraseNodesRef.current)
+    const edgeIds = Array.from(pendingEraseEdgesRef.current)
+    pendingEraseNodesRef.current.clear()
+    pendingEraseEdgesRef.current.clear()
+
+    if (nodeIds.length > 0 || edgeIds.length > 0) {
+      deleteElements({
+        nodes: nodeIds.map((id) => ({ id })),
+        edges: edgeIds.map((id) => ({ id })),
+      })
+    }
+  }, [deleteElements])
+
   const handleMouseMove = useCallback(
     (event: React.MouseEvent) => {
       const position = screenToFlowPosition({ x: event.clientX, y: event.clientY })
       updateMyPresence({ cursor: position })
+
+      if (isErasingRef.current) {
+        if (event.buttons === 0) {
+          finishSweepingEraser()
+          return
+        }
+        const prevFlow = lastEraserFlowRef.current || position
+        const hits = findElementsHitBySegment(prevFlow, position, getNodes(), getEdges())
+        hits.nodeIds.forEach((nid) => pendingEraseNodesRef.current.add(nid))
+        hits.edgeIds.forEach((eid) => pendingEraseEdgesRef.current.add(eid))
+        lastEraserFlowRef.current = position
+        setEraserTrailScreen((pts) => [...pts.slice(-18), { x: event.clientX, y: event.clientY }])
+        return
+      }
 
       if (isDrawingRef.current) {
         if (event.buttons === 0) {
@@ -542,9 +598,11 @@ function CanvasInner({ projectId }: { projectId: string }) {
           finishArrowDrag()
           return
         }
+        const hoveredTarget = findNodeAtFlowPosition(position, arrowDragRef.current.sourceNodeId)
         const next = {
           ...arrowDragRef.current,
           current: { x: event.clientX, y: event.clientY },
+          targetNodeId: hoveredTarget?.id ?? null,
         }
         arrowDragRef.current = next
         setArrowDrag(next)
@@ -569,6 +627,10 @@ function CanvasInner({ projectId }: { projectId: string }) {
       screenToFlowPosition,
       updateMyPresence,
       activeTool,
+      getNodes,
+      getEdges,
+      findNodeAtFlowPosition,
+      finishSweepingEraser,
       finishFreehand,
       finishShapeDrag,
       finishArrowDrag,
@@ -583,9 +645,10 @@ function CanvasInner({ projectId }: { projectId: string }) {
   const shapeDragActive = shapeDrag !== null
   const arrowDragActive = arrowDrag !== null
   useEffect(() => {
-    if (isReadOnly || (!isDrawing && !shapeDragActive && !arrowDragActive)) return
+    if (isReadOnly || (!isDrawing && !shapeDragActive && !arrowDragActive && !isErasing)) return
     const handleGestureEnd = () => {
-      if (isDrawingRef.current) finishFreehand()
+      if (isErasingRef.current) finishSweepingEraser()
+      else if (isDrawingRef.current) finishFreehand()
       else if (shapeDragRef.current) finishShapeDrag()
       else if (arrowDragRef.current) finishArrowDrag()
     }
@@ -598,8 +661,10 @@ function CanvasInner({ projectId }: { projectId: string }) {
   }, [
     isReadOnly,
     isDrawing,
+    isErasing,
     shapeDragActive,
     arrowDragActive,
+    finishSweepingEraser,
     finishFreehand,
     finishShapeDrag,
     finishArrowDrag,
@@ -772,13 +837,27 @@ function CanvasInner({ projectId }: { projectId: string }) {
     handlePasteClipboard,
   ])
 
-  // ——— Mouse down — start shape drag, arrow drag, or freehand ———
+  // ——— Mouse down — start shape drag, arrow drag, sweeping eraser, or freehand ———
   const handleMouseDown = useCallback(
     (event: React.MouseEvent) => {
       if (isReadOnly || isSpacePanning) return
       if (event.button !== 0) return
 
-      if (activeTool === 'eraser' || activeTool === 'text') return
+      if (activeTool === 'eraser') {
+        const startFlow = screenToFlowPosition({ x: event.clientX, y: event.clientY })
+        isErasingRef.current = true
+        lastEraserFlowRef.current = startFlow
+        pendingEraseNodesRef.current.clear()
+        pendingEraseEdgesRef.current.clear()
+        const hits = findElementsHitBySegment(startFlow, startFlow, getNodes(), getEdges())
+        hits.nodeIds.forEach((nid) => pendingEraseNodesRef.current.add(nid))
+        hits.edgeIds.forEach((eid) => pendingEraseEdgesRef.current.add(eid))
+        setIsErasing(true)
+        setEraserTrailScreen([{ x: event.clientX, y: event.clientY }])
+        return
+      }
+
+      if (activeTool === 'text') return
 
       if (activeTool === 'arrow') {
         if (event.target instanceof HTMLElement && event.target.closest('.react-flow__handle')) {
@@ -791,6 +870,7 @@ function CanvasInner({ projectId }: { projectId: string }) {
             start: { x: event.clientX, y: event.clientY },
             current: { x: event.clientX, y: event.clientY },
             sourceNodeId: sourceNode.id,
+            targetNodeId: null,
           }
           arrowDragRef.current = next
           setArrowDrag(next)
@@ -820,10 +900,10 @@ function CanvasInner({ projectId }: { projectId: string }) {
         setShapeDrag(next)
       }
     },
-    [isReadOnly, isSpacePanning, activeTool, screenToFlowPosition, findNodeAtFlowPosition]
+    [isReadOnly, isSpacePanning, activeTool, screenToFlowPosition, findNodeAtFlowPosition, getNodes, getEdges]
   )
 
-  // ——— Frame drag handlers (move enclosed children cleanly with parent frame) ———
+  // ——— Node drag handlers (frame children, smart alignment snap lines, drop-over-frame) ———
   const handleNodeDragStart = useCallback(
     (_: React.MouseEvent | MouseEvent | TouchEvent, node: CanvasNodeType) => {
       if (node.data?.shape !== 'frame') {
@@ -852,20 +932,43 @@ function CanvasInner({ projectId }: { projectId: string }) {
 
   const handleNodeDrag = useCallback(
     (_: React.MouseEvent | MouseEvent | TouchEvent, node: CanvasNodeType) => {
+      const allNodes = getNodes()
       const active = frameDragRef.current
-      if (!active || active.frameId !== node.id) return
-      const dx = node.position.x - active.startFramePos.x
-      const dy = node.position.y - active.startFramePos.y
-      const childStarts = new Map(active.children.map((c) => [c.id, c.startPos]))
-      setNodes((nds) =>
-        nds.map((n) => {
-          const startPos = childStarts.get(n.id)
-          if (!startPos) return n
-          return { ...n, position: { x: startPos.x + dx, y: startPos.y + dy } }
-        })
-      )
+
+      if (active && active.frameId === node.id) {
+        const dx = node.position.x - active.startFramePos.x
+        const dy = node.position.y - active.startFramePos.y
+        const childStarts = new Map(active.children.map((c) => [c.id, c.startPos]))
+        setNodes((nds) =>
+          nds.map((n) => {
+            const startPos = childStarts.get(n.id)
+            if (!startPos) return n
+            return { ...n, position: { x: startPos.x + dx, y: startPos.y + dy } }
+          })
+        )
+      }
+
+      if (!settings.snapToGrid) {
+        const excludeIds = new Set(active?.frameId === node.id ? active.children.map((c) => c.id) : [])
+        const guides = computeAlignmentGuides(node, allNodes, excludeIds, 6)
+        setSnapGuides({ vertical: guides.verticalGuide, horizontal: guides.horizontalGuide })
+        if (guides.snappedX !== null || guides.snappedY !== null) {
+          const snappedPos = {
+            x: guides.snappedX ?? node.position.x,
+            y: guides.snappedY ?? node.position.y,
+          }
+          setNodes((nds) =>
+            nds.map((n) => (n.id === node.id ? { ...n, position: snappedPos } : n))
+          )
+        }
+      } else {
+        setSnapGuides({ vertical: null, horizontal: null })
+      }
+
+      const targetFrame = findEnclosingFrame(node, allNodes)
+      setDropTargetFrameId(targetFrame?.id ?? null)
     },
-    [setNodes]
+    [getNodes, setNodes, settings.snapToGrid]
   )
 
   const handleNodeDragStop = useCallback(() => {
@@ -873,7 +976,52 @@ function CanvasInner({ projectId }: { projectId: string }) {
       history.resume()
     }
     frameDragRef.current = null
+    setSnapGuides({ vertical: null, horizontal: null })
+    setDropTargetFrameId(null)
   }, [history])
+
+  // ——— Double-click empty canvas in Select mode -> quick node with auto-edit ———
+  const handleCanvasDoubleClick = useCallback(
+    (event: React.MouseEvent) => {
+      if (isReadOnly || isSpacePanning || activeTool !== 'select') return
+      if (!isCanvasSurfaceTarget(event.target)) return
+
+      const centerFlow = screenToFlowPosition({ x: event.clientX, y: event.clientY })
+      const width = 160
+      const height = 76
+      const id = createCanvasNodeId('rectangle')
+      markNodeForAutoEdit(id)
+      const palette = NODE_COLORS[toolDefaults.color] || NODE_COLORS.default
+
+      const newNode: CanvasNodeType = {
+        id,
+        type: 'canvasNode',
+        position: {
+          x: Math.round(centerFlow.x - width / 2),
+          y: Math.round(centerFlow.y - height / 2),
+        },
+        style: { width, height },
+        selected: true,
+        data: {
+          label: '',
+          shape: 'rectangle',
+          color: toolDefaults.color,
+          strokeColor: palette.stroke,
+          fillStyle: toolDefaults.fillStyle,
+          borderStyle: toolDefaults.borderStyle,
+          strokeWidth: toolDefaults.strokeWidth,
+          roughness: toolDefaults.roughness,
+          roundness: toolDefaults.roundness,
+          fontSize: toolDefaults.fontSize,
+          textAlign: toolDefaults.textAlign,
+          opacity: toolDefaults.opacity,
+          seed: hashNodeSeed(id),
+        },
+      }
+      setNodes((nds) => [...nds.map((n) => ({ ...n, selected: false })), newNode])
+    },
+    [isReadOnly, isSpacePanning, activeTool, screenToFlowPosition, toolDefaults, setNodes]
+  )
 
   // ——— Canvas click — place text node ———
   const handleCanvasClick = useCallback(
@@ -1237,6 +1385,7 @@ function CanvasInner({ projectId }: { projectId: string }) {
       onMouseLeave={handleMouseLeave}
       onMouseDown={handleMouseDown}
       onClick={handleCanvasClick}
+      onDoubleClick={handleCanvasDoubleClick}
       onContextMenu={handleContextMenu}
     >
       <ReactFlow
@@ -1361,9 +1510,109 @@ function CanvasInner({ projectId }: { projectId: string }) {
         </svg>
       )}
 
+      {/* Smart alignment snap guides & drop-over-frame highlight (flow-projected) */}
+      {(snapGuides.vertical || snapGuides.horizontal || dropTargetFrameId || (arrowDrag && activeTool === 'arrow')) && (
+        <svg className="pointer-events-none absolute inset-0 w-full h-full z-30 overflow-hidden">
+          {snapGuides.vertical && (
+            <line
+              x1={snapGuides.vertical.x * zoom + viewportX}
+              y1={snapGuides.vertical.y1 * zoom + viewportY}
+              x2={snapGuides.vertical.x * zoom + viewportX}
+              y2={snapGuides.vertical.y2 * zoom + viewportY}
+              stroke="#00c8d4"
+              strokeWidth={1}
+              strokeDasharray="4 3"
+              opacity={0.85}
+            />
+          )}
+          {snapGuides.horizontal && (
+            <line
+              x1={snapGuides.horizontal.x1 * zoom + viewportX}
+              y1={snapGuides.horizontal.y * zoom + viewportY}
+              x2={snapGuides.horizontal.x2 * zoom + viewportX}
+              y2={snapGuides.horizontal.y * zoom + viewportY}
+              stroke="#00c8d4"
+              strokeWidth={1}
+              strokeDasharray="4 3"
+              opacity={0.85}
+            />
+          )}
+          {dropTargetFrameId &&
+            (() => {
+              const frame = getNode(dropTargetFrameId)
+              if (!frame) return null
+              const dim = getNodeDimensions(frame)
+              return (
+                <rect
+                  x={frame.position.x * zoom + viewportX - 4}
+                  y={frame.position.y * zoom + viewportY - 4}
+                  width={dim.width * zoom + 8}
+                  height={dim.height * zoom + 8}
+                  rx={8}
+                  fill="rgba(0, 200, 212, 0.05)"
+                  stroke="#00c8d4"
+                  strokeWidth={2}
+                  strokeDasharray="6 4"
+                />
+              )
+            })()}
+          {arrowDrag &&
+            activeTool === 'arrow' &&
+            [arrowDrag.sourceNodeId, arrowDrag.targetNodeId]
+              .filter((nid): nid is string => Boolean(nid))
+              .map((nid) => {
+                const target = getNode(nid)
+                if (!target) return null
+                const dim = getNodeDimensions(target)
+                const isDest = nid === arrowDrag.targetNodeId
+                return (
+                  <rect
+                    key={nid}
+                    x={target.position.x * zoom + viewportX - 4}
+                    y={target.position.y * zoom + viewportY - 4}
+                    width={dim.width * zoom + 8}
+                    height={dim.height * zoom + 8}
+                    rx={10}
+                    fill={isDest ? 'rgba(0, 200, 212, 0.08)' : 'none'}
+                    stroke="#00c8d4"
+                    strokeWidth={isDest ? 2 : 1.5}
+                    opacity={isDest ? 0.95 : 0.65}
+                  />
+                )
+              })}
+        </svg>
+      )}
+
+      {/* Sweeping eraser brush trail */}
+      {isErasing && activeTool === 'eraser' && eraserTrailScreen.length > 1 && (
+        <svg className="fixed inset-0 w-full h-full pointer-events-none z-50">
+          <path
+            d={buildSmoothFreehandPath(eraserTrailScreen)}
+            fill="none"
+            stroke="#ff4d4f"
+            strokeWidth={6}
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            opacity={0.55}
+          />
+        </svg>
+      )}
+
       {/* Arrow drag-to-connect live preview */}
       {arrowDrag && activeTool === 'arrow' && (
         <svg className="fixed inset-0 w-full h-full pointer-events-none z-50">
+          <defs>
+            <marker
+              id="ghost-arrow-preview"
+              markerWidth="10"
+              markerHeight="7"
+              refX="8"
+              refY="3.5"
+              orient="auto"
+            >
+              <polygon points="0 0, 10 3.5, 0 7" fill="#00c8d4" />
+            </marker>
+          </defs>
           <line
             x1={arrowDrag.start.x}
             y1={arrowDrag.start.y}
@@ -1372,8 +1621,8 @@ function CanvasInner({ projectId }: { projectId: string }) {
             stroke="#00c8d4"
             strokeWidth={2}
             strokeDasharray="6 4"
+            markerEnd="url(#ghost-arrow-preview)"
           />
-          <circle cx={arrowDrag.current.x} cy={arrowDrag.current.y} r={4} fill="#00c8d4" />
         </svg>
       )}
 

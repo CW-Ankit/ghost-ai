@@ -36,7 +36,7 @@ const SHORTCUT_GROUPS = [
       { keys: '+ / -', label: 'Zoom in / out' },
       { keys: 'Ctrl + 0', label: 'Reset zoom to 100%' },
       { keys: 'Shift + 1 / 2', label: 'Fit all / Fit selection' },
-      { keys: 'Enter / Dbl-click', label: 'Edit selected label' },
+      { keys: 'Enter / Dbl-click', label: 'Edit label (or add node)' },
       { keys: 'Arrows / Shift', label: 'Nudge 1px / 15px' },
       { keys: 'Ctrl + A', label: 'Select all elements' },
       { keys: 'Ctrl + C / X / V', label: 'Copy / Cut / Paste' },
