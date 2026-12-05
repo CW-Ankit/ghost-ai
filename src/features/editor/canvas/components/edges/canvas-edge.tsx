@@ -2,39 +2,26 @@
 
 import React, { useState, useEffect, useRef } from 'react'
 import {
-  BaseEdge,
   EdgeLabelRenderer,
   EdgeProps,
   getSmoothStepPath,
   getStraightPath,
   getBezierPath,
-  MarkerType,
   useReactFlow,
 } from '@xyflow/react'
 import { cn } from '@/lib/utils'
 import { useCanvasContext } from '../../context/canvas-context'
-import { EdgeLineStyle, EdgeArrowType } from '@/lib/canvas/types'
+import {
+  CanvasEdgeData,
+  EdgeArrowType,
+  EdgeLineStyle,
+  EdgeLineType,
+} from '@/lib/canvas/types'
 
 const DASH_MAP: Record<EdgeLineStyle, string | undefined> = {
   solid: undefined,
-  dashed: '6 3',
-  dotted: '2 3',
-}
-
-function getMarkerUrl(
-  arrowType: EdgeArrowType,
-  edgeId: string,
-  side: 'start' | 'end'
-): string | undefined {
-  if (arrowType === 'none') return undefined
-  if (
-    arrowType === 'both' ||
-    (arrowType === 'arrow' && side === 'end') ||
-    (arrowType === 'open' && side === 'end')
-  ) {
-    return `url(#${edgeId}-${side})`
-  }
-  return undefined
+  dashed: '6 4',
+  dotted: '2 4',
 }
 
 function CanvasEdgeComponent({
@@ -47,21 +34,25 @@ function CanvasEdgeComponent({
   targetPosition,
   selected,
   data,
-  markerEnd: defaultMarkerEnd,
 }: EdgeProps) {
   const { setEdges } = useReactFlow()
   const { isReadOnly } = useCanvasContext()
+  const edgeData = (data as CanvasEdgeData | undefined) ?? {}
   const [isEditing, setIsEditing] = useState(false)
-  const [label, setLabel] = useState<string>((data as any)?.label || '')
+  const [isHovered, setIsHovered] = useState(false)
+  const [label, setLabel] = useState<string>(edgeData.label || '')
   const inputRef = useRef<HTMLInputElement>(null)
 
-  const lineStyle: EdgeLineStyle = (data as any)?.lineStyle || 'solid'
-  const arrowType: EdgeArrowType = (data as any)?.arrowType || 'arrow'
-  const strokeColor: string = (data as any)?.strokeColor || 'var(--border-default)'
+  const lineStyle: EdgeLineStyle = edgeData.lineStyle || 'solid'
+  const lineType: EdgeLineType = edgeData.lineType || 'smooth'
+  const arrowType: EdgeArrowType = edgeData.arrowType || 'arrow'
+  const strokeColor: string = edgeData.strokeColor || 'var(--border-subtle)'
+  const baseStrokeWidth: number = edgeData.strokeWidth || 1.5
+  const isAnimated = Boolean(edgeData.animated)
 
   useEffect(() => {
-    setLabel((data as any)?.label || '')
-  }, [(data as any)?.label])
+    setLabel(edgeData.label || '')
+  }, [edgeData.label])
 
   useEffect(() => {
     if (isEditing && inputRef.current) {
@@ -70,14 +61,49 @@ function CanvasEdgeComponent({
     }
   }, [isEditing])
 
-  const [edgePath, labelX, labelY] = getSmoothStepPath({
-    sourceX,
-    sourceY,
-    sourcePosition,
-    targetX,
-    targetY,
-    targetPosition,
-  })
+  useEffect(() => {
+    if (isReadOnly) return
+    const handleEditTrigger = (event: Event) => {
+      const detail = (event as CustomEvent<{ edgeId?: string }>).detail
+      if (detail?.edgeId === id) {
+        setIsEditing(true)
+      }
+    }
+    window.addEventListener('ghost:edit-edge-label', handleEditTrigger)
+    return () => window.removeEventListener('ghost:edit-edge-label', handleEditTrigger)
+  }, [id, isReadOnly])
+
+  let edgePath: string
+  let labelX: number
+  let labelY: number
+
+  if (lineType === 'straight') {
+    ;[edgePath, labelX, labelY] = getStraightPath({
+      sourceX,
+      sourceY,
+      targetX,
+      targetY,
+    })
+  } else if (lineType === 'bezier') {
+    ;[edgePath, labelX, labelY] = getBezierPath({
+      sourceX,
+      sourceY,
+      sourcePosition,
+      targetX,
+      targetY,
+      targetPosition,
+    })
+  } else {
+    ;[edgePath, labelX, labelY] = getSmoothStepPath({
+      sourceX,
+      sourceY,
+      sourcePosition,
+      targetX,
+      targetY,
+      targetPosition,
+      borderRadius: lineType === 'step' ? 0 : 12,
+    })
+  }
 
   const handleDoubleClick = (e: React.MouseEvent) => {
     if (isReadOnly) return
@@ -87,11 +113,13 @@ function CanvasEdgeComponent({
 
   const handleBlur = () => {
     setIsEditing(false)
-    if (label !== (data as any)?.label) {
+    const trimmed = label.trim()
+    setLabel(trimmed)
+    if (trimmed !== (edgeData.label || '')) {
       setEdges((eds) =>
         eds.map((edge) => {
           if (edge.id === id) {
-            return { ...edge, data: { ...edge.data, label } }
+            return { ...edge, data: { ...edge.data, label: trimmed } }
           }
           return edge
         })
@@ -105,41 +133,46 @@ function CanvasEdgeComponent({
       handleBlur()
     } else if (e.key === 'Escape') {
       e.stopPropagation()
-      setLabel((data as any)?.label || '')
+      setLabel(edgeData.label || '')
       setIsEditing(false)
     }
   }
 
-  const dashArray = DASH_MAP[lineStyle]
-  const selectedColor = 'var(--accent-primary)'
-  const finalColor = selected ? selectedColor : strokeColor
+  const dashArray = isAnimated && lineStyle === 'solid' ? '6 4' : DASH_MAP[lineStyle]
+  const finalColor = selected ? 'var(--accent-primary)' : isHovered ? 'var(--text-secondary)' : strokeColor
+  const renderedWidth = selected ? Math.max(baseStrokeWidth + 0.75, 2) : baseStrokeWidth
 
-  // Build marker IDs for custom arrows
   const markerEndId = `${id}-end`
   const markerStartId = `${id}-start`
-  const showEndMarker = arrowType === 'arrow' || arrowType === 'both' || arrowType === 'open'
+  const showEndMarker =
+    arrowType === 'arrow' ||
+    arrowType === 'both' ||
+    arrowType === 'open' ||
+    arrowType === 'dot'
   const showStartMarker = arrowType === 'both'
-  const isOpen = arrowType === 'open'
 
   return (
     <>
-      {/* Inline SVG defs for custom markers */}
       <defs>
         {showEndMarker && (
           <marker
             id={markerEndId}
-            markerWidth="10"
-            markerHeight="7"
-            refX="9"
-            refY="3.5"
+            markerWidth={arrowType === 'dot' ? '8' : '10'}
+            markerHeight={arrowType === 'dot' ? '8' : '7'}
+            refX={arrowType === 'dot' ? '5' : '9'}
+            refY={arrowType === 'dot' ? '4' : '3.5'}
             orient="auto"
           >
-            {isOpen ? (
+            {arrowType === 'dot' ? (
+              <circle cx="4" cy="4" r="3" fill={finalColor} />
+            ) : arrowType === 'open' ? (
               <polyline
                 points="0 0, 9 3.5, 0 7"
                 fill="none"
                 stroke={finalColor}
                 strokeWidth="1.5"
+                strokeLinecap="round"
+                strokeLinejoin="round"
               />
             ) : (
               <polygon points="0 0, 10 3.5, 0 7" fill={finalColor} />
@@ -160,24 +193,53 @@ function CanvasEdgeComponent({
         )}
       </defs>
 
+      {/* Selection / hover halo */}
+      {(selected || isHovered) && (
+        <path
+          d={edgePath}
+          fill="none"
+          stroke={selected ? 'var(--accent-primary)' : 'rgba(255,255,255,0.22)'}
+          strokeWidth={renderedWidth + 5}
+          strokeOpacity={selected ? 0.16 : 0.08}
+          strokeLinecap="round"
+          pointerEvents="none"
+        />
+      )}
+
       {/* Visible edge path */}
       <path
         id={id}
-        className="transition-all duration-200"
+        className="transition-[stroke,stroke-opacity,stroke-width] duration-150"
         d={edgePath}
         fill="none"
         stroke={finalColor}
-        strokeWidth={selected ? 2 : 1}
+        strokeWidth={renderedWidth}
         strokeDasharray={dashArray}
-        strokeOpacity={selected ? 1 : 0.6}
+        strokeOpacity={selected || isHovered ? 1 : 0.78}
         markerEnd={showEndMarker ? `url(#${markerEndId})` : undefined}
         markerStart={showStartMarker ? `url(#${markerStartId})` : undefined}
-      />
-      {/* Invisible wider path for easier clicking */}
+      >
+        {isAnimated && (
+          <animate
+            attributeName="stroke-dashoffset"
+            from="20"
+            to="0"
+            dur="0.8s"
+            repeatCount="indefinite"
+          />
+        )}
+      </path>
+
+      {/* Transparent wider hit path with explicit stroke pointer-events */}
       <path
-        className="invisible stroke-transparent stroke-[10px]"
         d={edgePath}
         fill="none"
+        stroke="transparent"
+        strokeWidth={16}
+        pointerEvents="stroke"
+        className="cursor-pointer"
+        onMouseEnter={() => setIsHovered(true)}
+        onMouseLeave={() => setIsHovered(false)}
         onDoubleClick={isReadOnly ? undefined : handleDoubleClick}
       />
 
@@ -186,15 +248,18 @@ function CanvasEdgeComponent({
           style={{
             position: 'absolute',
             transform: `translate(-50%, -50%) translate(${labelX}px,${labelY}px)`,
-            pointerEvents: 'all',
+            pointerEvents: isEditing || Boolean(label) || isHovered || selected ? 'all' : 'none',
           }}
-          className="flex items-center justify-center"
+          className="flex items-center justify-center nodrag nopan"
+          onMouseEnter={() => setIsHovered(true)}
+          onMouseLeave={() => setIsHovered(false)}
         >
           {isEditing ? (
             <input
               ref={inputRef}
-              className="bg-bg-surface border border-border-default text-text-primary text-xs px-2 py-1 rounded-md outline-none min-w-[50px]"
+              className="bg-bg-surface border border-accent-primary/70 text-text-primary text-[11px] font-medium px-2 py-0.5 rounded-md outline-none min-w-[64px] max-w-[200px] shadow-lg text-center"
               value={label}
+              placeholder="Label..."
               onChange={(e) => setLabel(e.target.value)}
               onBlur={handleBlur}
               onKeyDown={handleKeyDown}
@@ -203,15 +268,21 @@ function CanvasEdgeComponent({
           ) : (
             <div
               className={cn(
-                'px-2 py-0.5 rounded-full text-[10px] font-medium transition-all',
+                'px-2 py-0.5 rounded-md text-[10px] font-medium transition-all select-none whitespace-nowrap',
                 isReadOnly ? 'cursor-default' : 'cursor-pointer',
                 label
-                  ? 'bg-bg-surface border border-border-default text-text-primary shadow-sm'
-                  : 'bg-transparent text-text-secondary opacity-0 hover:opacity-40 italic'
+                  ? cn(
+                      'bg-[#0d1117]/95 border text-text-primary shadow-sm',
+                      selected ? 'border-accent-primary/70' : 'border-white/[0.12]'
+                    )
+                  : cn(
+                      'bg-[#0d1117]/80 border border-dashed border-white/[0.14] text-text-muted italic',
+                      isHovered || selected ? 'opacity-75' : 'opacity-0'
+                    )
               )}
               onDoubleClick={isReadOnly ? undefined : handleDoubleClick}
             >
-              {label || 'label'}
+              {label || (isReadOnly ? '' : 'Add label')}
             </div>
           )}
         </div>

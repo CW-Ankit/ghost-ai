@@ -124,6 +124,8 @@ export type CanvasEdgeData = {
   lineType?: EdgeLineType
   arrowType?: EdgeArrowType
   strokeColor?: string
+  strokeWidth?: number
+  animated?: boolean
 }
 
 // Shape of a canvas snapshot as persisted to blob storage / templates and

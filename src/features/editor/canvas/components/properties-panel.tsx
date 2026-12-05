@@ -28,12 +28,18 @@ import {
   AlignVerticalJustifyEnd,
   AlignHorizontalSpaceBetween,
   AlignVerticalSpaceBetween,
+  ArrowLeftRight,
+  Activity,
 } from 'lucide-react'
 import { useReactFlow, useStore } from '@xyflow/react'
 import { cn } from '@/lib/utils'
 import {
   BorderStyle,
+  CanvasEdgeData,
   CanvasNode,
+  EdgeArrowType,
+  EdgeLineStyle,
+  EdgeLineType,
   EdgeRoundness,
   FillStyle,
   FontSize,
@@ -52,6 +58,7 @@ import {
   distributeSelectedNodes,
   LayerOrderAction,
   reorderNodesLayer,
+  reverseCanvasEdge,
 } from '../lib/canvas-actions'
 
 const SHAPE_ICONS: Record<string, React.ReactNode> = {
@@ -103,9 +110,10 @@ export function PropertiesPanel() {
 
   const isMulti = selectedNodes.length + selectedEdges.length > 1
   const singleNode = selectedNodes.length === 1 ? selectedNodes[0] : null
+  const onlyEdgesSelected = selectedNodes.length === 0 && selectedEdges.length > 0
   const singleEdge = selectedEdges.length === 1 && selectedNodes.length === 0 ? selectedEdges[0] : null
   const nodeData = selectedNodes[0]?.data
-  const edgeData = singleEdge?.data as Record<string, unknown> | undefined
+  const edgeData = selectedEdges[0]?.data as CanvasEdgeData | undefined
 
   const currentColor = nodeData?.color ?? toolDefaults.color
   const currentShape: NodeShape = nodeData?.shape ?? 'rectangle'
@@ -119,8 +127,13 @@ export function PropertiesPanel() {
   const currentOpacity: number = nodeData?.opacity !== undefined ? nodeData.opacity : toolDefaults.opacity
   const currentLocked = Boolean(nodeData?.locked)
 
-  const currentEdgeLineStyle = (edgeData?.lineStyle as string) || 'solid'
-  const currentEdgeArrow = (edgeData?.arrowType as string) || 'arrow'
+  const currentEdgeLineStyle: EdgeLineStyle = edgeData?.lineStyle || 'solid'
+  const currentEdgeLineType: EdgeLineType = edgeData?.lineType || 'smooth'
+  const currentEdgeArrow: EdgeArrowType = edgeData?.arrowType || 'arrow'
+  const currentEdgeColor: string = edgeData?.strokeColor || 'var(--border-subtle)'
+  const currentEdgeWidth: number = edgeData?.strokeWidth || 1.5
+  const currentEdgeAnimated = Boolean(edgeData?.animated)
+  const currentEdgeLabel: string = edgeData?.label || ''
 
   const patchNodesOrDefaults = (patch: Partial<CanvasNode['data']>) => {
     updateToolDefaults(patch as Partial<typeof toolDefaults>)
@@ -130,10 +143,14 @@ export function PropertiesPanel() {
     )
   }
 
-  const patchEdges = (patch: Record<string, unknown>) => {
+  const patchEdges = (patch: Partial<CanvasEdgeData>) => {
     setEdges((eds) =>
       eds.map((e) => (e.selected ? { ...e, data: { ...(e.data || {}), ...patch } } : e))
     )
+  }
+
+  const handleReverseEdges = () => {
+    setEdges((eds) => eds.map((e) => (e.selected ? reverseCanvasEdge(e) : e)))
   }
 
   const handleAlign = (alignment: AlignmentKind) => {
@@ -171,12 +188,12 @@ export function PropertiesPanel() {
   }
 
   const showShapeControls =
-    !singleEdge &&
+    !onlyEdgesSelected &&
     (selectedNodes.some((n) => n.data?.shape !== 'text' && n.data?.shape !== 'freehand') ||
       (selectedNodes.length === 0 && activeTool !== 'text'))
 
   const showTextControls =
-    !singleEdge &&
+    !onlyEdgesSelected &&
     (selectedNodes.some((n) => n.data?.shape !== 'freehand') ||
       (selectedNodes.length === 0 && activeTool !== 'freehand'))
 
@@ -193,7 +210,7 @@ export function PropertiesPanel() {
               ? `${selectedNodes.length + selectedEdges.length} selected`
               : singleNode
                 ? `${(singleNode.data?.shape || 'shape').toString().replace(/^\w/, (c) => c.toUpperCase())}`
-                : singleEdge
+                : onlyEdgesSelected
                   ? 'Connector'
                   : `New ${activeTool}`}
           </span>
@@ -214,7 +231,7 @@ export function PropertiesPanel() {
         </div>
 
         {/* NODE / TOOL INSPECTOR */}
-        {!singleEdge && (
+        {!onlyEdgesSelected && (
           <>
             {/* Palette */}
             <div>
@@ -628,47 +645,143 @@ export function PropertiesPanel() {
           </>
         )}
 
-        {/* EDGE PROPERTIES */}
-        {singleEdge && (
+        {/* EDGE PROPERTIES (supports single and multi-edge selection) */}
+        {onlyEdgesSelected && (
           <div className="space-y-2.5">
+            {singleEdge && (
+              <div>
+                <SectionLabel>Label</SectionLabel>
+                <input
+                  type="text"
+                  value={currentEdgeLabel}
+                  placeholder="Protocol / Event..."
+                  onChange={(e) => patchEdges({ label: e.target.value })}
+                  className="w-full h-7 px-2 rounded-lg bg-white/[0.04] border border-white/[0.08] text-xs text-text-primary placeholder:text-text-faint outline-none focus:border-accent-primary/60"
+                />
+              </div>
+            )}
+
             <div>
-              <SectionLabel>Line</SectionLabel>
-              <div className="flex gap-1">
-                {(['solid', 'dashed', 'dotted'] as const).map((style) => (
+              <SectionLabel>Color</SectionLabel>
+              <div className="grid grid-cols-8 gap-1">
+                {Object.entries(NODE_COLORS).map(([key, value]) => {
+                  const swatchColor = key === 'default' ? 'var(--border-subtle)' : value.stroke
+                  const isActive = currentEdgeColor === swatchColor
+                  return (
+                    <button
+                      key={key}
+                      type="button"
+                      onClick={() => patchEdges({ strokeColor: swatchColor })}
+                      title={key}
+                      className={cn(
+                        'w-5 h-5 rounded-md border transition-transform',
+                        isActive
+                          ? 'scale-110 ring-2 ring-accent-primary ring-offset-1 ring-offset-[#0d1117]'
+                          : 'hover:scale-110 border-white/15'
+                      )}
+                      style={{
+                        backgroundColor: key === 'default' ? '#4b5565' : value.stroke,
+                        borderColor: 'rgba(255,255,255,0.2)',
+                      }}
+                    />
+                  )
+                })}
+              </div>
+            </div>
+
+            <div>
+              <SectionLabel>Routing</SectionLabel>
+              <div className="grid grid-cols-4 gap-1">
+                {(
+                  [
+                    { id: 'smooth', label: 'Smooth' },
+                    { id: 'bezier', label: 'Curve' },
+                    { id: 'straight', label: 'Line' },
+                    { id: 'step', label: 'Step' },
+                  ] as { id: EdgeLineType; label: string }[]
+                ).map((opt) => (
                   <button
-                    key={style}
+                    key={opt.id}
                     type="button"
-                    onClick={() => patchEdges({ lineStyle: style })}
-                    title={style}
+                    onClick={() => patchEdges({ lineType: opt.id })}
                     className={cn(
-                      'flex-1 h-7 flex items-center justify-center rounded-lg border transition-colors',
-                      currentEdgeLineStyle === style
-                        ? 'bg-accent-primary/15 border-accent-primary/70 text-accent-primary'
-                        : 'border-white/[0.08] text-text-secondary hover:bg-white/[0.04]'
+                      'h-7 rounded-lg border text-[10px] transition-colors',
+                      currentEdgeLineType === opt.id
+                        ? 'bg-accent-primary/15 border-accent-primary/70 text-accent-primary font-medium'
+                        : 'border-white/[0.08] text-text-muted hover:text-text-primary hover:bg-white/[0.04]'
                     )}
                   >
-                    <svg width="16" height="4" viewBox="0 0 16 4">
-                      <line
-                        x1="0"
-                        y1="2"
-                        x2="16"
-                        y2="2"
-                        stroke="currentColor"
-                        strokeWidth="2"
-                        strokeDasharray={
-                          style === 'dashed' ? '5 2' : style === 'dotted' ? '1 2' : undefined
-                        }
-                      />
-                    </svg>
+                    {opt.label}
                   </button>
                 ))}
               </div>
             </div>
 
+            <div className="grid grid-cols-2 gap-2">
+              <div>
+                <SectionLabel>Stroke</SectionLabel>
+                <div className="flex gap-1">
+                  {[1.5, 2.5, 4].map((w) => (
+                    <button
+                      key={w}
+                      type="button"
+                      onClick={() => patchEdges({ strokeWidth: w })}
+                      title={`${w}px`}
+                      className={cn(
+                        'flex-1 h-7 flex items-center justify-center rounded-lg border transition-colors',
+                        currentEdgeWidth === w
+                          ? 'bg-accent-primary/15 border-accent-primary/70 text-accent-primary'
+                          : 'border-white/[0.08] text-text-secondary hover:bg-white/[0.04]'
+                      )}
+                    >
+                      <span
+                        className="block w-3.5 rounded-full bg-current"
+                        style={{ height: Math.max(1.5, w * 0.85) }}
+                      />
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div>
+                <SectionLabel>Pattern</SectionLabel>
+                <div className="flex gap-1">
+                  {(['solid', 'dashed', 'dotted'] as EdgeLineStyle[]).map((style) => (
+                    <button
+                      key={style}
+                      type="button"
+                      onClick={() => patchEdges({ lineStyle: style })}
+                      title={style}
+                      className={cn(
+                        'flex-1 h-7 flex items-center justify-center rounded-lg border transition-colors',
+                        currentEdgeLineStyle === style
+                          ? 'bg-accent-primary/15 border-accent-primary/70 text-accent-primary'
+                          : 'border-white/[0.08] text-text-secondary hover:bg-white/[0.04]'
+                      )}
+                    >
+                      <svg width="14" height="4" viewBox="0 0 14 4">
+                        <line
+                          x1="0"
+                          y1="2"
+                          x2="14"
+                          y2="2"
+                          stroke="currentColor"
+                          strokeWidth="2"
+                          strokeDasharray={
+                            style === 'dashed' ? '4 2' : style === 'dotted' ? '1.5 2' : undefined
+                          }
+                        />
+                      </svg>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </div>
+
             <div>
               <SectionLabel>Arrowhead</SectionLabel>
-              <div className="grid grid-cols-4 gap-1">
-                {(['arrow', 'open', 'none', 'both'] as const).map((type) => (
+              <div className="grid grid-cols-5 gap-1">
+                {(['arrow', 'open', 'dot', 'both', 'none'] as EdgeArrowType[]).map((type) => (
                   <button
                     key={type}
                     type="button"
@@ -676,8 +789,8 @@ export function PropertiesPanel() {
                     className={cn(
                       'h-7 rounded-lg border text-[10px] capitalize transition-colors',
                       currentEdgeArrow === type
-                        ? 'bg-accent-primary/15 border-accent-primary/70 text-accent-primary'
-                        : 'border-white/[0.08] text-text-muted hover:text-text-primary'
+                        ? 'bg-accent-primary/15 border-accent-primary/70 text-accent-primary font-medium'
+                        : 'border-white/[0.08] text-text-muted hover:text-text-primary hover:bg-white/[0.04]'
                     )}
                   >
                     {type}
@@ -686,13 +799,38 @@ export function PropertiesPanel() {
               </div>
             </div>
 
+            <div className="grid grid-cols-2 gap-1.5">
+              <button
+                type="button"
+                onClick={() => patchEdges({ animated: !currentEdgeAnimated })}
+                className={cn(
+                  'h-7 flex items-center justify-center gap-1 rounded-lg border text-[10px] transition-colors',
+                  currentEdgeAnimated
+                    ? 'bg-accent-primary/15 border-accent-primary/70 text-accent-primary font-medium'
+                    : 'border-white/[0.08] text-text-secondary hover:text-text-primary hover:bg-white/[0.04]'
+                )}
+              >
+                <Activity className="h-3 w-3" />
+                <span>Flow</span>
+              </button>
+              <button
+                type="button"
+                onClick={handleReverseEdges}
+                title="Swap source and target direction"
+                className="h-7 flex items-center justify-center gap-1 rounded-lg border border-white/[0.08] text-[10px] text-text-secondary hover:text-text-primary hover:bg-white/[0.04]"
+              >
+                <ArrowLeftRight className="h-3 w-3" />
+                <span>Reverse</span>
+              </button>
+            </div>
+
             <button
               type="button"
               onClick={handleDelete}
               className="w-full h-7 flex items-center justify-center gap-1.5 rounded-lg border border-state-error/30 text-[11px] text-state-error hover:bg-state-error/10"
             >
               <Trash2 className="h-3 w-3" />
-              <span>Delete Connector</span>
+              <span>{selectedEdges.length > 1 ? `Delete ${selectedEdges.length} Connectors` : 'Delete Connector'}</span>
             </button>
           </div>
         )}

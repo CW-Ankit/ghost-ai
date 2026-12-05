@@ -8,6 +8,8 @@ import {
   useReactFlow,
   MarkerType,
   BackgroundVariant,
+  addEdge,
+  type Connection,
 } from '@xyflow/react'
 import '@xyflow/react/dist/style.css'
 import { useLiveblocksFlow } from '@liveblocks/react-flow'
@@ -55,7 +57,12 @@ import {
   parseCanvasSnapshot,
 } from '@/features/editor/canvas/lib/canvas-helpers'
 import { buildSmoothFreehandPath, hashNodeSeed } from '@/features/editor/canvas/lib/rough-shape'
-import { findEnclosedNodeIds, getNodeDimensions } from '@/features/editor/canvas/lib/canvas-actions'
+import {
+  findEnclosedNodeIds,
+  getNodeDimensions,
+  mapConnectorSettingToEdgeLineType,
+  resolveOptimalHandles,
+} from '@/features/editor/canvas/lib/canvas-actions'
 import { useQuery } from 'convex/react'
 import { api } from '@/convex/_generated/api'
 import { Id } from '@/convex/_generated/dataModel'
@@ -149,7 +156,7 @@ function CanvasInner({ projectId }: { projectId: string }) {
   const { activeTool, setTool, toolLocked, toolDefaults } = useCanvasTool()
   const { settings } = useAppSettings()
 
-  const { nodes, edges, onNodesChange, onEdgesChange, onConnect, onDelete } =
+  const { nodes, edges, onNodesChange, onEdgesChange, onDelete } =
     useLiveblocksFlow<CanvasNodeType, CanvasEdgeType>()
 
   const {
@@ -158,8 +165,10 @@ function CanvasInner({ projectId }: { projectId: string }) {
     zoomOut,
     fitView,
     getNodes,
+    getNode,
     deleteElements,
     setNodes,
+    setEdges,
   } = useReactFlow<CanvasNodeType, CanvasEdgeType>()
 
   const undo = useUndo()
@@ -365,6 +374,50 @@ function CanvasInner({ projectId }: { projectId: string }) {
     [getNodes]
   )
 
+  // ——— Styled connection & reconnection (honors app connector settings) ———
+  const handleConnect = useCallback(
+    (connection: Connection) => {
+      if (isReadOnly || !connection.source || !connection.target) return
+      const newEdge: CanvasEdgeType = {
+        id: createCanvasNodeId('edge'),
+        source: connection.source,
+        target: connection.target,
+        sourceHandle: connection.sourceHandle ?? null,
+        targetHandle: connection.targetHandle ?? null,
+        type: 'canvasEdge',
+        data: {
+          label: '',
+          lineType: mapConnectorSettingToEdgeLineType(settings.defaultConnectorStyle),
+          lineStyle: 'solid',
+          arrowType: settings.defaultArrowhead,
+          strokeWidth: 1.5,
+        },
+      }
+      setEdges((eds) => addEdge(newEdge, eds))
+    },
+    [isReadOnly, settings.defaultConnectorStyle, settings.defaultArrowhead, setEdges]
+  )
+
+  const handleReconnect = useCallback(
+    (oldEdge: CanvasEdgeType, newConnection: Connection) => {
+      if (isReadOnly || !newConnection.source || !newConnection.target) return
+      setEdges((eds) =>
+        eds.map((e) =>
+          e.id === oldEdge.id
+            ? {
+                ...e,
+                source: newConnection.source!,
+                target: newConnection.target!,
+                sourceHandle: newConnection.sourceHandle ?? null,
+                targetHandle: newConnection.targetHandle ?? null,
+              }
+            : e
+        )
+      )
+    },
+    [isReadOnly, setEdges]
+  )
+
   // ——— Finish drag-to-connect arrow ———
   const finishArrowDrag = useCallback(() => {
     const drag = arrowDragRef.current
@@ -373,17 +426,19 @@ function CanvasInner({ projectId }: { projectId: string }) {
     if (!drag) return
 
     const targetFlow = screenToFlowPosition({ x: drag.current.x, y: drag.current.y })
+    const sourceNode = getNode(drag.sourceNodeId)
     const targetNode = findNodeAtFlowPosition(targetFlow, drag.sourceNodeId)
-    if (!targetNode) return
+    if (!sourceNode || !targetNode) return
 
-    onConnect({
+    const { sourceHandle, targetHandle } = resolveOptimalHandles(sourceNode, targetNode)
+    handleConnect({
       source: drag.sourceNodeId,
       target: targetNode.id,
-      sourceHandle: null,
-      targetHandle: null,
+      sourceHandle,
+      targetHandle,
     })
     if (!toolLocked) setTool('select')
-  }, [screenToFlowPosition, findNodeAtFlowPosition, onConnect, toolLocked, setTool])
+  }, [screenToFlowPosition, getNode, findNodeAtFlowPosition, handleConnect, toolLocked, setTool])
 
   const handleMouseMove = useCallback(
     (event: React.MouseEvent) => {
@@ -972,7 +1027,9 @@ function CanvasInner({ projectId }: { projectId: string }) {
         edges={edges}
         onNodesChange={isReadOnly ? undefined : onNodesChange}
         onEdgesChange={isReadOnly ? undefined : onEdgesChange}
-        onConnect={isReadOnly ? undefined : onConnect}
+        onConnect={isReadOnly ? undefined : handleConnect}
+        onReconnect={isReadOnly ? undefined : handleReconnect}
+        edgesReconnectable={!isReadOnly && (effectiveTool === 'select' || effectiveTool === 'arrow')}
         onDelete={isReadOnly ? undefined : onDelete}
         onNodeClick={handleNodeClick}
         onEdgeClick={handleEdgeClick}

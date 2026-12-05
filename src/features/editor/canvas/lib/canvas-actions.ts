@@ -1,4 +1,5 @@
-import type { CanvasNode } from '@/lib/canvas/types'
+import type { CanvasEdge, CanvasNode, EdgeLineType } from '@/lib/canvas/types'
+import type { ConnectorStyle } from '@/hooks/use-app-settings'
 
 export type AlignmentKind = 'left' | 'center' | 'right' | 'top' | 'middle' | 'bottom'
 export type DistributeAxis = 'horizontal' | 'vertical'
@@ -177,4 +178,61 @@ export function findEnclosedNodeIds(frameNode: CanvasNode, allNodes: CanvasNode[
       return cx >= left && cx <= right && cy >= top && cy <= bottom
     })
     .map((n) => n.id)
+}
+
+/**
+ * Picks optimal source/target handle IDs between two nodes based on the vector
+ * separating their centers so drag-to-connect arrows exit and enter cleanly.
+ */
+export function resolveOptimalHandles(
+  sourceNode: Pick<CanvasNode, 'position' | 'style' | 'measured' | 'data'>,
+  targetNode: Pick<CanvasNode, 'position' | 'style' | 'measured' | 'data'>
+): { sourceHandle: string; targetHandle: string } {
+  const sDim = getNodeDimensions(sourceNode)
+  const tDim = getNodeDimensions(targetNode)
+  const sx = sourceNode.position.x + sDim.width / 2
+  const sy = sourceNode.position.y + sDim.height / 2
+  const tx = targetNode.position.x + tDim.width / 2
+  const ty = targetNode.position.y + tDim.height / 2
+  const dx = tx - sx
+  const dy = ty - sy
+
+  if (Math.abs(dx) >= Math.abs(dy)) {
+    return dx >= 0
+      ? { sourceHandle: 'right-source', targetHandle: 'left-target' }
+      : { sourceHandle: 'left-source', targetHandle: 'right-target' }
+  }
+  return dy >= 0
+    ? { sourceHandle: 'bottom-source', targetHandle: 'top-target' }
+    : { sourceHandle: 'top-source', targetHandle: 'bottom-target' }
+}
+
+/**
+ * Maps app connector setting values (`bezier` | `straight` | `step`) to canvas edge line types.
+ */
+export function mapConnectorSettingToEdgeLineType(
+  connectorStyle?: ConnectorStyle
+): EdgeLineType {
+  if (connectorStyle === 'straight') return 'straight'
+  if (connectorStyle === 'bezier') return 'bezier'
+  if (connectorStyle === 'step') return 'step'
+  return 'smooth'
+}
+
+/**
+ * Swaps source/target endpoints (and matching handle suffixes) of an edge.
+ */
+export function reverseCanvasEdge(edge: CanvasEdge): CanvasEdge {
+  const swapHandle = (handle: string | null | undefined, from: 'source' | 'target', to: 'source' | 'target') => {
+    if (!handle) return null
+    return handle.endsWith(`-${from}`) ? `${handle.slice(0, -(from.length + 1))}-${to}` : handle
+  }
+
+  return {
+    ...edge,
+    source: edge.target,
+    target: edge.source,
+    sourceHandle: swapHandle(edge.targetHandle, 'target', 'source'),
+    targetHandle: swapHandle(edge.sourceHandle, 'source', 'target'),
+  }
 }

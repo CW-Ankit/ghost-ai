@@ -1,11 +1,14 @@
 import { describe, it, expect } from 'vitest'
-import type { CanvasNode } from '@/lib/canvas/types'
+import type { CanvasEdge, CanvasNode } from '@/lib/canvas/types'
 import { buildRoughShapePaths, buildSmoothFreehandPath, hashNodeSeed } from './rough-shape'
 import {
   alignSelectedNodes,
   distributeSelectedNodes,
   findEnclosedNodeIds,
+  mapConnectorSettingToEdgeLineType,
   reorderNodesLayer,
+  resolveOptimalHandles,
+  reverseCanvasEdge,
 } from './canvas-actions'
 
 function makeNode(
@@ -92,5 +95,37 @@ describe('canvas-actions layout & frame helpers', () => {
     const outside = makeNode('cdn', 500, 50, 120, 60)
 
     expect(findEnclosedNodeIds(frame, [frame, inside, outside])).toEqual(['api'])
+  })
+
+  it('resolves optimal connector handles and reverses edge direction', () => {
+    const left = makeNode('left', 0, 0, 100, 60)
+    const right = makeNode('right', 300, 10, 100, 60)
+    const below = makeNode('below', 10, 260, 100, 60)
+
+    expect(resolveOptimalHandles(left, right)).toEqual({
+      sourceHandle: 'right-source',
+      targetHandle: 'left-target',
+    })
+    expect(resolveOptimalHandles(left, below)).toEqual({
+      sourceHandle: 'bottom-source',
+      targetHandle: 'top-target',
+    })
+    expect(mapConnectorSettingToEdgeLineType('bezier')).toBe('bezier')
+    expect(mapConnectorSettingToEdgeLineType(undefined)).toBe('smooth')
+
+    const edge: CanvasEdge = {
+      id: 'e1',
+      source: 'left',
+      target: 'right',
+      sourceHandle: 'right-source',
+      targetHandle: 'left-target',
+      data: { label: 'gRPC' },
+    }
+    expect(reverseCanvasEdge(edge)).toMatchObject({
+      source: 'right',
+      target: 'left',
+      sourceHandle: 'left-source',
+      targetHandle: 'right-target',
+    })
   })
 })
