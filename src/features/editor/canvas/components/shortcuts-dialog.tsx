@@ -42,6 +42,7 @@ const SHORTCUT_GROUPS = [
       { keys: 'Ctrl + C / X / V', label: 'Copy / Cut / Paste' },
       { keys: 'Ctrl + D', label: 'Duplicate with edges' },
       { keys: 'Ctrl + ] / [', label: 'Layer forward / backward' },
+      { keys: 'Ctrl + Shift + L', label: 'Tidy graph auto-layout' },
       { keys: 'Ctrl + Z / Y', label: 'Undo / Redo' },
       { keys: 'Del / Backspace', label: 'Delete selection' },
       { keys: 'Esc', label: 'Clear selection / Select tool' },

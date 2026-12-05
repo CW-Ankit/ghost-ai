@@ -8,6 +8,7 @@ import {
 } from './rough-shape'
 import {
   alignSelectedNodes,
+  autoLayoutCanvasGraph,
   cloneSelectionWithEdges,
   computeAlignmentGuides,
   distributeSelectedNodes,
@@ -230,5 +231,24 @@ describe('canvas-actions layout & frame helpers', () => {
     )
     expect(hit.nodeIds).toEqual(['a'])
     expect(hit.edgeIds).toEqual(['e1'])
+  })
+
+  it('auto-layouts connected nodes into topological columns while leaving frames untouched', () => {
+    const frame = makeNode('frame', -20, -20, 600, 400, 'frame')
+    const client = makeNode('client', 400, 300)
+    const api = makeNode('api', 50, 100)
+    const db = makeNode('db', 100, 50)
+    const edges: CanvasEdge[] = [
+      { id: 'e1', source: 'client', target: 'api' },
+      { id: 'e2', source: 'api', target: 'db' },
+    ]
+
+    const result = autoLayoutCanvasGraph([frame, client, api, db], edges)
+    const byId = new Map(result.nodes.map((n) => [n.id, n]))
+    expect(byId.get('frame')!.position).toEqual({ x: -20, y: -20 })
+    expect(byId.get('client')!.position.x).toBeLessThan(byId.get('api')!.position.x)
+    expect(byId.get('api')!.position.x).toBeLessThan(byId.get('db')!.position.x)
+    expect(result.edges[0].sourceHandle).toBe('right-source')
+    expect(result.edges[0].targetHandle).toBe('left-target')
   })
 })

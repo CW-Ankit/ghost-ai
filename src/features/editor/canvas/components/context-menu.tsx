@@ -21,6 +21,7 @@ import {
   ClipboardPaste,
   Maximize2,
   BoxSelect,
+  Workflow,
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { useReactFlow } from '@xyflow/react'
@@ -88,6 +89,7 @@ interface ContextMenuProps {
   onDeleteSelection: (nodeIds: string[], edgeIds: string[]) => void
   onCopySelection: () => void
   onPasteAtPosition: (flowPosition: { x: number; y: number }) => void
+  onAutoLayout?: () => void
   hasClipboard: boolean
 }
 
@@ -97,6 +99,7 @@ export function ContextMenu({
   onDeleteSelection,
   onCopySelection,
   onPasteAtPosition,
+  onAutoLayout,
   hasClipboard,
 }: ContextMenuProps) {
   const { getNode, getEdge, getNodes, getEdges, setNodes, setEdges, screenToFlowPosition, fitView } =
@@ -437,6 +440,17 @@ export function ContextMenu({
               onClose()
             }}
           />
+          {onAutoLayout && (
+            <MenuItem
+              label="Tidy Layout"
+              shortcut="Ctrl+Shift+L"
+              icon={<Workflow className="h-3.5 w-3.5" />}
+              onClick={() => {
+                onAutoLayout()
+                onClose()
+              }}
+            />
+          )}
           <MenuSeparator />
           <MenuItem
             label="Add Rectangle"

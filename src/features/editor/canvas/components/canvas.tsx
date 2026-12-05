@@ -32,7 +32,7 @@ import { CanvasEdge } from './edges/canvas-edge'
 import { CanvasToolbar } from './toolbar'
 import { CanvasControlBar } from './canvas-control-bar'
 import { PresenceAvatars } from './presence-avatars'
-import { LiveCursors } from './live-cursors'
+import { CollaboratorSelections, LiveCursors } from './live-cursors'
 import { CanvasContextProvider, useCanvasContext } from '../context/canvas-context'
 import { CanvasToolProvider, useCanvasTool } from '../context/canvas-tool-context'
 import { PropertiesPanel } from './properties-panel'
@@ -64,6 +64,7 @@ import {
   simplifyFreehandPoints,
 } from '@/features/editor/canvas/lib/rough-shape'
 import {
+  autoLayoutCanvasGraph,
   cloneSelectionWithEdges,
   computeAlignmentGuides,
   findElementsHitBySegment,
@@ -347,6 +348,32 @@ function CanvasInner({ projectId }: { projectId: string }) {
   const handleZoomIn = useCallback(() => zoomIn({ duration: 240 }), [zoomIn])
   const handleZoomOut = useCallback(() => zoomOut({ duration: 240 }), [zoomOut])
   const handleFitView = useCallback(() => fitView({ duration: 300 }), [fitView])
+
+  // ——— Broadcast selected node IDs to collaborators (only when selection changes) ———
+  const lastBroadcastSelectionRef = useRef<string>('')
+  useEffect(() => {
+    if (!nodes) return
+    const selectedIds = nodes.filter((n) => n.selected).map((n) => n.id)
+    const key = selectedIds.join(',')
+    if (key !== lastBroadcastSelectionRef.current) {
+      lastBroadcastSelectionRef.current = key
+      updateMyPresence({ selectedNodeIds: selectedIds })
+    }
+  }, [nodes, updateMyPresence])
+
+  // ——— Deterministic topological auto-layout ("Tidy Graph") ———
+  const handleAutoLayout = useCallback(() => {
+    if (isReadOnly) return
+    const currentNodes = getNodes()
+    const currentEdges = getEdges()
+    const { nodes: laidOutNodes, edges: laidOutEdges } = autoLayoutCanvasGraph(
+      currentNodes,
+      currentEdges
+    )
+    setNodes(laidOutNodes)
+    setEdges(laidOutEdges)
+    setTimeout(() => fitView({ duration: 340, padding: 0.2 }), 60)
+  }, [isReadOnly, getNodes, getEdges, setNodes, setEdges, fitView])
 
   // ——— Finish freehand drawing (smooth quadratic ink) ———
   const finishFreehand = useCallback(() => {
@@ -764,6 +791,12 @@ function CanvasInner({ projectId }: { projectId: string }) {
         return
       }
 
+      if (isModifier && e.shiftKey && e.key.toLowerCase() === 'l') {
+        e.preventDefault()
+        handleAutoLayout()
+        return
+      }
+
       if (isModifier && (e.key === ']' || e.key === '}')) {
         e.preventDefault()
         const selectedIds = new Set(getNodes().filter((n) => n.selected).map((n) => n.id))
@@ -835,6 +868,7 @@ function CanvasInner({ projectId }: { projectId: string }) {
     fitView,
     handleCopySelection,
     handlePasteClipboard,
+    handleAutoLayout,
   ])
 
   // ——— Mouse down — start shape drag, arrow drag, sweeping eraser, or freehand ———
@@ -1447,6 +1481,7 @@ function CanvasInner({ projectId }: { projectId: string }) {
         )}
       </ReactFlow>
 
+      <CollaboratorSelections />
       <LiveCursors />
       <PresenceAvatars />
 
@@ -1460,6 +1495,7 @@ function CanvasInner({ projectId }: { projectId: string }) {
         canRedo={canRedo}
         isReadOnly={isReadOnly}
         projectName={projectDoc?.name}
+        onAutoLayout={handleAutoLayout}
       />
 
       {/* Top-center Excalidraw tool dock */}
@@ -1491,6 +1527,7 @@ function CanvasInner({ projectId }: { projectId: string }) {
           onDeleteSelection={handleDeleteSelection}
           onCopySelection={handleCopySelection}
           onPasteAtPosition={handlePasteClipboard}
+          onAutoLayout={handleAutoLayout}
           hasClipboard={hasClipboard}
         />
       )}

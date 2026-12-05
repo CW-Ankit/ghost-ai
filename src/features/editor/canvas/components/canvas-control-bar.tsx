@@ -15,6 +15,7 @@ import {
   Copy,
   Braces,
   Loader2,
+  Workflow,
 } from 'lucide-react'
 import { useReactFlow, useViewport } from '@xyflow/react'
 import { toast } from 'sonner'
@@ -39,6 +40,7 @@ interface CanvasControlBarProps {
   canRedo: boolean
   isReadOnly?: boolean
   projectName?: string
+  onAutoLayout?: () => void
 }
 
 const ZOOM_PRESETS = [0.5, 1, 1.5, 2] as const
@@ -53,6 +55,7 @@ export function CanvasControlBar({
   canRedo,
   isReadOnly = false,
   projectName,
+  onAutoLayout,
 }: CanvasControlBarProps) {
   const { zoom } = useViewport()
   const { zoomTo, fitView, getNodes, getEdges } = useReactFlow<CanvasNode, CanvasEdge>()
@@ -249,6 +252,17 @@ export function CanvasControlBar({
 
       {/* Quick Canvas Toggles & Export Capsule */}
       <div className="relative flex items-center gap-0.5 p-1 bg-[#0d1117]/92 backdrop-blur-xl border border-white/[0.09] rounded-xl shadow-xl">
+        {!isReadOnly && onAutoLayout && (
+          <EditorButton
+            tone="socket"
+            size="icon-sm"
+            onClick={onAutoLayout}
+            aria-label="Tidy graph layout (Ctrl+Shift+L)"
+            title="Tidy graph layout (Ctrl+Shift+L)"
+          >
+            <Workflow className="h-3.5 w-3.5" />
+          </EditorButton>
+        )}
         {!isReadOnly && (
           <EditorButton
             tone={settings.snapToGrid ? 'primarySoft' : 'socket'}

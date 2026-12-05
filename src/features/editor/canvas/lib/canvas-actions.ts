@@ -630,3 +630,118 @@ export function findElementsHitBySegment(
 
   return { nodeIds, edgeIds }
 }
+
+/**
+ * Arranges unlocked architecture nodes into a clean left-to-right topological
+ * layered layout while preserving frames, freehand ink, text notes, and locked
+ * nodes. Also updates connector handles between laid-out nodes.
+ */
+export function autoLayoutCanvasGraph(
+  nodes: CanvasNode[],
+  edges: CanvasEdge[]
+): { nodes: CanvasNode[]; edges: CanvasEdge[] } {
+  const layoutCandidates = nodes.filter(
+    (n) =>
+      !n.data?.locked &&
+      n.data?.shape !== 'frame' &&
+      n.data?.shape !== 'freehand' &&
+      n.data?.shape !== 'text'
+  )
+  if (layoutCandidates.length === 0) return { nodes, edges }
+
+  const candidateIds = new Set(layoutCandidates.map((n) => n.id))
+  const inDegree = new Map<string, number>()
+  const adj = new Map<string, string[]>()
+  for (const id of candidateIds) {
+    inDegree.set(id, 0)
+    adj.set(id, [])
+  }
+
+  for (const edge of edges) {
+    if (!candidateIds.has(edge.source) || !candidateIds.has(edge.target)) continue
+    if (edge.source === edge.target) continue
+    adj.get(edge.source)!.push(edge.target)
+    inDegree.set(edge.target, (inDegree.get(edge.target) ?? 0) + 1)
+  }
+
+  const layerById = new Map<string, number>()
+  const queue: string[] = []
+  for (const [id, deg] of inDegree.entries()) {
+    if (deg === 0) {
+      queue.push(id)
+      layerById.set(id, 0)
+    }
+  }
+
+  const visited = new Set<string>()
+  let head = 0
+  while (head < queue.length) {
+    const curr = queue[head++]
+    visited.add(curr)
+    const currLayer = layerById.get(curr) ?? 0
+    for (const next of adj.get(curr) ?? []) {
+      const nextLayer = Math.max(layerById.get(next) ?? 0, currLayer + 1)
+      layerById.set(next, nextLayer)
+      const rem = (inDegree.get(next) ?? 1) - 1
+      inDegree.set(next, rem)
+      if (rem === 0) queue.push(next)
+    }
+  }
+
+  // Handle cycles cleanly: place any unvisited nodes after the deepest visited layer
+  let maxLayer = 0
+  for (const l of layerById.values()) maxLayer = Math.max(maxLayer, l)
+  for (const n of layoutCandidates) {
+    if (!visited.has(n.id)) {
+      layerById.set(n.id, maxLayer + (layerById.size > visited.size ? 0 : 1))
+    }
+  }
+
+  const layers = new Map<number, CanvasNode[]>()
+  for (const n of layoutCandidates) {
+    const layer = layerById.get(n.id) ?? 0
+    const bucket = layers.get(layer) ?? []
+    bucket.push(n)
+    layers.set(layer, bucket)
+  }
+
+  const anchorX = Math.min(...layoutCandidates.map((n) => n.position.x))
+  const anchorY = Math.min(...layoutCandidates.map((n) => n.position.y))
+  const sortedLayerKeys = Array.from(layers.keys()).sort((a, b) => a - b)
+
+  const xGap = 240
+  const yGap = 116
+  const nextPositions = new Map<string, { x: number; y: number }>()
+
+  const maxRows = Math.max(...sortedLayerKeys.map((k) => layers.get(k)!.length))
+  const totalHeight = Math.max(1, maxRows - 1) * yGap
+
+  sortedLayerKeys.forEach((layerKey, colIdx) => {
+    const colNodes = [...layers.get(layerKey)!].sort((a, b) => a.position.y - b.position.y)
+    const colHeight = Math.max(0, colNodes.length - 1) * yGap
+    const startY = anchorY + (totalHeight - colHeight) / 2
+    colNodes.forEach((node, rowIdx) => {
+      nextPositions.set(node.id, {
+        x: Math.round(anchorX + colIdx * xGap),
+        y: Math.round(startY + rowIdx * yGap),
+      })
+    })
+  })
+
+  const nextNodes = nodes.map((n) => {
+    const pos = nextPositions.get(n.id)
+    return pos ? { ...n, position: pos } : n
+  })
+  const nodeById = new Map(nextNodes.map((n) => [n.id, n]))
+
+  const nextEdges = edges.map((e) => {
+    if (!candidateIds.has(e.source) || !candidateIds.has(e.target)) return e
+    const src = nodeById.get(e.source)
+    const tgt = nodeById.get(e.target)
+    if (!src || !tgt) return e
+    const { sourceHandle, targetHandle } = resolveOptimalHandles(src, tgt)
+    return { ...e, sourceHandle, targetHandle }
+  })
+
+  return { nodes: nextNodes, edges: nextEdges }
+}

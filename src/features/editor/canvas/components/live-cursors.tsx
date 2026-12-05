@@ -3,8 +3,10 @@
 import React from 'react'
 import { useOthers } from '@liveblocks/react'
 import { useUser } from '@clerk/nextjs'
-import { useViewport } from '@xyflow/react'
+import { useNodes, useViewport } from '@xyflow/react'
 import { useAppSettings } from '@/hooks/use-app-settings'
+import type { CanvasNode } from '@/lib/canvas/types'
+import { getNodeDimensions } from '../lib/canvas-actions'
 
 function getInitials(name?: string): string {
   if (!name) return '?'
@@ -97,3 +99,63 @@ function LiveCursorsComponent() {
 }
 
 export const LiveCursors = React.memo(LiveCursorsComponent)
+
+function CollaboratorSelectionsComponent() {
+  const { user } = useUser()
+  const others = useOthers()
+  const nodes = useNodes<CanvasNode>()
+  const { x: viewportX, y: viewportY, zoom } = useViewport()
+  const { settings } = useAppSettings()
+
+  if (!settings.showPresenceAvatars) return null
+
+  const currentUserId = user?.id
+  const nodeMap = new Map(nodes.map((n) => [n.id, n]))
+
+  return (
+    <div className="absolute inset-0 pointer-events-none overflow-hidden z-15">
+      {others.map((other) => {
+        if (currentUserId && other.id === currentUserId) return null
+        const selectedIds = other.presence?.selectedNodeIds
+        if (!Array.isArray(selectedIds) || selectedIds.length === 0) return null
+
+        const color = other.info?.cursorColor || '#00c8d4'
+        const name = other.info?.displayName || 'Collaborator'
+
+        return selectedIds.map((nodeId) => {
+          const node = nodeMap.get(nodeId)
+          if (!node) return null
+          const dim = getNodeDimensions(node)
+          const left = node.position.x * zoom + viewportX - 4
+          const top = node.position.y * zoom + viewportY - 4
+          const width = dim.width * zoom + 8
+          const height = dim.height * zoom + 8
+
+          return (
+            <div
+              key={`${other.connectionId}-${nodeId}`}
+              className="absolute rounded-xl pointer-events-none transition-transform duration-75"
+              style={{
+                left,
+                top,
+                width,
+                height,
+                border: `1.5px dashed ${color}`,
+                boxShadow: `0 0 0 1px ${color}25`,
+              }}
+            >
+              <span
+                className="absolute -top-4 right-0 px-1.5 py-0.5 rounded text-[9px] font-medium text-bg-base whitespace-nowrap shadow-sm"
+                style={{ backgroundColor: color }}
+              >
+                {name}
+              </span>
+            </div>
+          )
+        })
+      })}
+    </div>
+  )
+}
+
+export const CollaboratorSelections = React.memo(CollaboratorSelectionsComponent)

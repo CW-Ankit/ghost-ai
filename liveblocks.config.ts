@@ -5,6 +5,7 @@ import { CanvasNode, CanvasEdge } from '@/lib/canvas/types'
 type Presence = {
   cursor: { x: number; y: number } | null
   thinking: boolean
+  selectedNodeIds?: string[]
 }
 
 type UserMeta = {
