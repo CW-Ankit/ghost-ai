@@ -63,6 +63,7 @@ import {
   simplifyFreehandPoints,
 } from '@/features/editor/canvas/lib/rough-shape'
 import {
+  cloneSelectionWithEdges,
   findEnclosedNodeIds,
   getNodeDimensions,
   mapConnectorSettingToEdgeLineType,
@@ -170,6 +171,7 @@ function CanvasInner({ projectId }: { projectId: string }) {
     zoomOut,
     fitView,
     getNodes,
+    getEdges,
     getNode,
     deleteElements,
     setNodes,
@@ -246,8 +248,55 @@ function CanvasInner({ projectId }: { projectId: string }) {
   // ——— Context menu state ———
   const [contextMenu, setContextMenu] = useState<ContextMenuState | null>(null)
 
-  // ——— Clipboard state ———
-  const clipboardRef = useRef<CanvasNodeType[]>([])
+  // ——— Clipboard state (nodes + internal edges) ———
+  const clipboardRef = useRef<{
+    nodes: CanvasNodeType[]
+    edges: CanvasEdgeType[]
+    pasteCount: number
+  }>({ nodes: [], edges: [], pasteCount: 0 })
+  const [hasClipboard, setHasClipboard] = useState(false)
+
+  const handleCopySelection = useCallback(() => {
+    const selected = getNodes().filter((n) => n.selected)
+    if (selected.length === 0) return
+    const selectedIds = new Set(selected.map((n) => n.id))
+    const internalEdges = getEdges().filter(
+      (e) => selectedIds.has(e.source) && selectedIds.has(e.target)
+    )
+    clipboardRef.current = {
+      nodes: selected,
+      edges: internalEdges,
+      pasteCount: 0,
+    }
+    setHasClipboard(true)
+  }, [getNodes, getEdges])
+
+  const handlePasteClipboard = useCallback(
+    (targetFlowCenter?: { x: number; y: number }) => {
+      const clip = clipboardRef.current
+      if (clip.nodes.length === 0) return
+
+      let offset = { x: 24 * (clip.pasteCount + 1), y: 24 * (clip.pasteCount + 1) }
+      if (targetFlowCenter) {
+        const minX = Math.min(...clip.nodes.map((n) => n.position.x))
+        const minY = Math.min(...clip.nodes.map((n) => n.position.y))
+        const maxX = Math.max(...clip.nodes.map((n) => n.position.x + getNodeDimensions(n).width))
+        const maxY = Math.max(...clip.nodes.map((n) => n.position.y + getNodeDimensions(n).height))
+        const centerX = (minX + maxX) / 2
+        const centerY = (minY + maxY) / 2
+        offset = { x: targetFlowCenter.x - centerX, y: targetFlowCenter.y - centerY }
+      } else {
+        clipboardRef.current = { ...clip, pasteCount: clip.pasteCount + 1 }
+      }
+
+      const { clonedNodes, clonedEdges } = cloneSelectionWithEdges(clip.nodes, clip.edges, offset)
+      setNodes((nds) => [...nds.map((n) => ({ ...n, selected: false })), ...clonedNodes])
+      if (clonedEdges.length > 0) {
+        setEdges((eds) => [...eds.map((e) => ({ ...e, selected: false })), ...clonedEdges])
+      }
+    },
+    [setNodes, setEdges]
+  )
 
   const handleZoomIn = useCallback(() => zoomIn({ duration: 240 }), [zoomIn])
   const handleZoomOut = useCallback(() => zoomOut({ duration: 240 }), [zoomOut])
@@ -552,41 +601,31 @@ function CanvasInner({ projectId }: { projectId: string }) {
       const isModifier = isMac ? e.metaKey : e.ctrlKey
 
       if (isModifier && e.key.toLowerCase() === 'c') {
-        const selected = getNodes().filter((n) => n.selected)
-        clipboardRef.current = selected
+        handleCopySelection()
       }
 
       if (isModifier && e.key.toLowerCase() === 'v') {
-        if (clipboardRef.current.length === 0) return
-        const offset = 24
-        const pasted = clipboardRef.current.map((n) => ({
-          ...n,
-          id: createCanvasNodeId(n.data?.shape || 'node'),
-          position: { x: n.position.x + offset, y: n.position.y + offset },
-          selected: true,
-          data: { ...n.data },
-        }))
-        setNodes((nds) => [...nds.map((n) => ({ ...n, selected: false })), ...pasted])
+        handlePasteClipboard()
       }
 
       if (isModifier && e.key.toLowerCase() === 'd') {
         e.preventDefault()
         const selected = getNodes().filter((n) => n.selected)
         if (selected.length === 0) return
-        const duplicated = selected.map((n) => ({
-          ...n,
-          id: createCanvasNodeId(n.data?.shape || 'node'),
-          position: { x: n.position.x + 20, y: n.position.y + 20 },
-          selected: true,
-          data: { ...n.data },
-        }))
-        setNodes((nds) => [...nds.map((n) => ({ ...n, selected: false })), ...duplicated])
+        const { clonedNodes, clonedEdges } = cloneSelectionWithEdges(selected, getEdges(), {
+          x: 24,
+          y: 24,
+        })
+        setNodes((nds) => [...nds.map((n) => ({ ...n, selected: false })), ...clonedNodes])
+        if (clonedEdges.length > 0) {
+          setEdges((eds) => [...eds.map((edge) => ({ ...edge, selected: false })), ...clonedEdges])
+        }
       }
     }
 
     window.addEventListener('keydown', handleKeyDown)
     return () => window.removeEventListener('keydown', handleKeyDown)
-  }, [isReadOnly, getNodes, setNodes])
+  }, [isReadOnly, getNodes, getEdges, setNodes, setEdges, handleCopySelection, handlePasteClipboard])
 
   // ——— Mouse down — start shape drag, arrow drag, or freehand ———
   const handleMouseDown = useCallback(
@@ -738,17 +777,13 @@ function CanvasInner({ projectId }: { projectId: string }) {
     [isReadOnly, activeTool, deleteElements]
   )
 
-  // Deletion handlers for the context menu (deletes from shared storage)
-  const handleDeleteNode = useCallback(
-    (nodeId: string) => {
-      deleteElements({ nodes: [{ id: nodeId }] })
-    },
-    [deleteElements]
-  )
-
-  const handleDeleteEdge = useCallback(
-    (edgeId: string) => {
-      deleteElements({ edges: [{ id: edgeId }] })
+  // Deletion handler for the context menu (deletes from shared storage)
+  const handleDeleteSelection = useCallback(
+    (nodeIds: string[], edgeIds: string[]) => {
+      deleteElements({
+        nodes: nodeIds.map((id) => ({ id })),
+        edges: edgeIds.map((id) => ({ id })),
+      })
     },
     [deleteElements]
   )
@@ -772,9 +807,13 @@ function CanvasInner({ projectId }: { projectId: string }) {
       event.preventDefault()
       // Keep the pane handler from overwriting the menu state
       event.stopPropagation()
+      if (!node.selected) {
+        setNodes((nds) => nds.map((n) => ({ ...n, selected: n.id === node.id })))
+        setEdges((eds) => eds.map((e) => (e.selected ? { ...e, selected: false } : e)))
+      }
       setContextMenu({ x: event.clientX, y: event.clientY, nodeId: node.id })
     },
-    [isReadOnly]
+    [isReadOnly, setNodes, setEdges]
   )
 
   const handleEdgeContextMenu = useCallback(
@@ -783,9 +822,13 @@ function CanvasInner({ projectId }: { projectId: string }) {
       event.preventDefault()
       // Keep the pane handler from overwriting the menu state
       event.stopPropagation()
+      if (!edge.selected) {
+        setEdges((eds) => eds.map((e) => ({ ...e, selected: e.id === edge.id })))
+        setNodes((nds) => nds.map((n) => (n.selected ? { ...n, selected: false } : n)))
+      }
       setContextMenu({ x: event.clientX, y: event.clientY, edgeId: edge.id })
     },
-    [isReadOnly]
+    [isReadOnly, setNodes, setEdges]
   )
 
   // ——— Autosave ———
@@ -1136,8 +1179,10 @@ function CanvasInner({ projectId }: { projectId: string }) {
         <ContextMenu
           menu={contextMenu}
           onClose={() => setContextMenu(null)}
-          onDeleteNode={handleDeleteNode}
-          onDeleteEdge={handleDeleteEdge}
+          onDeleteSelection={handleDeleteSelection}
+          onCopySelection={handleCopySelection}
+          onPasteAtPosition={handlePasteClipboard}
+          hasClipboard={hasClipboard}
         />
       )}
 

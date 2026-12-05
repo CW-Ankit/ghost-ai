@@ -1,5 +1,6 @@
 import type { CanvasEdge, CanvasNode, EdgeLineType } from '@/lib/canvas/types'
 import type { ConnectorStyle } from '@/hooks/use-app-settings'
+import { createCanvasNodeId } from './canvas-helpers'
 
 export type AlignmentKind = 'left' | 'center' | 'right' | 'top' | 'middle' | 'bottom'
 export type DistributeAxis = 'horizontal' | 'vertical'
@@ -335,4 +336,48 @@ export function reverseCanvasEdge(edge: CanvasEdge): CanvasEdge {
     sourceHandle: swapHandle(edge.targetHandle, 'target', 'source'),
     targetHandle: swapHandle(edge.sourceHandle, 'source', 'target'),
   }
+}
+
+/**
+ * Clones selected nodes alongside any edges connecting two nodes inside the
+ * selection, remapping edge endpoints to the newly generated node IDs.
+ */
+export function cloneSelectionWithEdges(
+  sourceNodes: CanvasNode[],
+  allEdges: CanvasEdge[],
+  offset: { x: number; y: number } = { x: 24, y: 24 }
+): { clonedNodes: CanvasNode[]; clonedEdges: CanvasEdge[] } {
+  if (sourceNodes.length === 0) {
+    return { clonedNodes: [], clonedEdges: [] }
+  }
+
+  const idMap = new Map<string, string>()
+  const clonedNodes: CanvasNode[] = sourceNodes.map((node) => {
+    const newId = createCanvasNodeId(node.data?.shape || 'node')
+    idMap.set(node.id, newId)
+    const { diff: _diff, ...restData } = node.data || { label: '', shape: 'rectangle', color: 'default' }
+    return {
+      ...node,
+      id: newId,
+      position: {
+        x: Math.round(node.position.x + offset.x),
+        y: Math.round(node.position.y + offset.y),
+      },
+      selected: true,
+      data: { ...restData },
+    }
+  })
+
+  const clonedEdges: CanvasEdge[] = allEdges
+    .filter((edge) => idMap.has(edge.source) && idMap.has(edge.target))
+    .map((edge) => ({
+      ...edge,
+      id: createCanvasNodeId('edge'),
+      source: idMap.get(edge.source)!,
+      target: idMap.get(edge.target)!,
+      selected: false,
+      data: edge.data ? { ...edge.data } : {},
+    }))
+
+  return { clonedNodes, clonedEdges }
 }

@@ -23,6 +23,7 @@ import { cn } from '@/lib/utils'
 import { CanvasTool } from '@/lib/canvas/types'
 import { useCanvasTool } from '../context/canvas-tool-context'
 import { useCanvasContext } from '../context/canvas-context'
+import { useAppSettings } from '@/hooks/use-app-settings'
 
 interface ToolItem {
   tool: CanvasTool
@@ -40,6 +41,8 @@ function ToolButton({
   badge,
   active,
   disabled,
+  compact,
+  showTooltip,
   onClick,
 }: {
   icon: React.ReactNode
@@ -48,6 +51,8 @@ function ToolButton({
   badge: string
   active: boolean
   disabled?: boolean
+  compact?: boolean
+  showTooltip?: boolean
   onClick: () => void
 }) {
   return (
@@ -58,7 +63,8 @@ function ToolButton({
       aria-label={`${label} (${hotkey})`}
       title={`${label} (${hotkey})`}
       className={cn(
-        'relative group w-8 h-8 flex items-center justify-center rounded-lg transition-all duration-150 shrink-0',
+        'relative group flex items-center justify-center rounded-lg transition-all duration-150 shrink-0',
+        compact ? 'w-7 h-7' : 'w-8 h-8',
         'disabled:pointer-events-none disabled:opacity-35',
         active
           ? 'bg-accent-primary/18 text-accent-primary shadow-[inset_0_0_0_1px_rgba(0,200,212,0.55)]'
@@ -74,14 +80,16 @@ function ToolButton({
       >
         {badge}
       </span>
-      <div className="pointer-events-none absolute top-full mt-2 left-1/2 -translate-x-1/2 opacity-0 group-hover:opacity-100 transition-opacity z-50">
-        <div className="flex items-center gap-1.5 px-2 py-1 bg-[#0b1016]/95 backdrop-blur-xl border border-white/[0.1] rounded-md shadow-xl whitespace-nowrap">
-          <span className="text-[11px] text-text-primary">{label}</span>
-          <kbd className="text-[10px] text-text-muted font-mono bg-white/[0.06] px-1 rounded">
-            {hotkey}
-          </kbd>
+      {showTooltip && (
+        <div className="pointer-events-none absolute top-full mt-2 left-1/2 -translate-x-1/2 opacity-0 group-hover:opacity-100 transition-opacity z-50">
+          <div className="flex items-center gap-1.5 px-2 py-1 bg-[#0b1016]/95 backdrop-blur-xl border border-white/[0.1] rounded-md shadow-xl whitespace-nowrap">
+            <span className="text-[11px] text-text-primary">{label}</span>
+            <kbd className="text-[10px] text-text-muted font-mono bg-white/[0.06] px-1 rounded">
+              {hotkey}
+            </kbd>
+          </div>
         </div>
-      </div>
+      )}
     </button>
   )
 }
@@ -115,13 +123,19 @@ const DRAW_TOOLS: ToolItem[] = [
 export function CanvasToolbar() {
   const { activeTool, setTool, toolLocked, toggleToolLocked, setShowShortcuts } = useCanvasTool()
   const { isReadOnly } = useCanvasContext()
+  const { settings } = useAppSettings()
+  const compact = settings.compactToolbar
+  const showTooltips = settings.showTooltips
 
   return (
     <div
       data-canvas-chrome="true"
       className="absolute top-3.5 left-1/2 -translate-x-1/2 z-40 max-w-[calc(100%-2rem)]"
     >
-      <div className="flex items-center gap-0.5 px-1.5 py-1 bg-[#0d1117]/92 backdrop-blur-xl border border-white/[0.09] rounded-xl shadow-[0_8px_32px_rgba(0,0,0,0.55)] overflow-x-auto no-scrollbar">
+      <div className={cn(
+        'flex items-center gap-0.5 bg-[#0d1117]/92 backdrop-blur-xl border border-white/[0.09] rounded-xl shadow-[0_8px_32px_rgba(0,0,0,0.55)] overflow-x-auto no-scrollbar',
+        compact ? 'px-1 py-0.5' : 'px-1.5 py-1'
+      )}>
         {/* Lock active tool toggle */}
         {!isReadOnly && (
           <>
@@ -131,7 +145,8 @@ export function CanvasToolbar() {
               aria-label="Keep selected tool active after drawing (Q)"
               title={toolLocked ? 'Tool locked (Q) — stays active after drawing' : 'Lock tool (Q)'}
               className={cn(
-                'relative w-8 h-8 flex items-center justify-center rounded-lg transition-all duration-150 shrink-0',
+                'relative flex items-center justify-center rounded-lg transition-all duration-150 shrink-0',
+                compact ? 'w-7 h-7' : 'w-8 h-8',
                 toolLocked
                   ? 'bg-accent-primary/18 text-accent-primary shadow-[inset_0_0_0_1px_rgba(0,200,212,0.5)]'
                   : 'text-text-muted hover:text-text-primary hover:bg-white/[0.06]'
@@ -152,6 +167,8 @@ export function CanvasToolbar() {
             hotkey={t.hotkey}
             badge={t.badge}
             active={activeTool === t.tool}
+            compact={compact}
+            showTooltip={showTooltips}
             onClick={() => setTool(t.tool)}
           />
         ))}
@@ -167,6 +184,8 @@ export function CanvasToolbar() {
                 hotkey={t.hotkey}
                 badge={t.badge}
                 active={activeTool === t.tool}
+                compact={compact}
+                showTooltip={showTooltips}
                 onClick={() => setTool(t.tool)}
               />
             ))}
@@ -180,6 +199,8 @@ export function CanvasToolbar() {
                 hotkey={t.hotkey}
                 badge={t.badge}
                 active={activeTool === t.tool}
+                compact={compact}
+                showTooltip={showTooltips}
                 onClick={() => setTool(t.tool)}
               />
             ))}
@@ -192,7 +213,10 @@ export function CanvasToolbar() {
           onClick={() => setShowShortcuts(true)}
           aria-label="Keyboard shortcuts (?)"
           title="Keyboard shortcuts (?)"
-          className="w-8 h-8 flex items-center justify-center rounded-lg text-text-muted hover:text-text-primary hover:bg-white/[0.06] transition-colors shrink-0"
+          className={cn(
+            'flex items-center justify-center rounded-lg text-text-muted hover:text-text-primary hover:bg-white/[0.06] transition-colors shrink-0',
+            compact ? 'w-7 h-7' : 'w-8 h-8'
+          )}
         >
           <HelpCircle className="h-4 w-4" />
         </button>

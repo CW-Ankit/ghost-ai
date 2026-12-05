@@ -30,11 +30,14 @@ import {
   AlignVerticalSpaceBetween,
   ArrowLeftRight,
   Activity,
+  Maximize2,
+  BoxSelect,
 } from 'lucide-react'
 import { useReactFlow, useStore } from '@xyflow/react'
 import { cn } from '@/lib/utils'
 import {
   BorderStyle,
+  CanvasEdge,
   CanvasEdgeData,
   CanvasNode,
   EdgeArrowType,
@@ -50,12 +53,14 @@ import {
 } from '@/lib/canvas/types'
 import { useCanvasContext } from '../context/canvas-context'
 import { useCanvasTool } from '../context/canvas-tool-context'
-import { createCanvasNodeId } from '../lib/canvas-helpers'
 import {
   alignSelectedNodes,
   AlignmentKind,
+  cloneSelectionWithEdges,
   DistributeAxis,
   distributeSelectedNodes,
+  findEnclosedNodeIds,
+  fitFrameToEnclosedNodes,
   LayerOrderAction,
   reorderNodesLayer,
   reverseCanvasEdge,
@@ -96,7 +101,7 @@ function SectionLabel({ children, right }: { children: React.ReactNode; right?: 
 export function PropertiesPanel() {
   const { isReadOnly } = useCanvasContext()
   const { activeTool, toolDefaults, updateToolDefaults } = useCanvasTool()
-  const { setNodes, setEdges, deleteElements } = useReactFlow<CanvasNode>()
+  const { setNodes, setEdges, getEdges, deleteElements } = useReactFlow<CanvasNode, CanvasEdge>()
 
   const selectedNodes = useStore(
     useCallback((s) => s.nodes.filter((n) => n.selected) as CanvasNode[], [])
@@ -135,6 +140,24 @@ export function PropertiesPanel() {
   const currentEdgeAnimated = Boolean(edgeData?.animated)
   const currentEdgeLabel: string = edgeData?.label || ''
 
+  const patchColor = (colorKey: string) => {
+    const palette = NODE_COLORS[colorKey] || NODE_COLORS.default
+    updateToolDefaults({ color: colorKey })
+    if (selectedNodes.length === 0) return
+    setNodes((nds) =>
+      nds.map((n) => {
+        if (!n.selected) return n
+        const isText = n.data?.shape === 'text'
+        const strokeColor = isText
+          ? colorKey === 'default'
+            ? 'var(--text-primary)'
+            : palette.text
+          : palette.stroke
+        return { ...n, data: { ...n.data, color: colorKey, strokeColor } }
+      })
+    )
+  }
+
   const patchNodesOrDefaults = (patch: Partial<CanvasNode['data']>) => {
     updateToolDefaults(patch as Partial<typeof toolDefaults>)
     if (selectedNodes.length === 0) return
@@ -170,14 +193,29 @@ export function PropertiesPanel() {
 
   const handleDuplicate = () => {
     if (selectedNodes.length === 0) return
-    const clones = selectedNodes.map((n) => ({
-      ...n,
-      id: createCanvasNodeId(n.data?.shape || 'node'),
-      position: { x: n.position.x + 24, y: n.position.y + 24 },
-      selected: true,
-      data: { ...n.data },
-    }))
-    setNodes((nds) => [...nds.map((n) => ({ ...n, selected: false })), ...clones])
+    const { clonedNodes, clonedEdges } = cloneSelectionWithEdges(
+      selectedNodes,
+      getEdges(),
+      { x: 24, y: 24 }
+    )
+    setNodes((nds) => [...nds.map((n) => ({ ...n, selected: false })), ...clonedNodes])
+    if (clonedEdges.length > 0) {
+      setEdges((eds) => [...eds, ...clonedEdges])
+    }
+  }
+
+  const handleFitFrame = () => {
+    if (!singleNode || singleNode.data?.shape !== 'frame') return
+    setNodes((nds) => fitFrameToEnclosedNodes(singleNode.id, nds))
+  }
+
+  const handleSelectFrameContents = () => {
+    if (!singleNode || singleNode.data?.shape !== 'frame') return
+    setNodes((nds) => {
+      const enclosed = new Set(findEnclosedNodeIds(singleNode, nds))
+      if (enclosed.size === 0) return nds
+      return nds.map((n) => ({ ...n, selected: enclosed.has(n.id) }))
+    })
   }
 
   const handleDelete = () => {
@@ -187,15 +225,27 @@ export function PropertiesPanel() {
     })
   }
 
-  const showShapeControls =
-    !onlyEdgesSelected &&
-    (selectedNodes.some((n) => n.data?.shape !== 'text' && n.data?.shape !== 'freehand') ||
-      (selectedNodes.length === 0 && activeTool !== 'text'))
+  const isFreehandOnly =
+    (selectedNodes.length > 0 && selectedNodes.every((n) => n.data?.shape === 'freehand')) ||
+    (selectedNodes.length === 0 && activeTool === 'freehand')
 
-  const showTextControls =
-    !onlyEdgesSelected &&
-    (selectedNodes.some((n) => n.data?.shape !== 'freehand') ||
-      (selectedNodes.length === 0 && activeTool !== 'freehand'))
+  const isTextOnly =
+    (selectedNodes.length > 0 && selectedNodes.every((n) => n.data?.shape === 'text')) ||
+    (selectedNodes.length === 0 && activeTool === 'text')
+
+  const isFrameOnly =
+    (selectedNodes.length > 0 && selectedNodes.every((n) => n.data?.shape === 'frame')) ||
+    (selectedNodes.length === 0 && activeTool === 'frame')
+
+  const isBasicShapesSelection =
+    selectedNodes.length > 0 &&
+    selectedNodes.every((n) =>
+      (SHAPE_KEYS as readonly string[]).includes(n.data?.shape || 'rectangle')
+    )
+
+  const showShapeControls = !onlyEdgesSelected && !isTextOnly && !isFreehandOnly
+  const showStrokeWidth = !onlyEdgesSelected && !isTextOnly
+  const showTextControls = !onlyEdgesSelected && !isFreehandOnly
 
   return (
     <div
@@ -233,6 +283,20 @@ export function PropertiesPanel() {
         {/* NODE / TOOL INSPECTOR */}
         {!onlyEdgesSelected && (
           <>
+            {/* Inline Label for single selected node */}
+            {singleNode && singleNode.data?.shape !== 'freehand' && (
+              <div>
+                <SectionLabel>Label</SectionLabel>
+                <input
+                  type="text"
+                  value={singleNode.data?.label || ''}
+                  placeholder={singleNode.data?.shape === 'frame' ? 'Container name...' : 'Component label...'}
+                  onChange={(e) => patchNodesOrDefaults({ label: e.target.value })}
+                  className="w-full h-7 px-2 rounded-lg bg-white/[0.04] border border-white/[0.08] text-xs text-text-primary placeholder:text-text-faint outline-none focus:border-accent-primary/60"
+                />
+              </div>
+            )}
+
             {/* Palette */}
             <div>
               <SectionLabel>Color</SectionLabel>
@@ -241,7 +305,7 @@ export function PropertiesPanel() {
                   <button
                     key={key}
                     type="button"
-                    onClick={() => patchNodesOrDefaults({ color: key, strokeColor: value.stroke })}
+                    onClick={() => patchColor(key)}
                     title={key}
                     className={cn(
                       'w-5 h-5 rounded-md border transition-transform',
@@ -257,6 +321,33 @@ export function PropertiesPanel() {
                 ))}
               </div>
             </div>
+
+            {showStrokeWidth && !showShapeControls && (
+              <div>
+                <SectionLabel>Stroke Width</SectionLabel>
+                <div className="flex gap-1">
+                  {[1.5, 2.5, 4].map((w) => (
+                    <button
+                      key={w}
+                      type="button"
+                      onClick={() => patchNodesOrDefaults({ strokeWidth: w })}
+                      title={`${w}px`}
+                      className={cn(
+                        'flex-1 h-7 flex items-center justify-center rounded-lg border transition-colors',
+                        currentStrokeWidth === w
+                          ? 'bg-accent-primary/15 border-accent-primary/70 text-accent-primary'
+                          : 'border-white/[0.08] text-text-secondary hover:bg-white/[0.04]'
+                      )}
+                    >
+                      <span
+                        className="block w-4 rounded-full bg-current"
+                        style={{ height: Math.max(1.5, w * 0.85) }}
+                      />
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
 
             {showShapeControls && (
               <>
@@ -356,7 +447,7 @@ export function PropertiesPanel() {
                 </div>
 
                 {/* Sloppiness + Roundness */}
-                <div className="grid grid-cols-2 gap-2">
+                <div className={cn('grid gap-2', isFrameOnly ? 'grid-cols-1' : 'grid-cols-2')}>
                   <div>
                     <SectionLabel>Sloppiness</SectionLabel>
                     <div className="flex gap-1">
@@ -379,41 +470,67 @@ export function PropertiesPanel() {
                               : 'border-white/[0.08] text-text-muted hover:text-text-primary hover:bg-white/[0.04]'
                           )}
                         >
-                          {r.label.slice(0, 3)}
+                          {isFrameOnly ? r.label : r.label.slice(0, 3)}
                         </button>
                       ))}
                     </div>
                   </div>
 
-                  <div>
-                    <SectionLabel>Edges</SectionLabel>
-                    <div className="flex gap-1">
-                      {(['sharp', 'round'] as EdgeRoundness[]).map((r) => (
-                        <button
-                          key={r}
-                          type="button"
-                          onClick={() => patchNodesOrDefaults({ roundness: r })}
-                          className={cn(
-                            'flex-1 h-7 rounded-lg border text-[10px] capitalize transition-colors',
-                            currentRoundness === r
-                              ? 'bg-accent-primary/15 border-accent-primary/70 text-accent-primary font-medium'
-                              : 'border-white/[0.08] text-text-muted hover:text-text-primary hover:bg-white/[0.04]'
-                          )}
-                        >
-                          {r}
-                        </button>
-                      ))}
+                  {!isFrameOnly && (
+                    <div>
+                      <SectionLabel>Edges</SectionLabel>
+                      <div className="flex gap-1">
+                        {(['sharp', 'round'] as EdgeRoundness[]).map((r) => (
+                          <button
+                            key={r}
+                            type="button"
+                            onClick={() => patchNodesOrDefaults({ roundness: r })}
+                            className={cn(
+                              'flex-1 h-7 rounded-lg border text-[10px] capitalize transition-colors',
+                              currentRoundness === r
+                                ? 'bg-accent-primary/15 border-accent-primary/70 text-accent-primary font-medium'
+                                : 'border-white/[0.08] text-text-muted hover:text-text-primary hover:bg-white/[0.04]'
+                            )}
+                          >
+                            {r}
+                          </button>
+                        ))}
+                      </div>
                     </div>
-                  </div>
+                  )}
                 </div>
               </>
             )}
 
-            {/* Shape switcher when editing existing shape */}
-            {singleNode &&
-              singleNode.data?.shape !== 'text' &&
-              singleNode.data?.shape !== 'freehand' &&
-              singleNode.data?.shape !== 'frame' && (
+            {/* Frame container quick actions */}
+            {singleNode?.data?.shape === 'frame' && (
+              <div>
+                <SectionLabel>Container</SectionLabel>
+                <div className="grid grid-cols-2 gap-1.5">
+                  <button
+                    type="button"
+                    onClick={handleSelectFrameContents}
+                    title="Select all nodes inside this frame"
+                    className="h-7 flex items-center justify-center gap-1 rounded-lg border border-white/[0.08] text-[10px] text-text-secondary hover:text-text-primary hover:bg-white/[0.05]"
+                  >
+                    <BoxSelect className="h-3 w-3" />
+                    <span>Select Inside</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleFitFrame}
+                    title="Resize frame tightly around contents"
+                    className="h-7 flex items-center justify-center gap-1 rounded-lg border border-white/[0.08] text-[10px] text-text-secondary hover:text-text-primary hover:bg-white/[0.05]"
+                  >
+                    <Maximize2 className="h-3 w-3" />
+                    <span>Fit Contents</span>
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {/* Shape switcher when editing existing basic shape(s) */}
+            {isBasicShapesSelection && (
                 <div>
                   <SectionLabel>Shape</SectionLabel>
                   <div className="grid grid-cols-6 gap-1">

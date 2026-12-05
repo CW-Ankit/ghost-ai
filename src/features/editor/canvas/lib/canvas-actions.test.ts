@@ -8,6 +8,7 @@ import {
 } from './rough-shape'
 import {
   alignSelectedNodes,
+  cloneSelectionWithEdges,
   distributeSelectedNodes,
   findEnclosedNodeIds,
   fitFrameToEnclosedNodes,
@@ -161,5 +162,26 @@ describe('canvas-actions layout & frame helpers', () => {
       sourceHandle: 'left-source',
       targetHandle: 'right-target',
     })
+  })
+
+  it('clones selected nodes together with internal edges and remaps endpoints', () => {
+    const a = makeNode('a', 10, 20)
+    const b = makeNode('b', 210, 20)
+    const c = makeNode('c', 410, 20)
+    const internalEdge: CanvasEdge = { id: 'e-ab', source: 'a', target: 'b', data: { label: 'RPC' } }
+    const externalEdge: CanvasEdge = { id: 'e-bc', source: 'b', target: 'c', data: { label: 'SQL' } }
+
+    const { clonedNodes, clonedEdges } = cloneSelectionWithEdges(
+      [a, b],
+      [internalEdge, externalEdge],
+      { x: 30, y: 40 }
+    )
+    expect(clonedNodes).toHaveLength(2)
+    expect(clonedNodes[0].id).not.toBe('a')
+    expect(clonedNodes[0].position).toEqual({ x: 40, y: 60 })
+    expect(clonedEdges).toHaveLength(1)
+    expect(clonedEdges[0].source).toBe(clonedNodes[0].id)
+    expect(clonedEdges[0].target).toBe(clonedNodes[1].id)
+    expect(clonedEdges[0].data).toEqual({ label: 'RPC' })
   })
 })
