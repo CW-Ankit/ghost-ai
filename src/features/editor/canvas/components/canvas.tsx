@@ -191,6 +191,24 @@ function CanvasInner({ projectId }: { projectId: string }) {
   const history = useHistory()
   const updateMyPresence = useUpdateMyPresence()
 
+  // ——— Export visibility override (ensures culled off-screen nodes mount before capture) ———
+  const [isExporting, setIsExporting] = useState(false)
+
+  useEffect(() => {
+    const onPrepare = (event: Event) => {
+      const detail = (event as CustomEvent<{ setNodes?: (nds: CanvasNodeType[]) => void }>).detail
+      detail?.setNodes?.(getNodes())
+      setIsExporting(true)
+    }
+    const onDone = () => setIsExporting(false)
+    window.addEventListener('ghost:export-prepare', onPrepare)
+    window.addEventListener('ghost:export-done', onDone)
+    return () => {
+      window.removeEventListener('ghost:export-prepare', onPrepare)
+      window.removeEventListener('ghost:export-done', onDone)
+    }
+  }, [getNodes])
+
   // ——— Spacebar temporary pan (Excalidraw-style) ———
   const [isSpacePanning, setIsSpacePanning] = useState(false)
 
@@ -1244,7 +1262,7 @@ function CanvasInner({ projectId }: { projectId: string }) {
         panOnScroll={true}
         panOnDrag={isReadOnly || effectiveTool === 'hand' ? true : [1, 2]}
         deleteKeyCode={isReadOnly ? null : ['Backspace', 'Delete']}
-        onlyRenderVisibleElements={true}
+        onlyRenderVisibleElements={!isExporting}
         minZoom={0.05}
         maxZoom={2}
         nodeTypes={nodeTypes}
@@ -1292,6 +1310,7 @@ function CanvasInner({ projectId }: { projectId: string }) {
         canUndo={canUndo}
         canRedo={canRedo}
         isReadOnly={isReadOnly}
+        projectName={projectDoc?.name}
       />
 
       {/* Top-center Excalidraw tool dock */}
