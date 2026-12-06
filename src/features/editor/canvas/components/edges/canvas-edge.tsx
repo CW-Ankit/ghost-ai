@@ -210,7 +210,7 @@ function CanvasEdgeComponent({
       {/* Visible edge path */}
       <path
         id={id}
-        className="transition-[stroke,stroke-opacity,stroke-width] duration-150"
+        className="transition-[stroke,stroke-opacity,stroke-width] duration-150 cursor-pointer"
         d={edgePath}
         fill="none"
         stroke={finalColor}
@@ -219,6 +219,7 @@ function CanvasEdgeComponent({
         strokeOpacity={selected || isHovered ? 1 : 0.78}
         markerEnd={showEndMarker ? `url(#${markerEndId})` : undefined}
         markerStart={showStartMarker ? `url(#${markerStartId})` : undefined}
+        onDoubleClick={isReadOnly ? undefined : handleDoubleClick}
       >
         {isAnimated && (
           <animate
@@ -231,14 +232,14 @@ function CanvasEdgeComponent({
         )}
       </path>
 
-      {/* Transparent wider hit path with explicit stroke pointer-events */}
+      {/* Transparent wider hit path with explicit CSS stroke pointer-events */}
       <path
         d={edgePath}
         fill="none"
         stroke="transparent"
-        strokeWidth={16}
-        pointerEvents="stroke"
-        className="cursor-pointer"
+        strokeWidth={20}
+        style={{ pointerEvents: 'stroke' }}
+        className="react-flow__edge-interaction cursor-pointer"
         onMouseEnter={() => setIsHovered(true)}
         onMouseLeave={() => setIsHovered(false)}
         onDoubleClick={isReadOnly ? undefined : handleDoubleClick}

@@ -1118,6 +1118,14 @@ function CanvasInner({ projectId }: { projectId: string }) {
     [isReadOnly, activeTool, deleteElements]
   )
 
+  const handleEdgeDoubleClick = useCallback(
+    (_: React.MouseEvent, edge: CanvasEdgeType) => {
+      if (isReadOnly) return
+      window.dispatchEvent(new CustomEvent('ghost:edit-edge-label', { detail: { edgeId: edge.id } }))
+    },
+    [isReadOnly]
+  )
+
   // Deletion handler for the context menu (deletes from shared storage)
   const handleDeleteSelection = useCallback(
     (nodeIds: string[], edgeIds: string[]) => {
@@ -1367,14 +1375,23 @@ function CanvasInner({ projectId }: { projectId: string }) {
     isReadOnly,
   ])
 
-  // Locked nodes can neither be dragged nor deleted (memoized so the mapping
-  // only runs when the shared node list actually changes)
+  const effectiveTool = isSpacePanning ? 'hand' : activeTool
+
+  // Locked nodes can neither be dragged nor deleted; unlocked nodes explicitly
+  // restore draggable/deletable state so unlocking immediately re-enables dragging
+  // even if false flags were reconciled into React Flow's store while locked.
   const interactiveNodes = useMemo(
     () =>
       (nodes ?? []).map((node) =>
-        node.data.locked ? { ...node, draggable: false, deletable: false } : node
+        node.data.locked
+          ? { ...node, draggable: false, deletable: false }
+          : {
+              ...node,
+              draggable: !isReadOnly && effectiveTool === 'select',
+              deletable: !isReadOnly,
+            }
       ),
-    [nodes]
+    [nodes, isReadOnly, effectiveTool]
   )
 
   if (!nodes || !edges) {
@@ -1387,8 +1404,6 @@ function CanvasInner({ projectId }: { projectId: string }) {
       </div>
     )
   }
-
-  const effectiveTool = isSpacePanning ? 'hand' : activeTool
 
   // Determine fallback native cursor based on active tool (used when custom cursor is inactive)
   const cursorClass =
@@ -1433,6 +1448,7 @@ function CanvasInner({ projectId }: { projectId: string }) {
         onDelete={isReadOnly ? undefined : onDelete}
         onNodeClick={handleNodeClick}
         onEdgeClick={handleEdgeClick}
+        onEdgeDoubleClick={handleEdgeDoubleClick}
         onNodeDragStart={isReadOnly ? undefined : handleNodeDragStart}
         onNodeDrag={isReadOnly ? undefined : handleNodeDrag}
         onNodeDragStop={isReadOnly ? undefined : handleNodeDragStop}
