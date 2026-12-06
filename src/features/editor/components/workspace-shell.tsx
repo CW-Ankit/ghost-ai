@@ -1,6 +1,6 @@
 'use client'
 
-import React, { useState, useEffect, useCallback, useMemo } from 'react'
+import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react'
 import { useParams, useRouter } from 'next/navigation'
 import Link from 'next/link'
 import {
@@ -113,6 +113,11 @@ function WorkspaceShellInner({ children }: WorkspaceShellProps) {
 
   const setPresence = useMutation(api.presence.setPresence)
   const clearPresence = useMutation(api.presence.clearPresence)
+  const renameProject = useMutation(api.projects.rename)
+
+  const [isRenamingTitle, setIsRenamingTitle] = useState(false)
+  const [titleDraft, setTitleDraft] = useState('')
+  const titleInputRef = useRef<HTMLInputElement>(null)
 
   // Presence rows expire after a 60s activity window, so re-assert presence
   // on an interval to keep collaborators visible while they stay on the page.
@@ -251,6 +256,35 @@ function WorkspaceShellInner({ children }: WorkspaceShellProps) {
   )
 
   const isReadOnly = Boolean(project?.isReadOnly)
+  const canRenameTitle = Boolean(
+    project?._id && !isReadOnly && (project.canManage || project.role === 'owner')
+  )
+
+  useEffect(() => {
+    if (isRenamingTitle && titleInputRef.current) {
+      titleInputRef.current.focus()
+      titleInputRef.current.select()
+    }
+  }, [isRenamingTitle])
+
+  const startTitleRename = () => {
+    if (!canRenameTitle || !project?.name) return
+    setTitleDraft(project.name)
+    setIsRenamingTitle(true)
+  }
+
+  const commitTitleRename = async () => {
+    setIsRenamingTitle(false)
+    if (!project?._id) return
+    const trimmed = titleDraft.trim()
+    if (!trimmed || trimmed === project.name) return
+    try {
+      await renameProject({ projectId: project._id, name: trimmed })
+    } catch (err) {
+      console.error('Failed to rename project:', err)
+      toast.error('Could not rename canvas')
+    }
+  }
 
   const workspaceQuickActions: QuickActionItem[] = useMemo(
     () => [
@@ -372,9 +406,36 @@ function WorkspaceShellInner({ children }: WorkspaceShellProps) {
 
           <span className="text-text-muted/40 text-xs select-none hidden sm:inline">/</span>
 
-          <h1 className="text-sm font-semibold font-heading text-text-primary truncate min-w-0 max-w-[140px] sm:max-w-[220px] md:max-w-xs">
-            {project?.name || 'Loading...'}
-          </h1>
+          {isRenamingTitle ? (
+            <input
+              ref={titleInputRef}
+              value={titleDraft}
+              onChange={(e) => setTitleDraft(e.target.value)}
+              onBlur={() => void commitTitleRename()}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') {
+                  e.preventDefault()
+                  void commitTitleRename()
+                } else if (e.key === 'Escape') {
+                  e.preventDefault()
+                  setIsRenamingTitle(false)
+                }
+              }}
+              aria-label="Canvas title"
+              className="text-sm font-semibold font-heading text-text-primary bg-white/[0.06] border border-accent-primary/50 rounded-lg px-2 py-0.5 outline-none min-w-[120px] max-w-[220px] md:max-w-xs"
+            />
+          ) : (
+            <h1
+              onDoubleClick={canRenameTitle ? startTitleRename : undefined}
+              title={canRenameTitle ? 'Double-click to rename' : project?.name}
+              className={cn(
+                'text-sm font-semibold font-heading text-text-primary truncate min-w-0 max-w-[140px] sm:max-w-[220px] md:max-w-xs',
+                canRenameTitle && 'cursor-text hover:text-accent-primary transition-colors'
+              )}
+            >
+              {project?.name || 'Loading...'}
+            </h1>
+          )}
 
           {isReadOnly && (
             <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-[11px] font-medium bg-white/[0.06] text-accent-primary shrink-0">

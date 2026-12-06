@@ -55,14 +55,14 @@ export function ShortcutsDialog() {
 
   return (
     <Dialog open={showShortcuts} onOpenChange={setShowShortcuts}>
-      <DialogContent className="max-w-lg bg-[#0d1117] border-white/[0.09] text-text-primary">
-        <DialogHeader>
+      <DialogContent className="max-w-lg max-h-[85vh] flex flex-col overflow-hidden bg-[#0d1117] border-white/[0.09] text-text-primary">
+        <DialogHeader className="shrink-0">
           <DialogTitle className="text-base font-heading">Canvas Shortcuts</DialogTitle>
           <DialogDescription className="text-xs text-text-muted">
             Excalidraw-compatible shortcuts for fast system diagramming.
           </DialogDescription>
         </DialogHeader>
-        <div className="grid sm:grid-cols-2 gap-4 pt-2">
+        <div className="grid sm:grid-cols-2 gap-4 pt-2 overflow-y-auto pr-1 min-h-0">
           {SHORTCUT_GROUPS.map((group) => (
             <div key={group.title} className="space-y-2">
               <h3 className="text-[11px] font-semibold uppercase tracking-wider text-text-muted">

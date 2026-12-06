@@ -1439,9 +1439,11 @@ function CanvasInner({ projectId }: { projectId: string }) {
         onNodeContextMenu={handleNodeContextMenu}
         onEdgeContextMenu={handleEdgeContextMenu}
         nodesDraggable={!isReadOnly && effectiveTool === 'select'}
-        nodesConnectable={!isReadOnly && (effectiveTool === 'select' || effectiveTool === 'arrow')}
+        nodesConnectable={!isReadOnly && activeTool === 'arrow'}
         elementsSelectable={effectiveTool === 'select'}
         selectionOnDrag={!isReadOnly && effectiveTool === 'select'}
+        zoomOnDoubleClick={false}
+        proOptions={{ hideAttribution: true }}
         panOnScroll={true}
         panOnDrag={isReadOnly || effectiveTool === 'hand' ? true : [1, 2]}
         deleteKeyCode={isReadOnly ? null : ['Backspace', 'Delete']}
@@ -1469,13 +1471,15 @@ function CanvasInner({ projectId }: { projectId: string }) {
           <MiniMap
             pannable
             zoomable
-            className="!bg-[#0d1117]/95 border border-white/[0.09] rounded-xl overflow-hidden shadow-2xl !bottom-4 !right-4"
+            className="!bg-[#0d1117]/95 border border-white/[0.09] rounded-xl overflow-hidden shadow-2xl !bottom-12 !right-4"
             style={{ backgroundColor: '#0d1117' }}
             bgColor="#0d1117"
             maskColor="rgba(5, 8, 12, 0.78)"
             maskStrokeColor="rgba(0, 200, 212, 0.4)"
             maskStrokeWidth={1}
-            nodeColor="var(--accent-primary)"
+            nodeColor={(n) =>
+              n.data?.shape === 'frame' ? 'rgba(0, 200, 212, 0.14)' : 'var(--accent-primary)'
+            }
             nodeStrokeColor="rgba(255, 255, 255, 0.16)"
           />
         )}

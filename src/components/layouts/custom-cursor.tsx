@@ -234,13 +234,20 @@ function isTextInputElement(el: Element | null): boolean {
 }
 
 function getResizeAngle(resizeEl: Element): number {
-  const cls = resizeEl.className || ''
-  if (typeof cls === 'string') {
-    if (cls.includes('top-left') || cls.includes('bottom-right')) return 45
-    if (cls.includes('top-right') || cls.includes('bottom-left')) return -45
-    if (cls.includes('top') || cls.includes('bottom')) return 90
-    if (cls.includes('left') || cls.includes('right')) return 0
-  }
+  const list = resizeEl.classList
+  const hasTop = list.contains('top')
+  const hasBottom = list.contains('bottom')
+  const hasLeft = list.contains('left')
+  const hasRight = list.contains('right')
+
+  if ((hasTop && hasLeft) || (hasBottom && hasRight)) return 45
+  if ((hasTop && hasRight) || (hasBottom && hasLeft)) return -45
+  if (hasTop || hasBottom) return 90
+  if (hasLeft || hasRight) return 0
+
+  const cls = typeof resizeEl.className === 'string' ? resizeEl.className : ''
+  if (cls.includes('top-left') || cls.includes('bottom-right')) return 45
+  if (cls.includes('top-right') || cls.includes('bottom-left')) return -45
   return 45
 }
 

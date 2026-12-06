@@ -15,6 +15,7 @@ import {
 } from '@/lib/canvas/types'
 import { cn } from '@/lib/utils'
 import { useCanvasContext } from '../../context/canvas-context'
+import { useCanvasTool } from '../../context/canvas-tool-context'
 import { buildRoughShapePaths, hashNodeSeed } from '../../lib/rough-shape'
 import { consumeNodeAutoEdit } from '../../lib/canvas-helpers'
 
@@ -104,10 +105,7 @@ function RoughNodeShape({
       width={width}
       height={height}
       viewBox={`0 0 ${width} ${height}`}
-      className={cn(
-        'w-full h-full overflow-visible transition-filter duration-150',
-        selected && 'drop-shadow-[0_0_12px_rgba(0,200,212,0.22)]'
-      )}
+      className="w-full h-full overflow-visible"
     >
       {paths.map((p, idx) => (
         <path
@@ -124,12 +122,13 @@ function RoughNodeShape({
   )
 }
 
-const HANDLE_CLASS =
-  '!w-2.5 !h-2.5 !bg-[#0d1117] !border-2 !border-text-secondary hover:!border-accent-primary hover:!scale-125 opacity-0 group-hover:opacity-100 transition-all duration-150'
+const HANDLE_BASE_CLASS =
+  '!w-2.5 !h-2.5 !bg-[#0d1117] !border-2 !border-text-secondary hover:!border-accent-primary hover:!scale-125 transition-all duration-150'
 
 function CanvasNodeComponent({ id, data, selected, width, height }: NodeProps<CanvasNodeType>) {
   const { setNodes } = useReactFlow<CanvasNodeType>()
   const { isReadOnly } = useCanvasContext()
+  const { activeTool } = useCanvasTool()
   const [isEditing, setIsEditing] = useState(false)
   const [shiftHeld, setShiftHeld] = useState(false)
   const [text, setText] = useState(data.label)
@@ -230,6 +229,13 @@ function CanvasNodeComponent({ id, data, selected, width, height }: NodeProps<Ca
   }
 
   const paddingClass = getShapeContentPadding(shape)
+  const showConnectHandles = !isReadOnly && !locked && activeTool === 'arrow'
+  const handleClass = cn(
+    HANDLE_BASE_CLASS,
+    showConnectHandles
+      ? 'opacity-0 group-hover:opacity-100 pointer-events-auto'
+      : 'opacity-0 pointer-events-none'
+  )
 
   return (
     <div
@@ -242,8 +248,8 @@ function CanvasNodeComponent({ id, data, selected, width, height }: NodeProps<Ca
           className={cn(
             'absolute -top-3 -right-2 px-1.5 py-0.5 rounded-md text-[9px] font-semibold tracking-wider uppercase select-none shadow-md z-30 pointer-events-none transition-all duration-300 animate-in fade-in zoom-in-90',
             data.diff === 'added'
-              ? 'bg-accent-primary-dim text-accent-primary border border-accent-primary/60 shadow-[0_0_12px_rgba(0,200,212,0.3)]'
-              : 'bg-accent-ai-dim text-accent-ai-text border border-accent-ai/60 shadow-[0_0_12px_rgba(100,87,249,0.3)]'
+              ? 'bg-accent-primary-dim text-accent-primary border border-accent-primary/60'
+              : 'bg-accent-ai-dim text-accent-ai-text border border-accent-ai/60'
           )}
         >
           {data.diff === 'added' ? '+ New' : 'Updated'}
@@ -265,57 +271,57 @@ function CanvasNodeComponent({ id, data, selected, width, height }: NodeProps<Ca
         id="top-target"
         type="target"
         position={Position.Top}
-        isConnectable={!isReadOnly && !locked}
-        className={HANDLE_CLASS}
+        isConnectable={showConnectHandles}
+        className={handleClass}
       />
       <Handle
         id="top-source"
         type="source"
         position={Position.Top}
-        isConnectable={!isReadOnly && !locked}
-        className={HANDLE_CLASS}
+        isConnectable={showConnectHandles}
+        className={handleClass}
       />
       <Handle
         id="right-target"
         type="target"
         position={Position.Right}
-        isConnectable={!isReadOnly && !locked}
-        className={HANDLE_CLASS}
+        isConnectable={showConnectHandles}
+        className={handleClass}
       />
       <Handle
         id="right-source"
         type="source"
         position={Position.Right}
-        isConnectable={!isReadOnly && !locked}
-        className={HANDLE_CLASS}
+        isConnectable={showConnectHandles}
+        className={handleClass}
       />
       <Handle
         id="bottom-target"
         type="target"
         position={Position.Bottom}
-        isConnectable={!isReadOnly && !locked}
-        className={HANDLE_CLASS}
+        isConnectable={showConnectHandles}
+        className={handleClass}
       />
       <Handle
         id="bottom-source"
         type="source"
         position={Position.Bottom}
-        isConnectable={!isReadOnly && !locked}
-        className={HANDLE_CLASS}
+        isConnectable={showConnectHandles}
+        className={handleClass}
       />
       <Handle
         id="left-target"
         type="target"
         position={Position.Left}
-        isConnectable={!isReadOnly && !locked}
-        className={HANDLE_CLASS}
+        isConnectable={showConnectHandles}
+        className={handleClass}
       />
       <Handle
         id="left-source"
         type="source"
         position={Position.Left}
-        isConnectable={!isReadOnly && !locked}
-        className={HANDLE_CLASS}
+        isConnectable={showConnectHandles}
+        className={handleClass}
       />
 
       <div
