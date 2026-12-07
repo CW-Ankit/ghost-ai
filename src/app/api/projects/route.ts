@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server'
 import { api } from '@/convex/_generated/api'
 import { getAuthenticatedConvex, handleApiError, parseJsonBody } from '@/lib/server/api-auth'
+import { createRoomId } from '@/lib/utils'
 
 export async function GET() {
   const authResult = await getAuthenticatedConvex()
@@ -44,7 +45,7 @@ export async function POST(request: Request) {
   const resolvedRoomId =
     typeof roomId === 'string' && roomId.trim().length > 0
       ? roomId.trim()
-      : `room-${crypto.randomUUID()}`
+      : createRoomId(typeof name === 'string' ? name : undefined)
 
   try {
     const projectId = await authResult.ctx.convex.mutation(api.projects.create, {

@@ -22,6 +22,10 @@ Update this file whenever the current phase, active feature, or implementation s
 
 ## Completed
 
+- [x] Unified Dashboard Project Collection & Room Creation (`refactor/deepen-room-flow-storage`, Candidate #6):
+  - Added `sortProjects`, `selectProjectCollection`, and `ProjectSortOrder` in `src/lib/search/search-engine.ts`, replacing divergent filtering/sorting in `ProjectDashboard` and `ProjectSidebar` so both support inline search operators (`status:`, `tag:`, `#`, `pinned:`) and consistent sorting.
+  - Added `createRoomId` in `src/lib/utils.ts`, unifying client project creation (`src/hooks/use-project-actions.ts`) and `POST /api/projects` (`src/app/api/projects/route.ts`) onto canonical `room-*` IDs, with unit tests in `src/lib/search/search-engine.test.ts`.
+
 - [x] Collapsed Canvas Command & Shortcut Dispatch (`refactor/deepen-room-flow-storage`, Candidate #4):
   - Created headless `src/features/editor/canvas/lib/canvas-commands.ts` owning `CanvasStoreAdapter`, `buildStyledCanvasNode`, `duplicateSelection`, `deleteUnlockedSelection`, `selectAllElements`, `clearSelection`, `reorderSelectionLayer`, `fitFrameSelection`, `selectFrameContents`, `nudgeSelection`, typed label-edit helpers (`requestEditNodeLabel`/`subscribeEditNodeLabel`, `requestEditEdgeLabel`/`subscribeEditEdgeLabel`), and unified `dispatchCanvasShortcut`.
   - Fixed duplicated-edge deselection inconsistency in `properties-panel.tsx`, fixed locked-node deletion guard in `properties-panel.tsx`, eliminated the `Escape` listener race between `canvas-tool-context.tsx` and `canvas.tsx`, and deleted shallow `src/features/editor/canvas/hooks/use-keyboard-shortcuts.ts`.

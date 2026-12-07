@@ -29,6 +29,7 @@ export interface SearchableProject {
   status: 'DRAFT' | 'REVIEW' | 'ARCHIVED' | string
   tags?: string[]
   isPinned?: boolean
+  createdAt?: number
   updatedAt: number
   nodeCount?: number
   edgeCount?: number
@@ -529,6 +530,55 @@ export function searchQuickActions(
   }
 
   return results.sort((a, b) => b.score - a.score)
+}
+
+export type ProjectSortOrder = 'recent' | 'oldest' | 'name-asc' | 'name-desc'
+
+export function sortProjects<T extends SearchableProject>(
+  projects: readonly T[],
+  sortBy: ProjectSortOrder | string,
+  pinFirst = true
+): T[] {
+  return [...projects].sort((a, b) => {
+    if (pinFirst) {
+      const pinDiff = Number(Boolean(b.isPinned)) - Number(Boolean(a.isPinned))
+      if (pinDiff !== 0) return pinDiff
+    }
+    switch (sortBy) {
+      case 'name-asc':
+        return a.name.localeCompare(b.name)
+      case 'name-desc':
+        return b.name.localeCompare(a.name)
+      case 'oldest':
+        return (a.createdAt ?? a.updatedAt ?? 0) - (b.createdAt ?? b.updatedAt ?? 0)
+      case 'recent':
+      default:
+        return (b.updatedAt || 0) - (a.updatedAt || 0)
+    }
+  })
+}
+
+/**
+ * Shared project collection selector for dashboard views and sidebars:
+ * applies optional tag filtering, inline search operators (`status:`, `tag:`,
+ * `pinned:`, `#`), and deterministic sort ordering.
+ */
+export function selectProjectCollection<T extends SearchableProject>(
+  projects: readonly T[],
+  options: {
+    searchQuery?: string
+    sortBy?: ProjectSortOrder | string
+    activeTag?: string | null
+    pinFirst?: boolean
+  } = {}
+): T[] {
+  const { searchQuery = '', sortBy = 'recent', activeTag = null, pinFirst = true } = options
+  const byTag = activeTag ? projects.filter((p) => p.tags && p.tags.includes(activeTag)) : [...projects]
+  if (!searchQuery.trim()) {
+    return sortProjects(byTag, sortBy, pinFirst)
+  }
+  const parsed = parseSearchQuery(searchQuery)
+  return searchProjects(byTag, parsed).map((r) => r.project as T)
 }
 
 export function extractTopTags(projects: SearchableProject[], limit = 6): string[] {

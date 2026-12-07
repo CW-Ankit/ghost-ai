@@ -17,7 +17,7 @@ import { Input } from '@/components/ui/input'
 import { ShareDialog } from './share-dialog'
 import { useProjectActions } from '@/hooks/use-project-actions'
 import type { CanvasTemplate } from '@/lib/templates'
-import { cn } from '@/lib/utils'
+import { cn, slugifyRoomName } from '@/lib/utils'
 import { FolderPlus, LayoutTemplate, Pencil, Trash2 } from 'lucide-react'
 
 // Let's redefine it to take the hook state as props
@@ -38,7 +38,6 @@ export function ProjectDialogsComponent({ state }: ProjectDialogsProps) {
     handleCreateProject,
     handleRenameProject,
     handleDeleteProject,
-    slugify,
   } = state
 
   const dbTemplates = useQuery(api.templates.list, activeDialog === 'create' ? {} : 'skip')
@@ -158,7 +157,7 @@ export function ProjectDialogsComponent({ state }: ProjectDialogsProps) {
               </label>
               <div className="flex items-center gap-2 px-3.5 py-2.5 rounded-xl bg-white/[0.04] border border-white/[0.07] text-text-secondary font-mono text-xs truncate">
                 <span className="text-text-muted shrink-0">ghost.ai/</span>
-                <span className="truncate">{slugify(resolvedName) || 'your-project'}-XXXXX</span>
+                <span className="truncate">room-{slugifyRoomName(resolvedName) || 'your-project'}-XXXXX</span>
               </div>
             </div>
           </div>

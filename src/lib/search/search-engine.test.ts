@@ -9,8 +9,10 @@ import {
   searchProjects,
   searchQuickActions,
   searchTemplates,
+  selectProjectCollection,
   type SearchableProject,
 } from './search-engine'
+import { createRoomId } from '@/lib/utils'
 import { validateTemplatePayload, type CanvasTemplate } from '@/lib/templates'
 import type { CanvasEdge, CanvasNode } from '@/lib/canvas/types'
 
@@ -141,5 +143,28 @@ describe('Frontend Search Engine', () => {
     expect(actionHits).toHaveLength(1)
 
     expect(extractTopTags(SAMPLE_PROJECTS)).toEqual(['kafka', 'llm', 'payments', 'rag'])
+  })
+
+  it('selects and sorts project collections consistently with pinned-first and operator filtering', () => {
+    const sorted = selectProjectCollection(SAMPLE_PROJECTS, { sortBy: 'name-asc', pinFirst: true })
+    // p1 is pinned so it stays first even though 'AI Agent Pipeline' sorts alphabetically earlier
+    expect(sorted.map((p) => p._id)).toEqual(['p1', 'p2'])
+
+    const unpinnedOrder = selectProjectCollection(SAMPLE_PROJECTS, {
+      sortBy: 'name-asc',
+      pinFirst: false,
+    })
+    expect(unpinnedOrder.map((p) => p._id)).toEqual(['p2', 'p1'])
+
+    const byTagAndOperator = selectProjectCollection(SAMPLE_PROJECTS, {
+      searchQuery: 'status:draft #rag',
+      sortBy: 'recent',
+    })
+    expect(byTagAndOperator.map((p) => p._id)).toEqual(['p2'])
+  })
+
+  it('generates canonical room-prefixed URL-safe roomIds', () => {
+    expect(createRoomId('Payment Gateway v2!')).toMatch(/^room-payment-gateway-v2-[a-z0-9-]+$/)
+    expect(createRoomId()).toMatch(/^room-[a-z0-9-]+$/)
   })
 })

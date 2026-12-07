@@ -35,7 +35,11 @@ import { useQuery } from 'convex/react'
 import { api } from '@/convex/_generated/api'
 import { useProjectActions } from '@/hooks/use-project-actions'
 import { Doc } from '@/convex/_generated/dataModel'
-import { parseSearchQuery, searchProjects, type SearchableProject } from '@/lib/search/search-engine'
+import {
+  selectProjectCollection,
+  type ProjectSortOrder,
+  type SearchableProject,
+} from '@/lib/search/search-engine'
 import { EmptyStateIllustration } from '@/components/layouts/empty-state-illustration'
 
 type ProjectWithMeta = Doc<'projects'> & {
@@ -44,7 +48,7 @@ type ProjectWithMeta = Doc<'projects'> & {
   activeUsers?: number
 }
 
-type SortOption = 'recent' | 'oldest' | 'name-asc' | 'name-desc'
+type SortOption = ProjectSortOrder
 
 const SORT_ITEMS: Array<{ value: SortOption; label: string }> = [
   { value: 'recent', label: 'Recent' },
@@ -464,7 +468,6 @@ export function ProjectDashboard({
   const [selectedProjects, setSelectedProjects] = useState<string[]>([])
   const [activeTag, setActiveTag] = useState<string | null>(null)
   const [activeTab, setActiveTab] = useState<'my-projects' | 'shared'>('my-projects')
-  const parsedSearch = useMemo(() => parseSearchQuery(searchQuery), [searchQuery])
 
   // Bulk selections only make sense within the current tab and filter, so
   // drop them whenever the tab or the search query changes (state adjustment
@@ -515,32 +518,13 @@ export function ProjectDashboard({
   const allProjects = [...myProjects, ...sharedProjects]
   const allTags = Array.from(new Set(allProjects.flatMap((p) => p.tags || []))).sort()
 
-  const sortProjects = (list: ProjectWithMeta[]) => {
-    return [...list].sort((a, b) => {
-      // Pinned projects always float to the top within every sort mode.
-      const pinDiff = Number(Boolean(b.isPinned)) - Number(Boolean(a.isPinned))
-      if (pinDiff !== 0) return pinDiff
-      switch (sortBy) {
-        case 'name-asc':
-          return a.name.localeCompare(b.name)
-        case 'name-desc':
-          return b.name.localeCompare(a.name)
-        case 'oldest':
-          return (a.createdAt || 0) - (b.createdAt || 0)
-        case 'recent':
-        default:
-          return (b.updatedAt || 0) - (a.updatedAt || 0)
-      }
-    })
-  }
-
-  const filterList = (list: ProjectWithMeta[]) => {
-    const byTag = activeTag ? list.filter((p) => p.tags && p.tags.includes(activeTag)) : list
-    if (!searchQuery.trim()) return sortProjects(byTag)
-    return searchProjects(byTag as SearchableProject[], parsedSearch).map(
-      (r) => r.project as ProjectWithMeta
-    )
-  }
+  const filterList = (list: ProjectWithMeta[]) =>
+    selectProjectCollection(list as Array<ProjectWithMeta & SearchableProject>, {
+      searchQuery,
+      sortBy,
+      activeTag,
+      pinFirst: true,
+    }) as ProjectWithMeta[]
 
   const filteredProjects = filterList(allProjects)
   const recentProjects = [...filteredProjects]

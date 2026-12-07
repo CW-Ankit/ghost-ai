@@ -6,6 +6,7 @@ import { useMutation } from 'convex/react'
 import { api } from '@/convex/_generated/api'
 import { Id } from '@/convex/_generated/dataModel'
 import { toast } from 'sonner'
+import { createRoomId } from '@/lib/utils'
 
 export type ProjectDialogType = 'create' | 'rename' | 'delete' | 'share' | null
 
@@ -85,18 +86,6 @@ export function useProjectActions() {
     setSelectedTemplateSlug('')
   }
 
-  const slugify = (text: string) => {
-    return text
-      .toLowerCase()
-      .trim()
-      .replace(/[^a-z0-9]+/g, '-')
-      .replace(/^-+|-+$/g, '')
-  }
-
-  const generateShortId = () => {
-    return Math.random().toString(36).substring(2, 7)
-  }
-
   const handleCreateProject = async (
     name: string,
     options?: { templateSlug?: string; description?: string }
@@ -105,9 +94,7 @@ export function useProjectActions() {
       setIsLoading(true)
       const effectiveSlug = options?.templateSlug ?? (selectedTemplateSlug || undefined)
       const effectiveName = name.trim() || 'Untitled Project'
-      const slug = slugify(effectiveName) || 'blueprint'
-      const suffix = generateShortId()
-      const roomId = `${slug}-${suffix}`
+      const roomId = createRoomId(effectiveName)
 
       await createProject({
         name: effectiveName,
@@ -245,7 +232,5 @@ export function useProjectActions() {
     handleBulkUpdateStatus,
     handleBulkDelete,
     handleUpdateStatus,
-    slugify,
-    generateShortId,
   }
 }

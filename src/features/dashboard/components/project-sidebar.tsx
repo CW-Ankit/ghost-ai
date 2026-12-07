@@ -18,6 +18,10 @@ import { AnchoredPopup } from '@/components/ui/anchored-popup'
 import { GhostScrollArea } from '@/components/ui/ghost-scroll-area'
 import { ClientOnly } from '@/components/ui/client-only'
 import { cn } from '@/lib/utils'
+import {
+  selectProjectCollection,
+  type SearchableProject,
+} from '@/lib/search/search-engine'
 import { useProjectActions } from '@/hooks/use-project-actions'
 import { Doc } from '@/convex/_generated/dataModel'
 import { useQuery } from 'convex/react'
@@ -72,34 +76,22 @@ export function ProjectSidebar({
 
   const projects = useQuery(api.projects.list)
 
-  const filterAndSortProjects = (projectList: ProjectWithMeta[]) => {
-    const filtered = projectList.filter((p) =>
-      p.name.toLowerCase().includes(searchQuery.toLowerCase())
-    )
-
-    return filtered.sort((a, b) => {
-      switch (sortBy) {
-        case 'name-asc':
-          return a.name.localeCompare(b.name)
-        case 'name-desc':
-          return b.name.localeCompare(a.name)
-        case 'recent':
-          return (b.updatedAt || 0) - (a.updatedAt || 0)
-        case 'oldest':
-          return (a.createdAt || 0) - (b.createdAt || 0)
-        default:
-          return 0
-      }
-    })
-  }
-
   const allProjects = projects ? ([...projects.owned, ...projects.shared] as ProjectWithMeta[]) : []
-  const pinnedProjects = filterAndSortProjects(allProjects).filter((p) => p.isPinned)
+  const pinnedProjects = selectProjectCollection(
+    allProjects as Array<ProjectWithMeta & SearchableProject>,
+    { searchQuery, sortBy, pinFirst: false }
+  ).filter((p) => p.isPinned)
   const primaryProjects = projects
-    ? filterAndSortProjects(projects.owned as ProjectWithMeta[]).filter((p) => !p.isPinned)
+    ? selectProjectCollection(
+        projects.owned as Array<ProjectWithMeta & SearchableProject>,
+        { searchQuery, sortBy, pinFirst: false }
+      ).filter((p) => !p.isPinned)
     : []
   const sharedProjects = projects
-    ? filterAndSortProjects(projects.shared as ProjectWithMeta[]).filter((p) => !p.isPinned)
+    ? selectProjectCollection(
+        projects.shared as Array<ProjectWithMeta & SearchableProject>,
+        { searchQuery, sortBy, pinFirst: false }
+      ).filter((p) => !p.isPinned)
     : []
 
   const isOrgMode = Boolean(projects?.activeOrgId)
