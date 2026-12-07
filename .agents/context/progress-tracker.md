@@ -22,6 +22,12 @@ Update this file whenever the current phase, active feature, or implementation s
 
 ## Completed
 
+- [x] Consolidated Server Gatekeeper & Route Preconditions (`refactor/deepen-room-flow-storage`, Candidate #2):
+  - Deleted dead `src/lib/server/convex.ts`; unified Clerk claim extraction (`extractClerkClaims`, supporting both standard `org_id`/`org_role` and Clerk v2 compact `o.id`/`o.rol`) across `src/lib/server/api-auth.ts`, `src/lib/server/project-access.ts`, and `src/app/api/liveblocks-auth/route.ts`.
+  - Consolidated duplicated route preconditions into `resolveWritableRoomProject` and `requireWritableProject` in `src/lib/server/project-access.ts` across `api/ai/design`, `api/ai/spec`, `api/canvas/save`, and `api/specs/upload`, and eliminated the redundant `projects.getById` round-trip in `api/projects/[projectId]/specs/[specId]/download`.
+  - Made `getCurrentUserIdentity` and `checkProjectAccess` adapter-injectable and replaced mock-literal tests in `src/lib/server/project-access.test.ts` and `src/app/api/liveblocks-auth/route.test.ts` with real production code coverage.
+  - Added `resolveReadableProject` and `requireProjectReader` to `convex/lib/access.ts`, extracted project domain logic into `convex/model/projects.ts`, and slimmed `convex/projects.ts`, `convex/specs.ts`, and `convex/taskRuns.ts` to thin entrypoints.
+
 - [x] Deepened Editor Room Flow Storage & Autosave (`refactor/deepen-room-flow-storage`, Candidate #1):
   - Consolidated 3x duplicated Liveblocks `flow` CRDT serialization, hydration, template replacement, concurrent-edit diff reconciliation, and diff-clearing logic from `canvas.tsx`, `workspace-shell.tsx`, and `ai-sidebar.tsx` into one deep module `src/features/editor/lib/room-flow-storage.ts`, eliminating silent style-field drops (`fillStyle`, `roughness`, `roundness`, `strokeWidth`, `textAlign`, `seed`, `opacity`) during AI reconciliation and recursively sanitizing nested JSON values.
   - Created `EditorRoomProvider` / `useEditorRoom` (`src/features/editor/context/editor-room-context.tsx`) mounted inside `CanvasProvider`, reducing 4 redundant `api.projects.getByRoomId` subscriptions across `CanvasProvider`, `WorkspaceShell`, `Canvas`, and `CanvasInner` to 1 and owning autosave (`useCanvasAutosave`) at the room seam.

@@ -14,18 +14,13 @@ export async function GET(
     const { projectId, specId } = await params
     const { convex } = authResult.ctx
 
-    const project = await convex.query(api.projects.getById, {
-      projectId: projectId as Id<'projects'>,
-    })
-    if (!project) {
-      return NextResponse.json({ error: 'Project not found or unauthorized' }, { status: 403 })
-    }
-
+    // specs.getById enforces resolveProjectAccess in Convex, so a single query
+    // checks both access and project membership.
     const spec = await convex.query(api.specs.getById, {
       specId: specId as Id<'specs'>,
     })
-    if (!spec || spec.projectId !== project._id) {
-      return NextResponse.json({ error: 'Spec not found for this project' }, { status: 404 })
+    if (!spec || spec.projectId !== (projectId as Id<'projects'>)) {
+      return NextResponse.json({ error: 'Spec not found or unauthorized' }, { status: 404 })
     }
 
     const artifact = await readVerifiedArtifact(spec.filePath)

@@ -1,12 +1,11 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { api } from '@/convex/_generated/api'
-import type { Id } from '@/convex/_generated/dataModel'
 import {
   getAuthenticatedConvex,
   handleApiError,
   parseJsonBody,
   uploadArtifactToBlob,
 } from '@/lib/server/api-auth'
+import { requireWritableProject } from '@/lib/server/project-access'
 
 export async function POST(req: NextRequest) {
   try {
@@ -41,18 +40,8 @@ export async function POST(req: NextRequest) {
       const authResult = await getAuthenticatedConvex()
       if (!authResult.ok) return authResult.response
 
-      const project = await authResult.ctx.convex.query(api.projects.getById, {
-        projectId: projectId as Id<'projects'>,
-      })
-      if (!project) {
-        return NextResponse.json({ error: 'Project not found or unauthorized' }, { status: 404 })
-      }
-      if (project.isReadOnly) {
-        return NextResponse.json(
-          { error: 'Unauthorized: You do not have edit permission for this project' },
-          { status: 403 }
-        )
-      }
+      const writable = await requireWritableProject(authResult.ctx.convex, projectId)
+      if (!writable.ok) return writable.response
     }
 
     const safeSpecId = specId.replace(/[^a-zA-Z0-9_-]/g, '')

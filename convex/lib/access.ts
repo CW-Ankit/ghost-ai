@@ -210,6 +210,67 @@ export async function resolveProjectAccess(
 }
 
 /**
+ * Resolves read access to a project without throwing, returning null when the
+ * project is missing, the caller lacks access, or optional auth/write
+ * requirements are not met.
+ */
+export async function resolveReadableProject(
+  ctx: QueryCtx | MutationCtx,
+  projectId: Id<'projects'>,
+  options: { requireAuthenticated?: boolean; requireWritable?: boolean } = {}
+): Promise<{
+  identity: UserIdentity | null
+  project: Doc<'projects'>
+  access: ProjectAccessResult
+} | null> {
+  const identity = await ctx.auth.getUserIdentity()
+  if (options.requireAuthenticated && !identity) {
+    return null
+  }
+
+  const project = await ctx.db.get(projectId)
+  if (!project) {
+    return null
+  }
+
+  const access = await resolveProjectAccess(ctx, project, identity)
+  if (!access) {
+    return null
+  }
+  if (options.requireWritable && access.isReadOnly) {
+    return null
+  }
+
+  return { identity, project, access }
+}
+
+/**
+ * Verifies the caller is authenticated and has at least read access to the
+ * project (owner, org member, collaborator, or public VIEW_ONLY).
+ */
+export async function requireProjectReader(
+  ctx: QueryCtx | MutationCtx,
+  projectId: Id<'projects'>
+): Promise<{
+  identity: UserIdentity
+  project: Doc<'projects'>
+  access: ProjectAccessResult
+}> {
+  const identity = await requireIdentity(ctx)
+  const project = await ctx.db.get(projectId)
+  if (!project) {
+    throw new ConvexError('Project not found')
+  }
+
+  const access = await resolveProjectAccess(ctx, project, identity)
+  if (!access) {
+    throw new ConvexError('Unauthorized')
+  }
+
+  return { identity, project, access }
+}
+
+/**
  * Verifies the caller is authenticated and is an owner or collaborator (write access).
  */
 export async function requireProjectMember(

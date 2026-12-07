@@ -1,7 +1,7 @@
 import { v } from 'convex/values'
 import { internalMutation, query, type MutationCtx } from './_generated/server'
 import type { Doc } from './_generated/dataModel'
-import { normalizeEmail, resolveProjectAccess } from './lib/access'
+import { normalizeEmail, resolveReadableProject } from './lib/access'
 
 /**
  * Best-effort resolution of the project owner's email (B14). The projects
@@ -158,19 +158,13 @@ export const insertSpec = internalMutation({
 export const getTaskRun = query({
   args: { taskRunId: v.id('taskRuns') },
   handler: async (ctx, args) => {
-    const identity = await ctx.auth.getUserIdentity()
-    if (!identity) return null
-
     const taskRun = await ctx.db.get(args.taskRunId)
     if (!taskRun) return null
 
-    const project = await ctx.db.get(taskRun.projectId)
-    if (!project) return null
-
-    const access = await resolveProjectAccess(ctx, project, identity)
-    if (!access) return null
-
-    return taskRun
+    const resolved = await resolveReadableProject(ctx, taskRun.projectId, {
+      requireAuthenticated: true,
+    })
+    return resolved ? taskRun : null
   },
 })
 
@@ -180,14 +174,10 @@ export const getLatestTaskRun = query({
     type: v.union(v.literal('design'), v.literal('spec')),
   },
   handler: async (ctx, args) => {
-    const identity = await ctx.auth.getUserIdentity()
-    if (!identity) return null
-
-    const project = await ctx.db.get(args.projectId)
-    if (!project) return null
-
-    const access = await resolveProjectAccess(ctx, project, identity)
-    if (!access) return null
+    const resolved = await resolveReadableProject(ctx, args.projectId, {
+      requireAuthenticated: true,
+    })
+    if (!resolved) return null
 
     const runs = await ctx.db
       .query('taskRuns')
@@ -204,14 +194,10 @@ export const getLatestTaskRun = query({
 export const getTaskRunsByProject = query({
   args: { projectId: v.id('projects') },
   handler: async (ctx, args) => {
-    const identity = await ctx.auth.getUserIdentity()
-    if (!identity) return null
-
-    const project = await ctx.db.get(args.projectId)
-    if (!project) return null
-
-    const access = await resolveProjectAccess(ctx, project, identity)
-    if (!access) return null
+    const resolved = await resolveReadableProject(ctx, args.projectId, {
+      requireAuthenticated: true,
+    })
+    if (!resolved) return null
 
     return await ctx.db
       .query('taskRuns')

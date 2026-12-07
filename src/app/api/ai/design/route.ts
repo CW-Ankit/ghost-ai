@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { api } from '@/convex/_generated/api'
-import type { Id } from '@/convex/_generated/dataModel'
 import { getAuthenticatedConvex, handleApiError, parseJsonBody } from '@/lib/server/api-auth'
+import { resolveWritableRoomProject } from '@/lib/server/project-access'
 
 export async function POST(req: NextRequest) {
   const authResult = await getAuthenticatedConvex()
@@ -38,28 +38,11 @@ export async function POST(req: NextRequest) {
   try {
     const { convex } = authResult.ctx
 
-    let resolvedProjectId =
-      typeof projectId === 'string' && projectId.trim() ? projectId.trim() : null
-    if (!resolvedProjectId && typeof roomId === 'string' && roomId.trim()) {
-      const project = await convex.query(api.projects.getByRoomId, { roomId: roomId.trim() })
-      if (!project) {
-        return NextResponse.json({ error: 'Project not found or unauthorized' }, { status: 403 })
-      }
-      if (project.isReadOnly) {
-        return NextResponse.json(
-          { error: 'Unauthorized: You do not have edit permission for this project' },
-          { status: 403 }
-        )
-      }
-      resolvedProjectId = project._id
-    }
-
-    if (!resolvedProjectId) {
-      return NextResponse.json({ error: 'projectId or roomId is required' }, { status: 400 })
-    }
+    const resolved = await resolveWritableRoomProject(convex, { projectId, roomId })
+    if (!resolved.ok) return resolved.response
 
     const result = await convex.action(api.ai.generateDesign, {
-      projectId: resolvedProjectId as Id<'projects'>,
+      projectId: resolved.projectId,
       prompt: prompt.trim(),
       currentNodes: currentNodes as Record<string, unknown>[] | undefined,
       currentEdges: currentEdges as Record<string, unknown>[] | undefined,

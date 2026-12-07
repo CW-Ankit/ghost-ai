@@ -1,19 +1,8 @@
 import { auth, currentUser } from '@clerk/nextjs/server'
 import { NextResponse } from 'next/server'
-import { resolveConvexToken } from '@/lib/server/api-auth'
+import { extractClerkClaims, resolveConvexToken } from '@/lib/server/api-auth'
 import { getLiveblocksClient, getCursorColor } from '@/lib/server/liveblocks'
 import { checkProjectAccess } from '@/lib/server/project-access'
-
-function readClaim(
-  claims: Record<string, unknown> | null | undefined,
-  ...keys: string[]
-): string | undefined {
-  for (const key of keys) {
-    const value = claims?.[key]
-    if (typeof value === 'string' && value) return value
-  }
-  return undefined
-}
 
 export async function POST(req: Request) {
   try {
@@ -29,16 +18,12 @@ export async function POST(req: Request) {
     // 1. Resolve Clerk session synchronously from request token claims
     const authSession = await auth()
     const userId = authSession.userId
-    const claims = authSession.sessionClaims as Record<string, unknown> | null | undefined
-    const email = readClaim(claims, 'email')
-    const orgId = readClaim(claims, 'org_id', 'orgId')
+    const rawClaims = authSession.sessionClaims as Record<string, unknown> | null | undefined
+    const claims = extractClerkClaims(rawClaims)
+    const email = claims.email ?? undefined
+    const orgId = authSession.orgId ?? claims.orgId ?? undefined
 
-    const token = userId
-      ? await resolveConvexToken(
-          authSession.sessionClaims as Record<string, unknown> | null | undefined,
-          authSession.getToken
-        )
-      : null
+    const token = userId ? await resolveConvexToken(rawClaims, authSession.getToken) : null
 
     // 2. Verify project access & permission
     const project = await checkProjectAccess(roomId, {
@@ -64,15 +49,15 @@ export async function POST(req: Request) {
     const cursorColor = userId ? getCursorColor(userId) : '#00c8d4'
 
     if (userId) {
-      const claimName = readClaim(claims, 'full_name', 'fullName', 'name', 'username')
+      const claimName = claims.displayName
 
       if (claimName) {
         displayName = claimName
       } else {
-        const emailLocalPart = readClaim(claims, 'email')?.split('@')[0]
+        const emailLocalPart = email?.split('@')[0]
         displayName = emailLocalPart || `User ${userId.slice(-4)}`
       }
-      avatar = readClaim(claims, 'image_url', 'picture', 'avatar_url') ?? ''
+      avatar = claims.avatar ?? ''
 
       // If display name or avatar are missing, perform a fast attempt at currentUser with 1200ms timeout
       if (!claimName || !avatar) {

@@ -5,6 +5,57 @@ import { get as getBlob, put as putBlob } from '@vercel/blob'
 import { ConvexHttpClient } from 'convex/browser'
 import { NextResponse } from 'next/server'
 
+export interface ClerkClaimsSummary {
+  email: string | null
+  orgId: string | null
+  orgRole: string | null
+  displayName: string | null
+  avatar: string | null
+}
+
+function readClaimString(
+  source: Record<string, unknown> | null | undefined,
+  ...keys: string[]
+): string | null {
+  if (!source) return null
+  for (const key of keys) {
+    const value = source[key]
+    if (typeof value === 'string' && value.trim().length > 0) {
+      return value.trim()
+    }
+  }
+  return null
+}
+
+/**
+ * Extracts identity/org claims from Clerk sessionClaims, supporting both
+ * standard JWT claims (`org_id`, `org_role`) and Clerk Session Token v2
+ * compact organization claims (`o.id`, `o.rol`).
+ */
+export function extractClerkClaims(
+  sessionClaims: Record<string, unknown> | null | undefined
+): ClerkClaimsSummary {
+  if (!sessionClaims || typeof sessionClaims !== 'object') {
+    return { email: null, orgId: null, orgRole: null, displayName: null, avatar: null }
+  }
+
+  const compactOrg =
+    sessionClaims.o && typeof sessionClaims.o === 'object' && !Array.isArray(sessionClaims.o)
+      ? (sessionClaims.o as Record<string, unknown>)
+      : null
+
+  return {
+    email: readClaimString(sessionClaims, 'email'),
+    orgId:
+      readClaimString(sessionClaims, 'org_id', 'orgId') ??
+      readClaimString(compactOrg, 'id'),
+    orgRole:
+      readClaimString(sessionClaims, 'org_role', 'orgRole') ??
+      readClaimString(compactOrg, 'rol'),
+    displayName: readClaimString(sessionClaims, 'full_name', 'fullName', 'name', 'username'),
+    avatar: readClaimString(sessionClaims, 'image_url', 'picture', 'avatar_url'),
+  }
+}
 export interface AuthenticatedConvexContext {
   userId: string
   orgId: string | null
@@ -71,6 +122,7 @@ export async function getAuthenticatedConvex(): Promise<
     }
   }
 
+  const claims = extractClerkClaims(sessionClaims as Record<string, unknown> | null | undefined)
   const token = await resolveConvexToken(
     sessionClaims as Record<string, unknown> | null | undefined,
     getToken
@@ -90,8 +142,8 @@ export async function getAuthenticatedConvex(): Promise<
     ok: true,
     ctx: {
       userId,
-      orgId: orgId ?? null,
-      orgRole: orgRole ?? null,
+      orgId: orgId ?? claims.orgId,
+      orgRole: orgRole ?? claims.orgRole,
       token,
       convex,
     },
@@ -115,6 +167,7 @@ export async function getOptionalConvex(): Promise<{
   }
 
   const { userId, orgId, orgRole, sessionClaims, getToken } = await auth()
+  const claims = extractClerkClaims(sessionClaims as Record<string, unknown> | null | undefined)
   const token = userId
     ? await resolveConvexToken(
         sessionClaims as Record<string, unknown> | null | undefined,
@@ -129,8 +182,8 @@ export async function getOptionalConvex(): Promise<{
 
   return {
     userId: userId ?? null,
-    orgId: orgId ?? null,
-    orgRole: orgRole ?? null,
+    orgId: orgId ?? claims.orgId,
+    orgRole: orgRole ?? claims.orgRole,
     token,
     convex,
   }

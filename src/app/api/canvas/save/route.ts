@@ -10,6 +10,7 @@ import {
   readVerifiedArtifact,
   uploadArtifactToBlob,
 } from '@/lib/server/api-auth'
+import { requireWritableProject } from '@/lib/server/project-access'
 
 export async function GET(req: NextRequest) {
   try {
@@ -79,19 +80,9 @@ export async function POST(req: NextRequest) {
 
   try {
     const typedId = projectId as Id<'projects'>
-    const project = await authResult.ctx.convex.query(api.projects.getById, {
-      projectId: typedId,
-    })
-
-    if (!project) {
-      return NextResponse.json({ error: 'Project not found or unauthorized' }, { status: 404 })
-    }
-    if (project.isReadOnly) {
-      return NextResponse.json(
-        { error: 'Unauthorized: You do not have edit permission for this project' },
-        { status: 403 }
-      )
-    }
+    const writable = await requireWritableProject(authResult.ctx.convex, projectId)
+    if (!writable.ok) return writable.response
+    const { project } = writable
 
     const nodeList = Array.isArray(nodes) ? nodes : []
     const edgeList = Array.isArray(edges) ? edges : []
