@@ -10,6 +10,7 @@ import {
   normalizeEmail,
   resolveProjectAccess,
 } from '../lib/access'
+import { toCanvasSnapshot } from '../lib/canvasSnapshot'
 
 const ACTIVE_PRESENCE_WINDOW_MS = 60 * 1000
 const PROJECT_LIST_CAP = 300
@@ -141,23 +142,7 @@ export async function createProjectRecord(
   const name =
     trimmedName && trimmedName.length > 0 ? trimmedName : template?.name || 'Untitled Project'
 
-  const canvasSnapshot = template
-    ? {
-        nodes: template.nodes.map((n) => ({
-          id: n.id,
-          x: n.position.x,
-          y: n.position.y,
-          shape: n.data.shape,
-          color: n.data.color,
-          label: n.data.label,
-        })),
-        edges: template.edges.map((e) => ({
-          source: e.source,
-          target: e.target,
-          label: e.data?.label ?? '',
-        })),
-      }
-    : undefined
+  const canvasSnapshot = template ? toCanvasSnapshot(template.nodes, template.edges) : undefined
 
   const { orgId } = extractOrgContext(identity)
   const now = Date.now()

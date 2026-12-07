@@ -4,47 +4,18 @@ import { useState, useEffect, useRef, useCallback } from 'react'
 import { useMutation } from 'convex/react'
 import { api } from '@/convex/_generated/api'
 import { Id } from '@/convex/_generated/dataModel'
+import { toCanvasSnapshot, type CanvasSnapshot } from '@/convex/lib/canvasSnapshot'
 import { getCanvasFingerprint } from '@/features/editor/canvas/lib/canvas-helpers'
 import { CanvasNode, CanvasEdge } from '@/lib/canvas/types'
 
 export type SaveStatus = 'idle' | 'saving' | 'saved' | 'unsaved' | 'error'
 
-export interface AutosavePreviewSnapshot {
-  nodes: Array<{
-    id: string
-    x: number
-    y: number
-    shape: string
-    color: string
-    label?: string
-  }>
-  edges: Array<{
-    source: string
-    target: string
-    label?: string
-  }>
-}
-
 /** Projects live React Flow nodes/edges into the compact Convex dashboard preview shape. */
 export function buildAutosavePreviewSnapshot(
   nodes: CanvasNode[],
   edges: CanvasEdge[]
-): AutosavePreviewSnapshot {
-  return {
-    nodes: nodes.map((n) => ({
-      id: n.id,
-      x: n.position?.x ?? 0,
-      y: n.position?.y ?? 0,
-      shape: typeof n.data?.shape === 'string' && n.data.shape ? n.data.shape : 'rectangle',
-      color: typeof n.data?.color === 'string' && n.data.color ? n.data.color : 'default',
-      label: typeof n.data?.label === 'string' ? n.data.label : undefined,
-    })),
-    edges: edges.map((e) => ({
-      source: e.source,
-      target: e.target,
-      label: typeof e.data?.label === 'string' ? e.data.label : undefined,
-    })),
-  }
+): CanvasSnapshot {
+  return toCanvasSnapshot(nodes, edges)
 }
 
 /** Serializes async save tasks so overlapping manual/autosaves always complete in request order. */

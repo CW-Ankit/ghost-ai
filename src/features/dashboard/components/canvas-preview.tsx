@@ -1,14 +1,10 @@
 import React, { useState } from 'react'
+import type { CanvasSnapshot } from '@/convex/lib/canvasSnapshot'
 import { NODE_COLORS } from '@/lib/canvas/types'
 import { cn } from '@/lib/utils'
 
-interface Snapshot {
-  nodes: Array<{ id: string; x: number; y: number; shape: string; color: string }>
-  edges: Array<{ source: string; target: string }>
-}
-
 interface CanvasPreviewProps {
-  snapshot?: Snapshot | null
+  snapshot?: CanvasSnapshot | null
   compact?: boolean
   className?: string
 }

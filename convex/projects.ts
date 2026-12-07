@@ -9,6 +9,7 @@ import {
   requireProjectReader,
   resolveReadableProject,
 } from './lib/access'
+import { canvasSnapshotValidator } from './lib/canvasSnapshot'
 import {
   createProjectRecord,
   inviteProjectCollaborator,
@@ -306,10 +307,7 @@ export const saveCanvas = mutation({
     canvasJsonPath: v.string(),
     nodeCount: v.optional(v.number()),
     edgeCount: v.optional(v.number()),
-    // Kept loose at the argument boundary because the autosave hook sends edge
-    // labels typed as `unknown`; the schema's typed `canvasSnapshot` validator
-    // enforces the real shape when the document is written.
-    snapshot: v.optional(v.any()),
+    snapshot: v.optional(canvasSnapshotValidator),
   },
   handler: async (ctx, args) => {
     const { identity, project } = await requireProjectMember(ctx, args.projectId)

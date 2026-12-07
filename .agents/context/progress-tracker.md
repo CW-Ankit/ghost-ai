@@ -22,6 +22,10 @@ Update this file whenever the current phase, active feature, or implementation s
 
 ## Completed
 
+- [x] Unified Canonical Canvas Snapshot & Template Contract (`refactor/deepen-room-flow-storage`, Candidate #5):
+  - Added canonical `toCanvasSnapshot(nodes, edges)` in `convex/lib/canvasSnapshot.ts`, enforcing strict `canvasSnapshotValidator` typing on `convex/projects.ts` (`saveCanvas`, removing `v.any()`) and replacing duplicate snapshot projections in `convex/model/projects.ts`, `src/app/api/canvas/save/route.ts` (fixing the `#171b22` hex fallback color bug to `'default'`), and `src/features/editor/canvas/hooks/use-canvas-autosave.ts`, while removing unused `toTemplateSnapshot` from `src/lib/templates.ts`.
+  - Consolidated duplicate `Snapshot` interfaces in `src/features/dashboard/components/canvas-preview.tsx` and `src/lib/search/search-engine.ts` onto `CanvasSnapshot` from `convex/lib/canvasSnapshot.ts`, added `'frame'` support (`frameNode`, `420x280`) to `convex/model/aiTools.ts`, and added `convex/lib/canvasSnapshot.test.ts`.
+
 - [x] Deepened AI Design & Spec Pipeline Behind Model Ports (`refactor/deepen-room-flow-storage`, Candidate #3):
   - Extracted pure offline synthesis (`generateOfflineArchitecture`, `generateOfflineSpecMarkdown`, `extractSpecTitle`) to `convex/model/aiOffline.ts` and orchestration + port contracts (`LlmChatPort`, `SpecUploadPort`, `createMistralLlmAdapter`, `runDesignPipeline`, `runSpecPipeline`, `resolveMistralModel`) to `convex/model/aiPipeline.ts`, slimming `convex/ai.ts` from 1,619 LOC to ~180 LOC.
   - Added `useAppSettings` model alias support (`ministral-14b`, `ministral-8b`, `codestral`) in `MODEL_ALIASES`, wired `useAppSettings` (`aiModel`, `aiDetailLevel`) into `AISidebar` `PromptBar` defaults, fixed the stale `'Mistral Small'` fallback label, and removed the ignored `siteUrl` payload field.

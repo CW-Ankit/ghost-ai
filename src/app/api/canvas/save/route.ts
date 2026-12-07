@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { api } from '@/convex/_generated/api'
 import type { Id } from '@/convex/_generated/dataModel'
-import { NODE_COLORS } from '@/lib/canvas/types'
+import { toCanvasSnapshot } from '@/convex/lib/canvasSnapshot'
 import {
   getAuthenticatedConvex,
   getOptionalConvex,
@@ -107,49 +107,7 @@ export async function POST(req: NextRequest) {
 
     // Optionally sync metadata directly to Convex (useful for direct API / Postman clients)
     if (persistToConvex === true) {
-      interface RawNode {
-        id?: unknown
-        position?: { x?: number; y?: number }
-        data?: { shape?: unknown; color?: unknown; label?: unknown }
-      }
-      interface RawEdge {
-        source?: unknown
-        target?: unknown
-        data?: { label?: unknown }
-      }
-
-      // The client payload is untrusted JSON; sanitize it into the shape the
-      // Convex schema validator (`canvasSnapshotValidator`) enforces instead of
-      // persisting malformed nodes that crash the dashboard preview later.
-      const toSnapshotNode = (raw: RawNode) => {
-        if (typeof raw.id !== 'string' || !raw.id) return null
-        const x = typeof raw.position?.x === 'number' && Number.isFinite(raw.position.x) ? raw.position.x : 0
-        const y = typeof raw.position?.y === 'number' && Number.isFinite(raw.position.y) ? raw.position.y : 0
-        const shape =
-          typeof raw.data?.shape === 'string' && raw.data.shape ? raw.data.shape : 'rectangle'
-        const color =
-          typeof raw.data?.color === 'string' && raw.data.color
-            ? raw.data.color
-            : NODE_COLORS.default.fill
-        const label = typeof raw.data?.label === 'string' ? raw.data.label : undefined
-        return { id: raw.id, x, y, shape, color, label }
-      }
-
-      const toSnapshotEdge = (raw: RawEdge) => {
-        if (typeof raw.source !== 'string' || !raw.source) return null
-        if (typeof raw.target !== 'string' || !raw.target) return null
-        const label = typeof raw.data?.label === 'string' ? raw.data.label : undefined
-        return { source: raw.source, target: raw.target, label }
-      }
-
-      const snapshot = {
-        nodes: nodeList
-          .map((n) => toSnapshotNode(n as RawNode))
-          .filter((n): n is NonNullable<typeof n> => n !== null),
-        edges: edgeList
-          .map((e) => toSnapshotEdge(e as RawEdge))
-          .filter((e): e is NonNullable<typeof e> => e !== null),
-      }
+      const snapshot = toCanvasSnapshot(nodeList, edgeList)
 
       await authResult.ctx.convex.mutation(api.projects.saveCanvas, {
         projectId: typedId,

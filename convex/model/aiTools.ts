@@ -5,6 +5,7 @@ export const VALID_SHAPES = new Set([
   'pill',
   'cylinder',
   'hexagon',
+  'frame',
   'text',
   'freehand',
 ])
@@ -155,6 +156,7 @@ export function normalizeHandle(handle: unknown, kind: 'source' | 'target'): str
 }
 
 function getNodeTypeForShape(shape: string): string {
+  if (shape === 'frame') return 'frameNode'
   if (shape === 'text') return 'textNode'
   if (shape === 'freehand') return 'freehandNode'
   return 'canvasNode'
@@ -166,6 +168,7 @@ function getNodeTypeForShape(shape: string): string {
  * Text notes get a roomier box because AI annotations carry full labels (B4).
  */
 export function getDefaultNodeStyle(shape: string): { width: number; height: number } {
+  if (shape === 'frame') return { width: 420, height: 280 }
   if (shape === 'circle') return { width: 80, height: 80 }
   if (shape === 'diamond') return { width: 120, height: 90 }
   if (shape === 'text') return { width: 220, height: 64 }

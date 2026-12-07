@@ -272,24 +272,3 @@ export function findOverlappingNodes(nodes: CanvasNode[], minGap = 12): string[]
 
   return collisions
 }
-
-/**
- * Converts a full template into the lightweight snapshot stored on Convex project cards.
- */
-export function toTemplateSnapshot(template: Pick<CanvasTemplate, 'nodes' | 'edges'>) {
-  return {
-    nodes: template.nodes.map((n) => ({
-      id: n.id,
-      x: n.position.x,
-      y: n.position.y,
-      shape: n.data.shape,
-      color: n.data.color,
-      label: n.data.label,
-    })),
-    edges: template.edges.map((e) => ({
-      source: e.source,
-      target: e.target,
-      label: typeof e.data?.label === 'string' ? e.data.label : '',
-    })),
-  }
-}

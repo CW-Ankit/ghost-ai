@@ -1,3 +1,8 @@
+import type {
+  CanvasSnapshot,
+  CanvasSnapshotEdge,
+  CanvasSnapshotNode,
+} from '@/convex/lib/canvasSnapshot'
 import type { CanvasEdge, CanvasNode } from '@/lib/canvas/types'
 import type { CanvasTemplate } from '@/lib/templates'
 
@@ -13,20 +18,8 @@ export interface ParsedSearchQuery {
   pinned?: boolean
 }
 
-export interface SearchableSnapshotNode {
-  id: string
-  x: number
-  y: number
-  shape: string
-  color: string
-  label?: string
-}
-
-export interface SearchableSnapshotEdge {
-  source: string
-  target: string
-  label?: string
-}
+export type SearchableSnapshotNode = CanvasSnapshotNode
+export type SearchableSnapshotEdge = CanvasSnapshotEdge
 
 export interface SearchableProject {
   _id: string
@@ -39,10 +32,7 @@ export interface SearchableProject {
   updatedAt: number
   nodeCount?: number
   edgeCount?: number
-  canvasSnapshot?: {
-    nodes: SearchableSnapshotNode[]
-    edges: SearchableSnapshotEdge[]
-  }
+  canvasSnapshot?: CanvasSnapshot
 }
 
 export interface ProjectSearchResult {
