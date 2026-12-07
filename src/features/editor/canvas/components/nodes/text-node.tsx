@@ -6,6 +6,7 @@ import { cn } from '@/lib/utils'
 import { useEditorRoom } from '@/features/editor/context/editor-room-context'
 import { CanvasNode, FontSize, NODE_COLORS, TextAlign } from '@/lib/canvas/types'
 import { consumeNodeAutoEdit } from '../../lib/canvas-helpers'
+import { subscribeEditNodeLabel } from '../../lib/canvas-commands'
 
 const FONT_SIZE_MAP: Record<FontSize, string> = {
   sm: 'text-sm',
@@ -59,14 +60,7 @@ function TextNodeComponent({ id, data, selected }: NodeProps<CanvasNode>) {
 
   useEffect(() => {
     if (isReadOnly || locked) return
-    const handleEditTrigger = (event: Event) => {
-      const detail = (event as CustomEvent<{ nodeId?: string }>).detail
-      if (detail?.nodeId === id) {
-        setIsEditing(true)
-      }
-    }
-    window.addEventListener('ghost:edit-node-label', handleEditTrigger)
-    return () => window.removeEventListener('ghost:edit-node-label', handleEditTrigger)
+    return subscribeEditNodeLabel(id, () => setIsEditing(true))
   }, [id, isReadOnly, locked])
 
   const commitEdit = () => {

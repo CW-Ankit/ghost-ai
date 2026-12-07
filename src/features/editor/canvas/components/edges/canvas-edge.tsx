@@ -11,6 +11,7 @@ import {
 } from '@xyflow/react'
 import { cn } from '@/lib/utils'
 import { useEditorRoom } from '@/features/editor/context/editor-room-context'
+import { subscribeEditEdgeLabel } from '../../lib/canvas-commands'
 import {
   CanvasEdgeData,
   EdgeArrowType,
@@ -65,14 +66,7 @@ function CanvasEdgeComponent({
 
   useEffect(() => {
     if (isReadOnly) return
-    const handleEditTrigger = (event: Event) => {
-      const detail = (event as CustomEvent<{ edgeId?: string }>).detail
-      if (detail?.edgeId === id) {
-        startEditing()
-      }
-    }
-    window.addEventListener('ghost:edit-edge-label', handleEditTrigger)
-    return () => window.removeEventListener('ghost:edit-edge-label', handleEditTrigger)
+    return subscribeEditEdgeLabel(id, startEditing)
   }, [id, isReadOnly, startEditing])
 
   let edgePath: string

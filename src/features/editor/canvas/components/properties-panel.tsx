@@ -56,15 +56,18 @@ import { useCanvasTool } from '../context/canvas-tool-context'
 import {
   alignSelectedNodes,
   AlignmentKind,
-  cloneSelectionWithEdges,
   DistributeAxis,
   distributeSelectedNodes,
-  findEnclosedNodeIds,
-  fitFrameToEnclosedNodes,
   LayerOrderAction,
-  reorderNodesLayer,
   reverseCanvasEdge,
 } from '../lib/canvas-actions'
+import {
+  deleteUnlockedSelection,
+  duplicateSelection,
+  fitFrameSelection,
+  reorderSelectionLayer,
+  selectFrameContents,
+} from '../lib/canvas-commands'
 
 const SHAPE_ICONS: Record<string, React.ReactNode> = {
   rectangle: <Square className="h-3.5 w-3.5" />,
@@ -101,7 +104,7 @@ function SectionLabel({ children, right }: { children: React.ReactNode; right?: 
 export function PropertiesPanel() {
   const { isReadOnly } = useEditorRoom()
   const { activeTool, toolDefaults, updateToolDefaults } = useCanvasTool()
-  const { setNodes, setEdges, getEdges, deleteElements } = useReactFlow<CanvasNode, CanvasEdge>()
+  const { getNodes, setNodes, setEdges, getEdges, deleteElements } = useReactFlow<CanvasNode, CanvasEdge>()
 
   const selectedNodes = useStore(
     useCallback((s) => s.nodes.filter((n) => n.selected) as CanvasNode[], [])
@@ -176,6 +179,8 @@ export function PropertiesPanel() {
     setEdges((eds) => eds.map((e) => (e.selected ? reverseCanvasEdge(e) : e)))
   }
 
+  const store = { getNodes, getEdges, setNodes, setEdges, deleteElements }
+
   const handleAlign = (alignment: AlignmentKind) => {
     const selectedIds = new Set(selectedNodes.map((n) => n.id))
     setNodes((nds) => alignSelectedNodes(nds, selectedIds, alignment))
@@ -188,41 +193,25 @@ export function PropertiesPanel() {
 
   const handleReorder = (action: LayerOrderAction) => {
     const selectedIds = new Set(selectedNodes.map((n) => n.id))
-    setNodes((nds) => reorderNodesLayer(nds, selectedIds, action))
+    reorderSelectionLayer(store, action, selectedIds)
   }
 
   const handleDuplicate = () => {
-    if (selectedNodes.length === 0) return
-    const { clonedNodes, clonedEdges } = cloneSelectionWithEdges(
-      selectedNodes,
-      getEdges(),
-      { x: 24, y: 24 }
-    )
-    setNodes((nds) => [...nds.map((n) => ({ ...n, selected: false })), ...clonedNodes])
-    if (clonedEdges.length > 0) {
-      setEdges((eds) => [...eds, ...clonedEdges])
-    }
+    duplicateSelection(store, selectedNodes)
   }
 
   const handleFitFrame = () => {
     if (!singleNode || singleNode.data?.shape !== 'frame') return
-    setNodes((nds) => fitFrameToEnclosedNodes(singleNode.id, nds))
+    fitFrameSelection(store, singleNode.id)
   }
 
   const handleSelectFrameContents = () => {
     if (!singleNode || singleNode.data?.shape !== 'frame') return
-    setNodes((nds) => {
-      const enclosed = new Set(findEnclosedNodeIds(singleNode, nds))
-      if (enclosed.size === 0) return nds
-      return nds.map((n) => ({ ...n, selected: enclosed.has(n.id) }))
-    })
+    selectFrameContents(store, singleNode)
   }
 
   const handleDelete = () => {
-    deleteElements({
-      nodes: selectedNodes.map((n) => ({ id: n.id })),
-      edges: selectedEdges.map((e) => ({ id: e.id })),
-    })
+    deleteUnlockedSelection(store, selectedNodes, selectedEdges)
   }
 
   const isFreehandOnly =

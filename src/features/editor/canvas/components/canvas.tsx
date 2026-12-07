@@ -37,24 +37,20 @@ import { PropertiesPanel } from './properties-panel'
 import { ShortcutsDialog } from './shortcuts-dialog'
 import { ContextMenu, ContextMenuState } from './context-menu'
 import { GhostConnecting, GhostEmptyCanvas } from '@/components/illustrations'
-import { useKeyboardShortcuts } from '@/features/editor/canvas/hooks/use-keyboard-shortcuts'
 import { useAppSettings } from '@/hooks/use-app-settings'
 import {
   CanvasNode as CanvasNodeType,
   CanvasEdge as CanvasEdgeType,
   NODE_COLORS,
-  NodeShape,
   CanvasTool,
 } from '@/lib/canvas/types'
 import {
   createCanvasNodeId,
-  markNodeForAutoEdit,
   isEditableEventTarget,
   parseCanvasSnapshot,
 } from '@/features/editor/canvas/lib/canvas-helpers'
 import {
   buildSmoothFreehandPath,
-  hashNodeSeed,
   simplifyFreehandPoints,
 } from '@/features/editor/canvas/lib/rough-shape'
 import {
@@ -67,11 +63,15 @@ import {
   getNodeDimensions,
   HorizontalAlignmentGuide,
   mapConnectorSettingToEdgeLineType,
-  nudgeSelectedNodes,
-  reorderNodesLayer,
   resolveOptimalHandles,
   VerticalAlignmentGuide,
 } from '@/features/editor/canvas/lib/canvas-actions'
+import {
+  buildStyledCanvasNode,
+  dispatchCanvasShortcut,
+  getDefaultNodeSize,
+  requestEditEdgeLabel,
+} from '@/features/editor/canvas/lib/canvas-commands'
 import { useQuery } from 'convex/react'
 import { api } from '@/convex/_generated/api'
 import { Id } from '@/convex/_generated/dataModel'
@@ -103,13 +103,6 @@ function isShapeTool(tool: CanvasTool): tool is ShapeTool {
   return (SHAPE_TOOLS as readonly string[]).includes(tool)
 }
 
-function getDefaultNodeSize(shape: NodeShape): { width: number; height: number } {
-  if (shape === 'frame') return { width: 420, height: 280 }
-  if (shape === 'circle') return { width: 96, height: 96 }
-  if (shape === 'diamond') return { width: 132, height: 96 }
-  return { width: 160, height: 76 }
-}
-
 const BACKGROUND_VARIANTS: Record<'dots' | 'lines' | 'crosses', BackgroundVariant> = {
   dots: BackgroundVariant.Dots,
   lines: BackgroundVariant.Lines,
@@ -129,7 +122,8 @@ function isCanvasSurfaceTarget(target: EventTarget | null): boolean {
 
 function CanvasInner({ projectId }: { projectId: string }) {
   const { project: projectDoc, isReadOnly, hydrateRoom } = useEditorRoom()
-  const { activeTool, setTool, toolLocked, toolDefaults } = useCanvasTool()
+  const { activeTool, setTool, toolLocked, toggleToolLocked, toolDefaults, setShowShortcuts } =
+    useCanvasTool()
   const { settings } = useAppSettings()
 
   const { nodes, edges, onNodesChange, onEdgesChange, onDelete } =
@@ -388,7 +382,7 @@ function CanvasInner({ projectId }: { projectId: string }) {
     setShapeDrag(null)
     if (!drag || !isShapeTool(activeTool)) return
 
-    const shape: NodeShape = activeTool
+    const shape = activeTool
     const dx = Math.abs(drag.current.x - drag.start.x)
     const dy = Math.abs(drag.current.y - drag.start.y)
     let position: { x: number; y: number }
@@ -421,29 +415,13 @@ function CanvasInner({ projectId }: { projectId: string }) {
       height = Math.max(Math.abs(endFlow.y - startFlow.y), 40)
     }
 
-    const id = createCanvasNodeId(shape)
     const isFrame = shape === 'frame'
-    const newNode: CanvasNodeType = {
-      id,
-      type: isFrame ? 'frameNode' : 'canvasNode',
+    const newNode = buildStyledCanvasNode({
+      shape,
       position,
-      style: { width, height },
-      ...(isFrame ? { zIndex: -10 } : {}),
-      data: {
-        label: isFrame ? 'Container' : '',
-        shape,
-        color: isFrame && toolDefaults.color === 'default' ? 'teal' : toolDefaults.color,
-        fillStyle: toolDefaults.fillStyle,
-        borderStyle: isFrame ? 'dashed' : toolDefaults.borderStyle,
-        strokeWidth: toolDefaults.strokeWidth,
-        roughness: toolDefaults.roughness,
-        roundness: toolDefaults.roundness,
-        fontSize: toolDefaults.fontSize,
-        textAlign: toolDefaults.textAlign,
-        opacity: toolDefaults.opacity,
-        seed: hashNodeSeed(id),
-      },
-    }
+      size: { width, height },
+      toolDefaults,
+    })
     setNodes((nds) => (isFrame ? [newNode, ...nds] : [...nds, newNode]))
     if (!toolLocked) setTool('select')
   }, [activeTool, screenToFlowPosition, setNodes, setTool, toolLocked, toolDefaults])
@@ -658,161 +636,35 @@ function CanvasInner({ projectId }: { projectId: string }) {
     finishArrowDrag,
   ])
 
-  // ——— Keyboard shortcuts ———
-  useKeyboardShortcuts({
-    zoomIn: handleZoomIn,
-    zoomOut: handleZoomOut,
-    undo: isReadOnly ? () => {} : undo,
-    redo: isReadOnly ? () => {} : redo,
-    canUndo: !isReadOnly && canUndo,
-    canRedo: !isReadOnly && canRedo,
-  })
+  // ——— Unified canvas keyboard shortcuts ———
+  const storeAdapter = useMemo(
+    () => ({ getNodes, getEdges, setNodes, setEdges, deleteElements }),
+    [getNodes, getEdges, setNodes, setEdges, deleteElements]
+  )
 
-  // Clipboard, selection, nudge, zoom & layer keyboard shortcuts
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (isEditableEventTarget(e.target)) return
-
-      const isMac = /Mac|iPod|iPhone|iPad/.test(navigator.userAgent)
-      const isModifier = isMac ? e.metaKey : e.ctrlKey
-
-      // Navigation shortcuts (available to both editors and read-only viewers)
-      if (isModifier && e.key === '0') {
-        e.preventDefault()
-        zoomTo(1, { duration: 240 })
-        return
-      }
-      if (!isModifier && e.shiftKey && e.code === 'Digit1') {
-        e.preventDefault()
-        fitView({ duration: 300, padding: 0.2 })
-        return
-      }
-      if (!isModifier && e.shiftKey && e.code === 'Digit2') {
-        e.preventDefault()
-        const selected = getNodes().filter((n) => n.selected)
-        if (selected.length > 0) {
-          fitView({ nodes: selected, duration: 300, padding: 0.35 })
-        }
-        return
-      }
-
-      if (isReadOnly) return
-
-      if (e.key === 'Escape' && activeTool === 'select') {
-        const hasSelected = getNodes().some((n) => n.selected) || getEdges().some((edge) => edge.selected)
-        if (hasSelected) {
-          setNodes((nds) => nds.map((n) => (n.selected ? { ...n, selected: false } : n)))
-          setEdges((eds) => eds.map((edge) => (edge.selected ? { ...edge, selected: false } : edge)))
-        }
-        return
-      }
-
-      if (isModifier && e.key.toLowerCase() === 'a') {
-        e.preventDefault()
-        setNodes((nds) => nds.map((n) => (n.selected ? n : { ...n, selected: true })))
-        setEdges((eds) => eds.map((edge) => (edge.selected ? edge : { ...edge, selected: true })))
-        return
-      }
-
-      if (isModifier && e.key.toLowerCase() === 'c') {
-        handleCopySelection()
-        return
-      }
-
-      if (isModifier && e.key.toLowerCase() === 'x') {
-        handleCopySelection()
-        const selectedUnlocked = getNodes().filter((n) => n.selected && !n.data?.locked)
-        const selectedEdges = getEdges().filter((edge) => edge.selected)
-        if (selectedUnlocked.length > 0 || selectedEdges.length > 0) {
-          deleteElements({
-            nodes: selectedUnlocked.map((n) => ({ id: n.id })),
-            edges: selectedEdges.map((edge) => ({ id: edge.id })),
-          })
-        }
-        return
-      }
-
-      if (isModifier && e.key.toLowerCase() === 'v') {
-        handlePasteClipboard()
-        return
-      }
-
-      if (isModifier && e.key.toLowerCase() === 'd') {
-        e.preventDefault()
-        const selected = getNodes().filter((n) => n.selected)
-        if (selected.length === 0) return
-        const { clonedNodes, clonedEdges } = cloneSelectionWithEdges(selected, getEdges(), {
-          x: 24,
-          y: 24,
-        })
-        setNodes((nds) => [...nds.map((n) => ({ ...n, selected: false })), ...clonedNodes])
-        if (clonedEdges.length > 0) {
-          setEdges((eds) => [...eds.map((edge) => ({ ...edge, selected: false })), ...clonedEdges])
-        }
-        return
-      }
-
-      if (isModifier && e.shiftKey && e.key.toLowerCase() === 'l') {
-        e.preventDefault()
-        handleAutoLayout()
-        return
-      }
-
-      if (isModifier && (e.key === ']' || e.key === '}')) {
-        e.preventDefault()
-        const selectedIds = new Set(getNodes().filter((n) => n.selected).map((n) => n.id))
-        if (selectedIds.size > 0) {
-          setNodes((nds) => reorderNodesLayer(nds, selectedIds, e.shiftKey ? 'front' : 'forward'))
-        }
-        return
-      }
-
-      if (isModifier && (e.key === '[' || e.key === '{')) {
-        e.preventDefault()
-        const selectedIds = new Set(getNodes().filter((n) => n.selected).map((n) => n.id))
-        if (selectedIds.size > 0) {
-          setNodes((nds) => reorderNodesLayer(nds, selectedIds, e.shiftKey ? 'back' : 'backward'))
-        }
-        return
-      }
-
-      if (!isModifier && e.key === 'Enter') {
-        const selectedNodes = getNodes().filter((n) => n.selected)
-        const selectedEdges = getEdges().filter((edge) => edge.selected)
-        if (
-          selectedNodes.length === 1 &&
-          selectedEdges.length === 0 &&
-          selectedNodes[0].data?.shape !== 'freehand' &&
-          !selectedNodes[0].data?.locked
-        ) {
-          e.preventDefault()
-          window.dispatchEvent(
-            new CustomEvent('ghost:edit-node-label', { detail: { nodeId: selectedNodes[0].id } })
-          )
-        } else if (selectedEdges.length === 1 && selectedNodes.length === 0) {
-          e.preventDefault()
-          window.dispatchEvent(
-            new CustomEvent('ghost:edit-edge-label', { detail: { edgeId: selectedEdges[0].id } })
-          )
-        }
-        return
-      }
-
-      if (
-        !isModifier &&
-        (e.key === 'ArrowUp' ||
-          e.key === 'ArrowDown' ||
-          e.key === 'ArrowLeft' ||
-          e.key === 'ArrowRight')
-      ) {
-        const selectedIds = new Set(getNodes().filter((n) => n.selected).map((n) => n.id))
-        if (selectedIds.size === 0) return
-        e.preventDefault()
-        const step = e.shiftKey ? 15 : 1
-        const dx = e.key === 'ArrowLeft' ? -step : e.key === 'ArrowRight' ? step : 0
-        const dy = e.key === 'ArrowUp' ? -step : e.key === 'ArrowDown' ? step : 0
-        setNodes((nds) => nudgeSelectedNodes(nds, selectedIds, dx, dy))
-      }
+      dispatchCanvasShortcut(e, {
+        isReadOnly,
+        activeTool,
+        store: storeAdapter,
+        setTool,
+        toggleToolLocked,
+        toggleShortcuts: () => setShowShortcuts((prev) => !prev),
+        closeShortcuts: () => setShowShortcuts(false),
+        zoomIn: handleZoomIn,
+        zoomOut: handleZoomOut,
+        zoomToOne: () => zoomTo(1, { duration: 240 }),
+        fitAll: () => fitView({ duration: 300, padding: 0.2 }),
+        fitNodes: (selected) => fitView({ nodes: selected, duration: 300, padding: 0.35 }),
+        undo,
+        redo,
+        canUndo: !isReadOnly && canUndo,
+        canRedo: !isReadOnly && canRedo,
+        copySelection: handleCopySelection,
+        pasteClipboard: handlePasteClipboard,
+        autoLayout: handleAutoLayout,
+      })
     }
 
     window.addEventListener('keydown', handleKeyDown)
@@ -820,13 +672,18 @@ function CanvasInner({ projectId }: { projectId: string }) {
   }, [
     isReadOnly,
     activeTool,
-    getNodes,
-    getEdges,
-    setNodes,
-    setEdges,
-    deleteElements,
+    storeAdapter,
+    setTool,
+    toggleToolLocked,
+    setShowShortcuts,
+    handleZoomIn,
+    handleZoomOut,
     zoomTo,
     fitView,
+    undo,
+    redo,
+    canUndo,
+    canRedo,
     handleCopySelection,
     handlePasteClipboard,
     handleAutoLayout,
@@ -982,37 +839,17 @@ function CanvasInner({ projectId }: { projectId: string }) {
       if (!isCanvasSurfaceTarget(event.target)) return
 
       const centerFlow = screenToFlowPosition({ x: event.clientX, y: event.clientY })
-      const width = 160
-      const height = 76
-      const id = createCanvasNodeId('rectangle')
-      markNodeForAutoEdit(id)
-      const palette = NODE_COLORS[toolDefaults.color] || NODE_COLORS.default
-
-      const newNode: CanvasNodeType = {
-        id,
-        type: 'canvasNode',
+      const defaults = getDefaultNodeSize('rectangle')
+      const newNode = buildStyledCanvasNode({
+        shape: 'rectangle',
         position: {
-          x: Math.round(centerFlow.x - width / 2),
-          y: Math.round(centerFlow.y - height / 2),
+          x: Math.round(centerFlow.x - defaults.width / 2),
+          y: Math.round(centerFlow.y - defaults.height / 2),
         },
-        style: { width, height },
+        toolDefaults,
         selected: true,
-        data: {
-          label: '',
-          shape: 'rectangle',
-          color: toolDefaults.color,
-          strokeColor: palette.stroke,
-          fillStyle: toolDefaults.fillStyle,
-          borderStyle: toolDefaults.borderStyle,
-          strokeWidth: toolDefaults.strokeWidth,
-          roughness: toolDefaults.roughness,
-          roundness: toolDefaults.roundness,
-          fontSize: toolDefaults.fontSize,
-          textAlign: toolDefaults.textAlign,
-          opacity: toolDefaults.opacity,
-          seed: hashNodeSeed(id),
-        },
-      }
+        autoEdit: true,
+      })
       setNodes((nds) => [...nds.map((n) => ({ ...n, selected: false })), newNode])
     },
     [isReadOnly, isSpacePanning, activeTool, screenToFlowPosition, toolDefaults, setNodes]
@@ -1026,24 +863,13 @@ function CanvasInner({ projectId }: { projectId: string }) {
 
       if (activeTool === 'text') {
         const position = screenToFlowPosition({ x: event.clientX, y: event.clientY })
-        const id = createCanvasNodeId('text')
-        markNodeForAutoEdit(id)
-        const activeColor = NODE_COLORS[toolDefaults.color]?.text || 'var(--text-primary)'
-        const newNode: CanvasNodeType = {
-          id,
-          type: 'textNode',
+        const newNode = buildStyledCanvasNode({
+          shape: 'text',
           position,
-          style: { width: 160 },
-          data: {
-            label: '',
-            shape: 'text',
-            color: toolDefaults.color,
-            strokeColor: toolDefaults.color === 'default' ? 'var(--text-primary)' : activeColor,
-            fontSize: toolDefaults.fontSize,
-            textAlign: toolDefaults.textAlign,
-            opacity: toolDefaults.opacity,
-          },
-        }
+          size: { width: 160 },
+          toolDefaults,
+          autoEdit: true,
+        })
         setNodes((nds) => [...nds, newNode])
         if (!toolLocked) setTool('select')
       }
@@ -1082,7 +908,7 @@ function CanvasInner({ projectId }: { projectId: string }) {
   const handleEdgeDoubleClick = useCallback(
     (_: React.MouseEvent, edge: CanvasEdgeType) => {
       if (isReadOnly) return
-      window.dispatchEvent(new CustomEvent('ghost:edit-edge-label', { detail: { edgeId: edge.id } }))
+      requestEditEdgeLabel(edge.id)
     },
     [isReadOnly]
   )

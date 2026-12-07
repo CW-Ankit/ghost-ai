@@ -25,18 +25,20 @@ import {
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { useReactFlow } from '@xyflow/react'
-import { CanvasEdge, CanvasEdgeData, CanvasNode, NODE_COLORS, NodeShape } from '@/lib/canvas/types'
+import { CanvasEdge, CanvasEdgeData, CanvasNode, NodeShape } from '@/lib/canvas/types'
 import { useCanvasTool } from '../context/canvas-tool-context'
-import { createCanvasNodeId, markNodeForAutoEdit } from '../lib/canvas-helpers'
+import { LayerOrderAction, reverseCanvasEdge } from '../lib/canvas-actions'
 import {
-  cloneSelectionWithEdges,
-  findEnclosedNodeIds,
-  fitFrameToEnclosedNodes,
-  LayerOrderAction,
-  reorderNodesLayer,
-  reverseCanvasEdge,
-} from '../lib/canvas-actions'
-import { hashNodeSeed } from '../lib/rough-shape'
+  buildStyledCanvasNode,
+  duplicateSelection,
+  fitFrameSelection,
+  getDefaultNodeSize,
+  reorderSelectionLayer,
+  requestEditEdgeLabel,
+  requestEditNodeLabel,
+  selectAllElements,
+  selectFrameContents,
+} from '../lib/canvas-commands'
 
 interface MenuItemProps {
   label: string
@@ -102,8 +104,18 @@ export function ContextMenu({
   onAutoLayout,
   hasClipboard,
 }: ContextMenuProps) {
-  const { getNode, getEdge, getNodes, getEdges, setNodes, setEdges, screenToFlowPosition, fitView } =
-    useReactFlow<CanvasNode, CanvasEdge>()
+  const {
+    getNode,
+    getEdge,
+    getNodes,
+    getEdges,
+    setNodes,
+    setEdges,
+    deleteElements,
+    screenToFlowPosition,
+    fitView,
+  } = useReactFlow<CanvasNode, CanvasEdge>()
+  const store = { getNodes, getEdges, setNodes, setEdges, deleteElements }
   const { toolDefaults } = useCanvasTool()
   const menuRef = useRef<HTMLDivElement>(null)
 
@@ -141,15 +153,7 @@ export function ContextMenu({
   }, [onClose])
 
   const handleDuplicate = () => {
-    if (activeNodes.length === 0) return
-    const { clonedNodes, clonedEdges } = cloneSelectionWithEdges(activeNodes, getEdges(), {
-      x: 24,
-      y: 24,
-    })
-    setNodes((nds) => [...nds.map((n) => ({ ...n, selected: false })), ...clonedNodes])
-    if (clonedEdges.length > 0) {
-      setEdges((eds) => [...eds, ...clonedEdges])
-    }
+    if (!duplicateSelection(store, activeNodes)) return
     onClose()
   }
 
@@ -159,8 +163,7 @@ export function ContextMenu({
   }
 
   const handleReorder = (action: LayerOrderAction) => {
-    if (activeNodeIds.size === 0) return
-    setNodes((nds) => reorderNodesLayer(nds, activeNodeIds, action))
+    if (!reorderSelectionLayer(store, action, activeNodeIds)) return
     onClose()
   }
 
@@ -186,29 +189,25 @@ export function ContextMenu({
 
   const handleEditNodeLabel = () => {
     if (!node || node.data?.locked || node.data?.shape === 'freehand') return
-    window.dispatchEvent(new CustomEvent('ghost:edit-node-label', { detail: { nodeId: node.id } }))
+    requestEditNodeLabel(node.id)
     onClose()
   }
 
   const handleFitFrame = () => {
     if (!node || node.data?.shape !== 'frame') return
-    setNodes((nds) => fitFrameToEnclosedNodes(node.id, nds))
+    fitFrameSelection(store, node.id)
     onClose()
   }
 
   const handleSelectFrameContents = () => {
     if (!node || node.data?.shape !== 'frame') return
-    setNodes((nds) => {
-      const enclosed = new Set(findEnclosedNodeIds(node, nds))
-      if (enclosed.size === 0) return nds
-      return nds.map((n) => ({ ...n, selected: enclosed.has(n.id) }))
-    })
+    selectFrameContents(store, node)
     onClose()
   }
 
   const handleEditEdgeLabel = () => {
     if (!edge) return
-    window.dispatchEvent(new CustomEvent('ghost:edit-edge-label', { detail: { edgeId: edge.id } }))
+    requestEditEdgeLabel(edge.id)
     onClose()
   }
 
@@ -236,51 +235,25 @@ export function ContextMenu({
   }
 
   const selectAll = () => {
-    setNodes((nds) => nds.map((n) => ({ ...n, selected: true })))
-    setEdges((eds) => eds.map((e) => ({ ...e, selected: true })))
+    selectAllElements(store)
     onClose()
   }
 
   const quickAddAtCursor = (shape: NodeShape) => {
     const pos = screenToFlowPosition({ x: menu.x, y: menu.y })
-    const id = createCanvasNodeId(shape)
-    const isFrame = shape === 'frame'
     const isText = shape === 'text'
-    const width = isFrame ? 420 : 160
-    const height = isFrame ? 280 : isText ? undefined : 76
-    if (!isFrame) markNodeForAutoEdit(id)
-
-    const palette = NODE_COLORS[toolDefaults.color] || NODE_COLORS.default
-    const newNode: CanvasNode = {
-      id,
-      type: isFrame ? 'frameNode' : isText ? 'textNode' : 'canvasNode',
+    const defaults = getDefaultNodeSize(shape)
+    const newNode = buildStyledCanvasNode({
+      shape,
       position: {
-        x: Math.round(pos.x - (isText ? 40 : width / 2)),
-        y: Math.round(pos.y - (isText ? 16 : (height ?? 76) / 2)),
+        x: Math.round(pos.x - (isText ? 40 : defaults.width / 2)),
+        y: Math.round(pos.y - (isText ? 16 : defaults.height / 2)),
       },
-      style: height ? { width, height } : { width },
-      ...(isFrame ? { zIndex: -10 } : {}),
-      data: {
-        label: isFrame ? 'Container' : '',
-        shape,
-        color: isFrame && toolDefaults.color === 'default' ? 'teal' : toolDefaults.color,
-        strokeColor: isText
-          ? toolDefaults.color === 'default'
-            ? 'var(--text-primary)'
-            : palette.text
-          : palette.stroke,
-        fillStyle: toolDefaults.fillStyle,
-        borderStyle: isFrame ? 'dashed' : toolDefaults.borderStyle,
-        strokeWidth: toolDefaults.strokeWidth,
-        roughness: toolDefaults.roughness,
-        roundness: toolDefaults.roundness,
-        fontSize: toolDefaults.fontSize,
-        textAlign: toolDefaults.textAlign,
-        opacity: toolDefaults.opacity,
-        seed: hashNodeSeed(id),
-      },
-    }
-    setNodes((nds) => [...nds.map((n) => ({ ...n, selected: false })), { ...newNode, selected: true }])
+      toolDefaults,
+      selected: true,
+      autoEdit: true,
+    })
+    setNodes((nds) => [...nds.map((n) => ({ ...n, selected: false })), newNode])
     onClose()
   }
 

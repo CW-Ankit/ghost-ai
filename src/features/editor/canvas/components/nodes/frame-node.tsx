@@ -14,6 +14,7 @@ import { cn } from '@/lib/utils'
 import { useEditorRoom } from '@/features/editor/context/editor-room-context'
 import { buildRoughShapePaths, hashNodeSeed } from '../../lib/rough-shape'
 import { consumeNodeAutoEdit } from '../../lib/canvas-helpers'
+import { subscribeEditNodeLabel } from '../../lib/canvas-commands'
 
 const LABEL_SIZE: Record<FontSize, string> = {
   sm: 'text-[11px]',
@@ -61,14 +62,7 @@ function FrameNodeComponent({ id, data, selected, width, height }: NodeProps<Can
 
   useEffect(() => {
     if (isReadOnly || locked) return
-    const handleEditTrigger = (event: Event) => {
-      const detail = (event as CustomEvent<{ nodeId?: string }>).detail
-      if (detail?.nodeId === id) {
-        setIsEditing(true)
-      }
-    }
-    window.addEventListener('ghost:edit-node-label', handleEditTrigger)
-    return () => window.removeEventListener('ghost:edit-node-label', handleEditTrigger)
+    return subscribeEditNodeLabel(id, () => setIsEditing(true))
   }, [id, isReadOnly, locked])
 
   useEffect(() => {

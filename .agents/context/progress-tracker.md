@@ -22,6 +22,11 @@ Update this file whenever the current phase, active feature, or implementation s
 
 ## Completed
 
+- [x] Collapsed Canvas Command & Shortcut Dispatch (`refactor/deepen-room-flow-storage`, Candidate #4):
+  - Created headless `src/features/editor/canvas/lib/canvas-commands.ts` owning `CanvasStoreAdapter`, `buildStyledCanvasNode`, `duplicateSelection`, `deleteUnlockedSelection`, `selectAllElements`, `clearSelection`, `reorderSelectionLayer`, `fitFrameSelection`, `selectFrameContents`, `nudgeSelection`, typed label-edit helpers (`requestEditNodeLabel`/`subscribeEditNodeLabel`, `requestEditEdgeLabel`/`subscribeEditEdgeLabel`), and unified `dispatchCanvasShortcut`.
+  - Fixed duplicated-edge deselection inconsistency in `properties-panel.tsx`, fixed locked-node deletion guard in `properties-panel.tsx`, eliminated the `Escape` listener race between `canvas-tool-context.tsx` and `canvas.tsx`, and deleted shallow `src/features/editor/canvas/hooks/use-keyboard-shortcuts.ts`.
+  - Added `src/features/editor/canvas/lib/canvas-commands.test.ts` covering node creation, edge deselection on duplicate, locked-node deletion protection, and unified shortcut dispatch.
+
 - [x] Unified Canonical Canvas Snapshot & Template Contract (`refactor/deepen-room-flow-storage`, Candidate #5):
   - Added canonical `toCanvasSnapshot(nodes, edges)` in `convex/lib/canvasSnapshot.ts`, enforcing strict `canvasSnapshotValidator` typing on `convex/projects.ts` (`saveCanvas`, removing `v.any()`) and replacing duplicate snapshot projections in `convex/model/projects.ts`, `src/app/api/canvas/save/route.ts` (fixing the `#171b22` hex fallback color bug to `'default'`), and `src/features/editor/canvas/hooks/use-canvas-autosave.ts`, while removing unused `toTemplateSnapshot` from `src/lib/templates.ts`.
   - Consolidated duplicate `Snapshot` interfaces in `src/features/dashboard/components/canvas-preview.tsx` and `src/lib/search/search-engine.ts` onto `CanvasSnapshot` from `convex/lib/canvasSnapshot.ts`, added `'frame'` support (`frameNode`, `420x280`) to `convex/model/aiTools.ts`, and added `convex/lib/canvasSnapshot.test.ts`.
