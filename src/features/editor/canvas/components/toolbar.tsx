@@ -22,7 +22,7 @@ import {
 import { cn } from '@/lib/utils'
 import { CanvasTool } from '@/lib/canvas/types'
 import { useCanvasTool } from '../context/canvas-tool-context'
-import { useCanvasContext } from '../context/canvas-context'
+import { useEditorRoom } from '@/features/editor/context/editor-room-context'
 import { useAppSettings } from '@/hooks/use-app-settings'
 
 interface ToolItem {
@@ -122,7 +122,7 @@ const DRAW_TOOLS: ToolItem[] = [
 
 export function CanvasToolbar() {
   const { activeTool, setTool, toolLocked, toggleToolLocked, setShowShortcuts } = useCanvasTool()
-  const { isReadOnly } = useCanvasContext()
+  const { isReadOnly } = useEditorRoom()
   const { settings } = useAppSettings()
   const compact = settings.compactToolbar
   const showTooltips = settings.showTooltips

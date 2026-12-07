@@ -15,7 +15,6 @@ import {
 import '@xyflow/react/dist/style.css'
 import { useLiveblocksFlow } from '@liveblocks/react-flow'
 import {
-  useMutation as useLiveblocksMutation,
   useUndo,
   useRedo,
   useCanUndo,
@@ -23,7 +22,6 @@ import {
   useHistory,
   useUpdateMyPresence,
 } from '@liveblocks/react'
-import { LiveObject, LiveMap, type Json, type JsonObject, type LsonObject } from '@liveblocks/client'
 import { CanvasNode } from './nodes/canvas-node'
 import { TextNode } from './nodes/text-node'
 import { FreehandNode } from './nodes/freehand-node'
@@ -33,24 +31,20 @@ import { CanvasToolbar } from './toolbar'
 import { CanvasControlBar } from './canvas-control-bar'
 import { PresenceAvatars } from './presence-avatars'
 import { CollaboratorSelections, LiveCursors } from './live-cursors'
-import { CanvasContextProvider, useCanvasContext } from '../context/canvas-context'
+import { useEditorRoom } from '@/features/editor/context/editor-room-context'
 import { CanvasToolProvider, useCanvasTool } from '../context/canvas-tool-context'
 import { PropertiesPanel } from './properties-panel'
 import { ShortcutsDialog } from './shortcuts-dialog'
 import { ContextMenu, ContextMenuState } from './context-menu'
 import { GhostConnecting, GhostEmptyCanvas } from '@/components/illustrations'
 import { useKeyboardShortcuts } from '@/features/editor/canvas/hooks/use-keyboard-shortcuts'
-import { useCanvasAutosave } from '@/features/editor/canvas/hooks/use-canvas-autosave'
 import { useAppSettings } from '@/hooks/use-app-settings'
-import { useSaveContext } from '../context/save-context'
 import {
   CanvasNode as CanvasNodeType,
   CanvasEdge as CanvasEdgeType,
   NODE_COLORS,
   NodeShape,
   CanvasTool,
-  SerializedCanvasNode,
-  SerializedCanvasEdge,
 } from '@/lib/canvas/types'
 import {
   createCanvasNodeId,
@@ -81,7 +75,6 @@ import {
 import { useQuery } from 'convex/react'
 import { api } from '@/convex/_generated/api'
 import { Id } from '@/convex/_generated/dataModel'
-import { useParams } from 'next/navigation'
 
 const nodeTypes = {
   canvasNode: CanvasNode,
@@ -134,40 +127,8 @@ function isCanvasSurfaceTarget(target: EventTarget | null): boolean {
   return Boolean(target.closest('.react-flow__pane') || target.closest('.react-flow__background'))
 }
 
-// Liveblocks storage is untyped in this room (no schema), so the flow object
-// is narrowed to this shape wherever it is read or written.
-type FlowNodesMap = LiveMap<string, LiveObject<LsonObject>>
-type FlowEdgesMap = LiveMap<string, LiveObject<LsonObject>>
-
-function isJsonValue(value: unknown): value is Json {
-  if (
-    value === null ||
-    typeof value === 'string' ||
-    typeof value === 'number' ||
-    typeof value === 'boolean'
-  ) {
-    return true
-  }
-  if (Array.isArray(value)) return value.every(isJsonValue)
-  if (typeof value === 'object') {
-    return Object.values(value as Record<string, unknown>).every(isJsonValue)
-  }
-  return false
-}
-
-function toJsonObject(data: Record<string, unknown> | object | undefined): JsonObject {
-  if (!data || typeof data !== 'object') return {}
-  const props: JsonObject = {}
-  for (const [key, value] of Object.entries(data)) {
-    if (isJsonValue(value)) props[key] = value
-  }
-  return props
-}
-
 function CanvasInner({ projectId }: { projectId: string }) {
-  const params = useParams()
-  const roomId = params?.roomId as string
-  const { isReadOnly } = useCanvasContext()
+  const { project: projectDoc, isReadOnly, hydrateRoom } = useEditorRoom()
   const { activeTool, setTool, toolLocked, toolDefaults } = useCanvasTool()
   const { settings } = useAppSettings()
 
@@ -1180,130 +1141,7 @@ function CanvasInner({ projectId }: { projectId: string }) {
     [isReadOnly, setNodes, setEdges]
   )
 
-  // ——— Autosave ———
-  const { saveStatus, lastSavedAt, saveNow } = useCanvasAutosave({
-    projectId,
-    roomId,
-    nodes,
-    edges,
-    debounceMs: 2500,
-    enabled: !isReadOnly,
-  })
-
-  const { setSaveStatus, setLastSavedAt, registerSaveHandler } = useSaveContext()
-
-  useEffect(() => {
-    setSaveStatus(saveStatus)
-  }, [saveStatus, setSaveStatus])
-  useEffect(() => {
-    setLastSavedAt(lastSavedAt)
-  }, [lastSavedAt, setLastSavedAt])
-  useEffect(() => {
-    registerSaveHandler(saveNow)
-  }, [registerSaveHandler, saveNow])
-
   // ——— Rehydrate saved canvas ———
-  const loadSavedState = useLiveblocksMutation(
-    ({ storage }, savedData: { nodes: SerializedCanvasNode[]; edges: SerializedCanvasEdge[] }) => {
-      // The room storage is untyped (no schema), so narrow the flow object to
-      // its known shape.
-      const flow = storage.get('flow') as
-        | LiveObject<{ nodes: FlowNodesMap; edges: FlowEdgesMap }>
-        | undefined
-      if (!flow) {
-        const nodesMap: FlowNodesMap = new LiveMap()
-        const edgesMap: FlowEdgesMap = new LiveMap()
-        savedData.nodes.forEach((n) => {
-          nodesMap.set(
-            n.id,
-            new LiveObject<LsonObject>({
-              id: n.id,
-              type: n.type || 'canvasNode',
-              position: toJsonObject(n.position),
-              data: new LiveObject<LsonObject>(toJsonObject(n.data)),
-              ...(n.style ? { style: toJsonObject(n.style) } : {}),
-              ...(typeof n.zIndex === 'number' ? { zIndex: n.zIndex } : {}),
-              ...(typeof n.width === 'number' ? { width: n.width } : {}),
-              ...(typeof n.height === 'number' ? { height: n.height } : {}),
-            })
-          )
-        })
-        savedData.edges.forEach((e) => {
-          edgesMap.set(
-            e.id,
-            new LiveObject<LsonObject>({
-              id: e.id,
-              source: e.source,
-              target: e.target,
-              sourceHandle: e.sourceHandle ?? null,
-              targetHandle: e.targetHandle ?? null,
-              type: e.type || 'canvasEdge',
-              ...(e.markerEnd ? { markerEnd: toJsonObject(e.markerEnd as object) } : {}),
-              data: new LiveObject<LsonObject>(toJsonObject(e.data)),
-            })
-          )
-        })
-        storage.set(
-          'flow',
-          new LiveObject<{ nodes: FlowNodesMap; edges: FlowEdgesMap }>({
-            nodes: nodesMap,
-            edges: edgesMap,
-          })
-        )
-        return
-      }
-
-      const nodesMap = flow.get('nodes')
-      const edgesMap = flow.get('edges')
-
-      // Re-check emptiness right before wiping: a collaborator may have
-      // populated the room while the snapshot was being fetched.
-      const roomStillEmpty =
-        (!nodesMap || nodesMap.size === 0) && (!edgesMap || edgesMap.size === 0)
-      if (!roomStillEmpty) return
-
-      if (nodesMap) {
-        for (const key of Array.from(nodesMap.keys())) nodesMap.delete(key)
-        for (const node of savedData.nodes) {
-          nodesMap.set(
-            node.id,
-            new LiveObject<LsonObject>({
-              id: node.id,
-              type: node.type || 'canvasNode',
-              position: toJsonObject(node.position),
-              data: new LiveObject<LsonObject>(toJsonObject(node.data)),
-              ...(node.style ? { style: toJsonObject(node.style) } : {}),
-              ...(typeof node.zIndex === 'number' ? { zIndex: node.zIndex } : {}),
-              ...(typeof node.width === 'number' ? { width: node.width } : {}),
-              ...(typeof node.height === 'number' ? { height: node.height } : {}),
-            })
-          )
-        }
-      }
-
-      if (edgesMap) {
-        for (const key of Array.from(edgesMap.keys())) edgesMap.delete(key)
-        for (const edge of savedData.edges) {
-          edgesMap.set(
-            edge.id,
-            new LiveObject<LsonObject>({
-              id: edge.id,
-              source: edge.source,
-              target: edge.target,
-              sourceHandle: edge.sourceHandle ?? null,
-              targetHandle: edge.targetHandle ?? null,
-              type: edge.type || 'canvasEdge',
-              ...(edge.markerEnd ? { markerEnd: toJsonObject(edge.markerEnd as object) } : {}),
-              data: new LiveObject<LsonObject>(toJsonObject(edge.data)),
-            })
-          )
-        }
-      }
-    },
-    []
-  )
-
-  const projectDoc = useQuery(api.projects.getByRoomId, roomId ? { roomId } : 'skip')
   const canvasBlobUrl = useQuery(
     api.projects.getCanvasUrl,
     projectId ? { projectId: projectId as Id<'projects'> } : 'skip'
@@ -1345,7 +1183,7 @@ function CanvasInner({ projectId }: { projectId: string }) {
               : payload
             const canvasData = parseCanvasSnapshot(source)
             if (canvasData && canvasData.nodes.length > 0) {
-              loadSavedState(canvasData)
+              hydrateRoom(canvasData, { onlyIfEmpty: true })
               setTimeout(() => fitView({ duration: 400, padding: 0.2 }), 150)
             }
           }
@@ -1360,7 +1198,7 @@ function CanvasInner({ projectId }: { projectId: string }) {
       hasAttemptedHydration.current = true
       const parsed = parseCanvasSnapshot(templateDoc)
       if (parsed) {
-        loadSavedState(parsed)
+        hydrateRoom(parsed, { onlyIfEmpty: true })
         setTimeout(() => fitView({ duration: 400, padding: 0.2 }), 150)
       }
     }
@@ -1370,7 +1208,7 @@ function CanvasInner({ projectId }: { projectId: string }) {
     projectId,
     canvasBlobUrl,
     templateDoc,
-    loadSavedState,
+    hydrateRoom,
     fitView,
     isReadOnly,
   ])
@@ -1723,19 +1561,15 @@ export function Canvas({
   projectId?: string
   isReadOnly?: boolean
 }) {
-  const params = useParams()
-  const roomId = (Array.isArray(params?.roomId) ? params?.roomId[0] : params?.roomId) as string
-  const project = useQuery(api.projects.getByRoomId, { roomId: roomId ?? '' })
-  const projectId = propProjectId || (project?._id as string)
-  const isReadOnly = propIsReadOnly ?? Boolean((project as { isReadOnly?: boolean } | null)?.isReadOnly)
+  const room = useEditorRoom()
+  const projectId = propProjectId || room.projectId || ''
+  const isReadOnly = propIsReadOnly ?? room.isReadOnly
 
   return (
-    <CanvasContextProvider isReadOnly={isReadOnly}>
-      <CanvasToolProvider isReadOnly={isReadOnly}>
-        <div className="h-full w-full">
-          <CanvasInner projectId={projectId} />
-        </div>
-      </CanvasToolProvider>
-    </CanvasContextProvider>
+    <CanvasToolProvider isReadOnly={isReadOnly}>
+      <div className="h-full w-full">
+        <CanvasInner projectId={projectId} />
+      </div>
+    </CanvasToolProvider>
   )
 }

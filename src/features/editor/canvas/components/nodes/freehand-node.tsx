@@ -4,10 +4,10 @@ import React, { useEffect, useState } from 'react'
 import { NodeProps, NodeResizer } from '@xyflow/react'
 import { cn } from '@/lib/utils'
 import { CanvasNode } from '@/lib/canvas/types'
-import { useCanvasContext } from '../../context/canvas-context'
+import { useEditorRoom } from '@/features/editor/context/editor-room-context'
 
 function FreehandNodeComponent({ data, selected, width, height }: NodeProps<CanvasNode>) {
-  const { isReadOnly } = useCanvasContext()
+  const { isReadOnly } = useEditorRoom()
   const [shiftHeld, setShiftHeld] = useState(false)
 
   const pathData: string = data.pathData || ''

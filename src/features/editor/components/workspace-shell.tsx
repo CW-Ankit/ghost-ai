@@ -21,10 +21,8 @@ import { EditorShell } from '@/features/dashboard'
 import { SearchCommandBar } from '@/features/dashboard'
 import { useProjectActions } from '@/hooks/use-project-actions'
 import { ProjectDialogsComponent } from '@/features/dashboard'
-import { useQuery, useMutation } from 'convex/react'
+import { useMutation } from 'convex/react'
 import { api } from '@/convex/_generated/api'
-import { useMutation as useLiveblocksMutation, useStorage } from '@liveblocks/react'
-import { LiveObject, LiveMap } from '@liveblocks/client'
 import { useEdges, useNodes, useReactFlow } from '@xyflow/react'
 import type { CanvasEdge, CanvasNode } from '@/lib/canvas/types'
 import type { QuickActionItem } from '@/lib/search/search-engine'
@@ -33,7 +31,7 @@ import { toast } from 'sonner'
 import { StarterTemplatesModal } from '@/features/dashboard'
 import type { CanvasTemplate } from '@/lib/templates'
 import { AISidebar } from '../ai/components/ai-sidebar'
-import { SaveProvider, useSaveContext } from '../canvas/context/save-context'
+import { useEditorRoom } from '../context/editor-room-context'
 import { AccessDenied } from './access-denied'
 import { exportCanvasToPng, exportCanvasToSvg } from '@/features/editor/canvas/lib/canvas-export'
 
@@ -42,7 +40,7 @@ interface WorkspaceShellProps {
 }
 
 function SaveStatusIndicator({ isReadOnly }: { isReadOnly?: boolean }) {
-  const { saveStatus, triggerSave } = useSaveContext()
+  const { saveStatus, triggerSave } = useEditorRoom()
 
   if (isReadOnly) {
     return (
@@ -109,7 +107,7 @@ function WorkspaceShellInner({ children }: WorkspaceShellProps) {
   const router = useRouter()
   const roomIdParam = params?.roomId
   const roomId = (Array.isArray(roomIdParam) ? roomIdParam[0] : roomIdParam) as string | undefined
-  const project = useQuery(api.projects.getByRoomId, { roomId: roomId ?? '' })
+  const { project, isStorageLoaded, nodeCount, hydrateRoom } = useEditorRoom()
 
   const setPresence = useMutation(api.presence.setPresence)
   const clearPresence = useMutation(api.presence.clearPresence)
@@ -146,103 +144,13 @@ function WorkspaceShellInner({ children }: WorkspaceShellProps) {
   const canvasNodes = useNodes<CanvasNode>()
   const canvasEdges = useEdges<CanvasEdge>()
 
-  // `null` while Liveblocks storage is still hydrating — treat that as
-  // "unknown canvas contents" so template applies cannot race the hydration
-  // and silently wipe nodes that arrive moments later.
-  const storedNodeCount =
-    useStorage((root: any) => {
-      const flow = root?.flow
-      if (!flow || !flow.nodes) return 0
-      return flow.nodes.size !== undefined ? flow.nodes.size : Object.keys(flow.nodes).length
-    }) ?? null
-  const isCanvasStorageLoaded = storedNodeCount !== null
-  const nodeCount = storedNodeCount ?? 0
-
-  const loadTemplate = useLiveblocksMutation(({ storage }, template: CanvasTemplate) => {
-    const flow = storage.get('flow') as any
-    if (!flow) {
-      const nodesMap = new LiveMap()
-      const edgesMap = new LiveMap()
-      template.nodes.forEach((n) => {
-        nodesMap.set(
-          n.id,
-          new LiveObject<any>({
-            id: n.id,
-            type: n.type || 'canvasNode',
-            position: n.position,
-            data: new LiveObject(n.data as any),
-            ...(n.style ? { style: n.style } : {}),
-          })
-        )
-      })
-      template.edges.forEach((e) => {
-        edgesMap.set(
-          e.id,
-          new LiveObject<any>({
-            id: e.id,
-            source: e.source,
-            target: e.target,
-            sourceHandle: e.sourceHandle,
-            targetHandle: e.targetHandle,
-            type: e.type || 'canvasEdge',
-            markerEnd: e.markerEnd,
-            data: new LiveObject((e.data || {}) as any),
-          })
-        )
-      })
-      storage.set('flow', new LiveObject({ nodes: nodesMap, edges: edgesMap }))
-      return
-    }
-
-    const nodesMap = flow.get('nodes')
-    const edgesMap = flow.get('edges')
-
-    if (nodesMap) {
-      const existingNodeKeys = Array.from(nodesMap.keys())
-      for (const key of existingNodeKeys) {
-        nodesMap.delete(key)
-      }
-      for (const node of template.nodes) {
-        nodesMap.set(
-          node.id,
-          new LiveObject<any>({
-            id: node.id,
-            type: node.type || 'canvasNode',
-            position: node.position,
-            data: new LiveObject(node.data as any),
-            ...(node.style ? { style: node.style } : {}),
-          })
-        )
-      }
-    }
-
-    if (edgesMap) {
-      const existingEdgeKeys = Array.from(edgesMap.keys())
-      for (const key of existingEdgeKeys) {
-        edgesMap.delete(key)
-      }
-      for (const edge of template.edges) {
-        edgesMap.set(
-          edge.id,
-          new LiveObject<any>({
-            id: edge.id,
-            source: edge.source,
-            target: edge.target,
-            sourceHandle: edge.sourceHandle,
-            targetHandle: edge.targetHandle,
-            type: edge.type || 'canvasEdge',
-            markerEnd: edge.markerEnd,
-            data: new LiveObject((edge.data || {}) as any),
-          })
-        )
-      }
-    }
-  }, [])
-
   const handleSelectTemplate = useCallback(
     (template: CanvasTemplate) => {
       try {
-        loadTemplate(template)
+        const applied = hydrateRoom({ nodes: template.nodes, edges: template.edges })
+        if (!applied) {
+          throw new Error('Room storage is not ready')
+        }
         toast.success(`Loaded ${template.name}`)
         setTimeout(() => {
           fitView({ duration: 400, padding: 0.2 })
@@ -252,7 +160,7 @@ function WorkspaceShellInner({ children }: WorkspaceShellProps) {
         toast.error('Failed to load template')
       }
     },
-    [loadTemplate, fitView]
+    [hydrateRoom, fitView]
   )
 
   const isReadOnly = Boolean(project?.isReadOnly)
@@ -456,7 +364,7 @@ function WorkspaceShellInner({ children }: WorkspaceShellProps) {
             // Only apply directly when storage is hydrated AND the canvas is
             // empty; otherwise route through the confirm dialog so an
             // unhydrated storage read cannot bypass the overwrite guard.
-            if (isCanvasStorageLoaded && nodeCount === 0) {
+            if (isStorageLoaded && nodeCount === 0) {
               handleSelectTemplate(template)
             } else {
               setInitialModalTemplate(template)
@@ -545,7 +453,7 @@ function WorkspaceShellInner({ children }: WorkspaceShellProps) {
           if (!isOpen) setInitialModalTemplate(null)
         }}
         onSelectTemplate={handleSelectTemplate}
-        hasExistingNodes={!isCanvasStorageLoaded || nodeCount > 0}
+        hasExistingNodes={!isStorageLoaded || nodeCount > 0}
         initialTemplate={initialModalTemplate}
         onDismissInitialTemplate={() => setInitialModalTemplate(null)}
       />
@@ -554,9 +462,5 @@ function WorkspaceShellInner({ children }: WorkspaceShellProps) {
 }
 
 export function WorkspaceShell({ children }: WorkspaceShellProps) {
-  return (
-    <SaveProvider>
-      <WorkspaceShellInner>{children}</WorkspaceShellInner>
-    </SaveProvider>
-  )
+  return <WorkspaceShellInner>{children}</WorkspaceShellInner>
 }

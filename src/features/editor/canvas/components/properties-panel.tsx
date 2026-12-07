@@ -51,7 +51,7 @@ import {
   RoughnessLevel,
   TextAlign,
 } from '@/lib/canvas/types'
-import { useCanvasContext } from '../context/canvas-context'
+import { useEditorRoom } from '@/features/editor/context/editor-room-context'
 import { useCanvasTool } from '../context/canvas-tool-context'
 import {
   alignSelectedNodes,
@@ -99,7 +99,7 @@ function SectionLabel({ children, right }: { children: React.ReactNode; right?: 
 }
 
 export function PropertiesPanel() {
-  const { isReadOnly } = useCanvasContext()
+  const { isReadOnly } = useEditorRoom()
   const { activeTool, toolDefaults, updateToolDefaults } = useCanvasTool()
   const { setNodes, setEdges, getEdges, deleteElements } = useReactFlow<CanvasNode, CanvasEdge>()
 

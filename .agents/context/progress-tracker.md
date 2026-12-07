@@ -22,6 +22,12 @@ Update this file whenever the current phase, active feature, or implementation s
 
 ## Completed
 
+- [x] Deepened Editor Room Flow Storage & Autosave (`refactor/deepen-room-flow-storage`, Candidate #1):
+  - Consolidated 3x duplicated Liveblocks `flow` CRDT serialization, hydration, template replacement, concurrent-edit diff reconciliation, and diff-clearing logic from `canvas.tsx`, `workspace-shell.tsx`, and `ai-sidebar.tsx` into one deep module `src/features/editor/lib/room-flow-storage.ts`, eliminating silent style-field drops (`fillStyle`, `roughness`, `roundness`, `strokeWidth`, `textAlign`, `seed`, `opacity`) during AI reconciliation and recursively sanitizing nested JSON values.
+  - Created `EditorRoomProvider` / `useEditorRoom` (`src/features/editor/context/editor-room-context.tsx`) mounted inside `CanvasProvider`, reducing 4 redundant `api.projects.getByRoomId` subscriptions across `CanvasProvider`, `WorkspaceShell`, `Canvas`, and `CanvasInner` to 1 and owning autosave (`useCanvasAutosave`) at the room seam.
+  - Deleted shallow pass-through contexts `src/features/editor/canvas/context/save-context.tsx` and `src/features/editor/canvas/context/canvas-context.tsx`, migrating all consumers (`toolbar.tsx`, `properties-panel.tsx`, `nodes/*.tsx`, `canvas-edge.tsx`, `workspace-shell.tsx`, `canvas.tsx`) to `useEditorRoom()`.
+  - Added 7 in-memory `@liveblocks/client` CRDT tests in `src/features/editor/lib/room-flow-storage.test.ts` plus snapshot projection and serialized save-queue tests in `src/features/editor/canvas/hooks/use-canvas-autosave.test.ts` (14 test files, 154/154 tests passing, `tsc --noEmit` 0 errors, `eslint .` 0 errors).
+
 - [x] Reorganized repository into a scalable `src/` + vertical-feature structure and automated architectural enforcement:
   - Moved application code into `src/` (`src/app/` with `(auth)`, `(marketing)`, `(workspace)` route groups, `src/components/`, `src/features/` for `auth`, `landing`, `dashboard`, `editor/canvas`, `editor/ai`, `src/hooks/`, `src/lib/`, `src/providers/`, `src/types/`, `src/test/`).
   - Colocated feature-scoped hooks, contexts, utilities, and `*.test.ts(x)` unit tests inside their owning feature slices (`src/features/editor/canvas/`, `src/features/editor/ai/`) and beside shared `src/lib/` & `src/hooks/` modules.

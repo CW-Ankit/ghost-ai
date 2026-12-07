@@ -9,6 +9,56 @@ import { CanvasNode, CanvasEdge } from '@/lib/canvas/types'
 
 export type SaveStatus = 'idle' | 'saving' | 'saved' | 'unsaved' | 'error'
 
+export interface AutosavePreviewSnapshot {
+  nodes: Array<{
+    id: string
+    x: number
+    y: number
+    shape: string
+    color: string
+    label?: string
+  }>
+  edges: Array<{
+    source: string
+    target: string
+    label?: string
+  }>
+}
+
+/** Projects live React Flow nodes/edges into the compact Convex dashboard preview shape. */
+export function buildAutosavePreviewSnapshot(
+  nodes: CanvasNode[],
+  edges: CanvasEdge[]
+): AutosavePreviewSnapshot {
+  return {
+    nodes: nodes.map((n) => ({
+      id: n.id,
+      x: n.position?.x ?? 0,
+      y: n.position?.y ?? 0,
+      shape: typeof n.data?.shape === 'string' && n.data.shape ? n.data.shape : 'rectangle',
+      color: typeof n.data?.color === 'string' && n.data.color ? n.data.color : 'default',
+      label: typeof n.data?.label === 'string' ? n.data.label : undefined,
+    })),
+    edges: edges.map((e) => ({
+      source: e.source,
+      target: e.target,
+      label: typeof e.data?.label === 'string' ? e.data.label : undefined,
+    })),
+  }
+}
+
+/** Serializes async save tasks so overlapping manual/autosaves always complete in request order. */
+export function createSerializedSaveQueue() {
+  let tail: Promise<unknown> = Promise.resolve()
+  return {
+    enqueue(run: () => Promise<boolean>): Promise<boolean> {
+      const queued = tail.then(run, run)
+      tail = queued.catch(() => false)
+      return queued
+    },
+  }
+}
+
 interface UseCanvasAutosaveProps {
   projectId?: string
   roomId?: string
@@ -34,16 +84,11 @@ export function useCanvasAutosave({
   const lastSavedFingerprint = useRef<string>('')
   const timerRef = useRef<NodeJS.Timeout | null>(null)
   const isInitialMount = useRef(true)
-  // Serialized saves: every save chains onto the previous one so an in-flight
-  // autosave and a manual save can never complete out of order. The version
-  // counter marks the newest requested save.
-  const saveQueueRef = useRef<Promise<unknown>>(Promise.resolve())
-  const saveVersionRef = useRef(0)
+  const saveQueueRef = useRef(createSerializedSaveQueue())
 
   const saveNow = useCallback(async (): Promise<boolean> => {
     if (!enabled || !projectId || !nodes || !edges) return false
 
-    const version = ++saveVersionRef.current
     // Snapshot the payload at request time; the queued run uses exactly this.
     const nodesSnapshot = nodes
     const edgesSnapshot = edges
@@ -72,21 +117,7 @@ export function useCanvasAutosave({
         const { blobUrl } = await response.json()
 
         // 2. Prepare lightweight snapshot for dashboard preview
-        const snapshot = {
-          nodes: nodesSnapshot.map((n) => ({
-            id: n.id,
-            x: n.position?.x ?? 0,
-            y: n.position?.y ?? 0,
-            shape: n.data?.shape,
-            color: n.data?.color,
-            label: n.data?.label,
-          })),
-          edges: edgesSnapshot.map((e) => ({
-            source: e.source,
-            target: e.target,
-            label: e.data?.label,
-          })),
-        }
+        const snapshot = buildAutosavePreviewSnapshot(nodesSnapshot, edgesSnapshot)
 
         // 3. Store blob URL and metadata in Convex
         await saveCanvasMutation({
@@ -108,12 +139,8 @@ export function useCanvasAutosave({
       }
     }
 
-    // Chain onto the previous save so completion order matches request order
-    // and the newest payload always lands last.
-    const queued = saveQueueRef.current.then(run, run)
-    saveQueueRef.current = queued.catch(() => false)
-    return queued
-  }, [projectId, roomId, nodes, edges, saveCanvasMutation])
+    return saveQueueRef.current.enqueue(run)
+  }, [enabled, projectId, roomId, nodes, edges, saveCanvasMutation])
 
   useEffect(() => {
     // Skip before initialization, when disabled, or when nodes aren't loaded yet
@@ -154,7 +181,7 @@ export function useCanvasAutosave({
         clearTimeout(timerRef.current)
       }
     }
-  }, [nodes, edges, projectId, debounceMs, saveNow])
+  }, [enabled, nodes, edges, projectId, debounceMs, saveNow])
 
   return {
     saveStatus,

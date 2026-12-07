@@ -14,7 +14,7 @@ import {
   CanvasNode as CanvasNodeType,
 } from '@/lib/canvas/types'
 import { cn } from '@/lib/utils'
-import { useCanvasContext } from '../../context/canvas-context'
+import { useEditorRoom } from '@/features/editor/context/editor-room-context'
 import { useCanvasTool } from '../../context/canvas-tool-context'
 import { buildRoughShapePaths, hashNodeSeed } from '../../lib/rough-shape'
 import { consumeNodeAutoEdit } from '../../lib/canvas-helpers'
@@ -127,7 +127,7 @@ const HANDLE_BASE_CLASS =
 
 function CanvasNodeComponent({ id, data, selected, width, height }: NodeProps<CanvasNodeType>) {
   const { setNodes } = useReactFlow<CanvasNodeType>()
-  const { isReadOnly } = useCanvasContext()
+  const { isReadOnly } = useEditorRoom()
   const { activeTool } = useCanvasTool()
   const [isEditing, setIsEditing] = useState(false)
   const [shiftHeld, setShiftHeld] = useState(false)

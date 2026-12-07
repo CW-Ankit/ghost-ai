@@ -1,5 +1,10 @@
 import { describe, it, expect } from 'vitest'
 import { getCanvasFingerprint } from '../lib/canvas-helpers'
+import {
+  buildAutosavePreviewSnapshot,
+  createSerializedSaveQueue,
+} from './use-canvas-autosave'
+import type { CanvasEdge, CanvasNode } from '@/lib/canvas/types'
 
 describe('Canvas Autosave Fingerprinting', () => {
   const baseNodes = [
@@ -92,5 +97,52 @@ describe('Canvas Autosave Fingerprinting', () => {
   it('handles null and empty arrays gracefully without throwing', () => {
     expect(() => getCanvasFingerprint([], [])).not.toThrow()
     expect(getCanvasFingerprint([], [])).toContain('"nodes":[]')
+  })
+})
+
+describe('Autosave Snapshot & Save Queue', () => {
+  it('projects nodes and edges with safe shape and color defaults', () => {
+    const nodes: CanvasNode[] = [
+      {
+        id: 'n1',
+        position: { x: 12, y: 34 },
+        data: { label: 'Gateway', shape: 'rectangle', color: 'teal' },
+      },
+      {
+        id: 'n2',
+        position: { x: 80, y: 90 },
+        data: { label: 'Note', shape: 'text', color: '' as never },
+      },
+    ]
+    const edges: CanvasEdge[] = [
+      { id: 'e1', source: 'n1', target: 'n2', data: { label: 'calls' } },
+    ]
+
+    expect(buildAutosavePreviewSnapshot(nodes, edges)).toEqual({
+      nodes: [
+        { id: 'n1', x: 12, y: 34, shape: 'rectangle', color: 'teal', label: 'Gateway' },
+        { id: 'n2', x: 80, y: 90, shape: 'text', color: 'default', label: 'Note' },
+      ],
+      edges: [{ source: 'n1', target: 'n2', label: 'calls' }],
+    })
+  })
+
+  it('serializes overlapping save runs in request order even across failures', async () => {
+    const queue = createSerializedSaveQueue()
+    const order: string[] = []
+
+    const p1 = queue.enqueue(async () => {
+      await new Promise((r) => setTimeout(r, 20))
+      order.push('first-fail')
+      throw new Error('transient network error')
+    })
+    const p2 = queue.enqueue(async () => {
+      order.push('second-ok')
+      return true
+    })
+
+    await expect(p1).rejects.toThrow('transient network error')
+    await expect(p2).resolves.toBe(true)
+    expect(order).toEqual(['first-fail', 'second-ok'])
   })
 })

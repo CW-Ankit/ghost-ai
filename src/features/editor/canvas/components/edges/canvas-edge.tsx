@@ -10,7 +10,7 @@ import {
   useReactFlow,
 } from '@xyflow/react'
 import { cn } from '@/lib/utils'
-import { useCanvasContext } from '../../context/canvas-context'
+import { useEditorRoom } from '@/features/editor/context/editor-room-context'
 import {
   CanvasEdgeData,
   EdgeArrowType,
@@ -36,7 +36,7 @@ function CanvasEdgeComponent({
   data,
 }: EdgeProps) {
   const { setEdges } = useReactFlow()
-  const { isReadOnly } = useCanvasContext()
+  const { isReadOnly } = useEditorRoom()
   const edgeData = (data as CanvasEdgeData | undefined) ?? {}
   const [isEditing, setIsEditing] = useState(false)
   const [isHovered, setIsHovered] = useState(false)
