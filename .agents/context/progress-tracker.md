@@ -22,6 +22,11 @@ Update this file whenever the current phase, active feature, or implementation s
 
 ## Completed
 
+- [x] Deepened AI Design & Spec Pipeline Behind Model Ports (`refactor/deepen-room-flow-storage`, Candidate #3):
+  - Extracted pure offline synthesis (`generateOfflineArchitecture`, `generateOfflineSpecMarkdown`, `extractSpecTitle`) to `convex/model/aiOffline.ts` and orchestration + port contracts (`LlmChatPort`, `SpecUploadPort`, `createMistralLlmAdapter`, `runDesignPipeline`, `runSpecPipeline`, `resolveMistralModel`) to `convex/model/aiPipeline.ts`, slimming `convex/ai.ts` from 1,619 LOC to ~180 LOC.
+  - Added `useAppSettings` model alias support (`ministral-14b`, `ministral-8b`, `codestral`) in `MODEL_ALIASES`, wired `useAppSettings` (`aiModel`, `aiDetailLevel`) into `AISidebar` `PromptBar` defaults, fixed the stale `'Mistral Small'` fallback label, and removed the ignored `siteUrl` payload field.
+  - Pruned 6 dead legacy exports from `src/features/editor/ai/lib/ai-helpers.ts` and added 8 pipeline unit tests in `convex/model/aiPipeline.test.ts` covering tool-call isolation, JSON fallback, chat-only replies, model fallback retries, and spec upload fallback.
+
 - [x] Consolidated Server Gatekeeper & Route Preconditions (`refactor/deepen-room-flow-storage`, Candidate #2):
   - Deleted dead `src/lib/server/convex.ts`; unified Clerk claim extraction (`extractClerkClaims`, supporting both standard `org_id`/`org_role` and Clerk v2 compact `o.id`/`o.rol`) across `src/lib/server/api-auth.ts`, `src/lib/server/project-access.ts`, and `src/app/api/liveblocks-auth/route.ts`.
   - Consolidated duplicated route preconditions into `resolveWritableRoomProject` and `requireWritableProject` in `src/lib/server/project-access.ts` across `api/ai/design`, `api/ai/spec`, `api/canvas/save`, and `api/specs/upload`, and eliminated the redundant `projects.getById` round-trip in `api/projects/[projectId]/specs/[specId]/download`.

@@ -57,6 +57,7 @@ import { toast } from 'sonner'
 import ReactMarkdown from 'react-markdown'
 import { printSpecDocument } from '@/features/editor/ai/lib/print-spec'
 import { computeArchitectureDiffs } from '@/features/editor/ai/lib/ai-helpers'
+import { useAppSettings } from '@/hooks/use-app-settings'
 import { EmptyStateIllustration } from '@/components/layouts/empty-state-illustration'
 import { GhostArchitectIdle, GhostThinking } from '@/components/illustrations'
 
@@ -117,31 +118,6 @@ interface AiGeneratedEdge {
   type?: string
   markerEnd?: JsonObject | string
   data?: Record<string, unknown>
-}
-
-// Pre-generation snapshot of the elements stored in the Liveblocks room.
-interface AiSnapshotNode {
-  id?: string
-  type?: string
-  position?: { x?: number; y?: number }
-  data?: Record<string, unknown>
-  style?: JsonObject
-}
-
-interface AiSnapshotEdge {
-  id?: string
-  source?: string
-  target?: string
-  sourceHandle?: string | null
-  targetHandle?: string | null
-  type?: string
-  markerEnd?: JsonObject | string
-  data?: Record<string, unknown>
-}
-
-interface AiCanvasSnapshot {
-  nodes: AiSnapshotNode[]
-  edges: AiSnapshotEdge[]
 }
 
 // Result of the generateDesign action. Absent nodes/edges means the model
@@ -268,6 +244,18 @@ export function AISidebar({ isOpen, onClose, projectId, isReadOnly = false }: AI
   const fileResolveRef = useRef<((files: string[]) => void) | null>(null)
   const generationSeqRef = useRef(0)
   const diffClearTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+
+  const { settings } = useAppSettings()
+  const preferredDefaultModel =
+    settings.aiModel === 'ministral-8b' ? 'ministral-8b-latest' : 'ministral-14b-latest'
+  const preferredDefaultEffort =
+    settings.aiDetailLevel === 'concise'
+      ? 'Low'
+      : settings.aiDetailLevel === 'comprehensive'
+        ? 'High'
+        : 'Medium'
+  const preferredModelName =
+    MISTRAL_MODELS.find((m) => m.key === preferredDefaultModel)?.name || 'Ministral 14B'
 
   const { fitView } = useReactFlow()
   const updateMyPresence = useUpdateMyPresence()
@@ -397,9 +385,8 @@ export function AISidebar({ isOpen, onClose, projectId, isReadOnly = false }: AI
         projectId: projectId as Id<'projects'>,
         nodes,
         edges,
-        siteUrl: window.location.origin,
-        model: modelKey,
-        effort,
+        model: modelKey || preferredDefaultModel,
+        effort: effort || preferredDefaultEffort,
       })
 
       toast.dismiss('spec-gen')
@@ -487,8 +474,8 @@ export function AISidebar({ isOpen, onClose, projectId, isReadOnly = false }: AI
       const result: AiDesignResult | undefined = await generateDesignAction({
         projectId: projectId as Id<'projects'>,
         prompt: enrichedPrompt,
-        model: detail?.model?.key || 'ministral-14b-latest',
-        effort: detail?.effort || 'Medium',
+        model: detail?.model?.key || preferredDefaultModel,
+        effort: detail?.effort || preferredDefaultEffort,
         currentNodes: hasExisting ? preGenNodes : undefined,
         currentEdges: hasExisting ? preGenEdges : undefined,
         history: historyPayload.length > 0 ? historyPayload : undefined,
@@ -514,8 +501,8 @@ export function AISidebar({ isOpen, onClose, projectId, isReadOnly = false }: AI
           content: chatSummary,
           timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
           type: hasExisting ? 'refinement' : 'initial',
-          modelName: detail?.model?.name || 'Ministral 14B',
-          effort: detail?.effort || 'Medium',
+          modelName: detail?.model?.name || preferredModelName,
+          effort: detail?.effort || preferredDefaultEffort,
           elapsedSeconds,
           steps: returnedSteps,
         }
@@ -553,8 +540,8 @@ export function AISidebar({ isOpen, onClose, projectId, isReadOnly = false }: AI
         content: summaryText,
         timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
         type: hasExisting ? 'refinement' : 'initial',
-        modelName: detail?.model?.name || 'Mistral Small',
-        effort: detail?.effort || 'Medium',
+        modelName: detail?.model?.name || preferredModelName,
+        effort: detail?.effort || preferredDefaultEffort,
         elapsedSeconds,
         steps: returnedSteps,
         diffStats: { added: addedCount, modified: modifiedCount },
@@ -998,9 +985,9 @@ export function AISidebar({ isOpen, onClose, projectId, isReadOnly = false }: AI
                       sources={ARCHITECT_SOURCES}
                       commands={ARCHITECT_COMMANDS}
                       models={MISTRAL_MODELS}
-                      defaultModel="ministral-14b-latest"
+                      defaultModel={preferredDefaultModel}
                       efforts={EFFORT_LEVELS}
-                      defaultEffort="Medium"
+                      defaultEffort={preferredDefaultEffort}
                       busy={isGeneratingDesign}
                       onSend={handleSendMessage}
                       onStop={handleStopGeneration}
