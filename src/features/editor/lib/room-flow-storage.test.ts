@@ -11,9 +11,7 @@ import {
 } from './room-flow-storage'
 
 function createMemoryStorage(initialFlow?: Lson): LiveObject<LsonObject> & RoomStorageRoot {
-  const root = new LiveObject<LsonObject>(
-    initialFlow !== undefined ? { flow: initialFlow } : {}
-  )
+  const root = new LiveObject<LsonObject>(initialFlow !== undefined ? { flow: initialFlow } : {})
   return root as unknown as LiveObject<LsonObject> & RoomStorageRoot
 }
 
@@ -295,5 +293,65 @@ describe('room-flow-storage', () => {
 
     const emptySnapshot = readRoomFlowSnapshot({})
     expect(emptySnapshot).toEqual({ nodes: [], edges: [] })
+  })
+
+  it('clears edge markerEnd in Liveblocks storage when AI sets arrowType to none', () => {
+    const storage = createMemoryStorage()
+    hydrateRoomFlow(storage, {
+      nodes: [
+        { id: 'a', position: { x: 0, y: 0 }, data: { label: 'A' } },
+        { id: 'b', position: { x: 200, y: 0 }, data: { label: 'B' } },
+      ],
+      edges: [
+        {
+          id: 'e1',
+          source: 'a',
+          target: 'b',
+          markerEnd: { type: 'arrowclosed' },
+          data: { label: 'Link', arrowType: 'arrow' },
+        },
+      ],
+    })
+
+    reconcileRoomFlow(
+      storage,
+      {
+        nodes: [
+          { id: 'a', position: { x: 0, y: 0 }, data: { label: 'A' } },
+          { id: 'b', position: { x: 200, y: 0 }, data: { label: 'B' } },
+        ],
+        edges: [
+          {
+            id: 'e1',
+            source: 'a',
+            target: 'b',
+            markerEnd: undefined,
+            data: { label: 'Link', arrowType: 'none' },
+          },
+        ],
+      },
+      {
+        nodes: [
+          { id: 'a', position: { x: 0, y: 0 }, data: { label: 'A' } },
+          { id: 'b', position: { x: 200, y: 0 }, data: { label: 'B' } },
+        ],
+        edges: [
+          {
+            id: 'e1',
+            source: 'a',
+            target: 'b',
+            markerEnd: { type: 'arrowclosed' },
+            data: { label: 'Link', arrowType: 'arrow' },
+          },
+        ],
+      }
+    )
+
+    const flow = storage.get('flow') as LiveObject<{
+      edges: LiveMap<string, LiveObject<LsonObject>>
+    }>
+    const edgeObj = flow.get('edges').get('e1')!
+    expect(edgeObj.get('markerEnd')).toBeUndefined()
+    expect((edgeObj.get('data') as LiveObject<LsonObject>).get('arrowType')).toBe('none')
   })
 })

@@ -1,4 +1,10 @@
-import { LiveMap, LiveObject, type Json, type JsonObject, type LsonObject } from '@liveblocks/client'
+import {
+  LiveMap,
+  LiveObject,
+  type Json,
+  type JsonObject,
+  type LsonObject,
+} from '@liveblocks/client'
 import type { CanvasEdge, CanvasNode } from '@/lib/canvas/types'
 
 export type LiveElementObject = LiveObject<LsonObject>
@@ -165,8 +171,14 @@ export function toLiveFlow(value: unknown): LiveFlowObject | undefined {
 
 function buildLiveNode(node: RoomFlowNodeInput): LiveElementObject {
   const position = toJsonObject({
-    x: typeof node.position?.x === 'number' && Number.isFinite(node.position.x) ? node.position.x : 0,
-    y: typeof node.position?.y === 'number' && Number.isFinite(node.position.y) ? node.position.y : 0,
+    x:
+      typeof node.position?.x === 'number' && Number.isFinite(node.position.x)
+        ? node.position.x
+        : 0,
+    y:
+      typeof node.position?.y === 'number' && Number.isFinite(node.position.y)
+        ? node.position.y
+        : 0,
   })
   const styleObj = node.style ? toJsonObject(node.style) : undefined
   return new LiveObject<LsonObject>({
@@ -178,9 +190,7 @@ function buildLiveNode(node: RoomFlowNodeInput): LiveElementObject {
     ...(typeof node.zIndex === 'number' && Number.isFinite(node.zIndex)
       ? { zIndex: node.zIndex }
       : {}),
-    ...(typeof node.width === 'number' && Number.isFinite(node.width)
-      ? { width: node.width }
-      : {}),
+    ...(typeof node.width === 'number' && Number.isFinite(node.width) ? { width: node.width } : {}),
     ...(typeof node.height === 'number' && Number.isFinite(node.height)
       ? { height: node.height }
       : {}),
@@ -295,8 +305,14 @@ function reconcileLiveNode(
 
   if (node.position) {
     const nextPosition = {
-      x: typeof node.position.x === 'number' && Number.isFinite(node.position.x) ? node.position.x : 0,
-      y: typeof node.position.y === 'number' && Number.isFinite(node.position.y) ? node.position.y : 0,
+      x:
+        typeof node.position.x === 'number' && Number.isFinite(node.position.x)
+          ? node.position.x
+          : 0,
+      y:
+        typeof node.position.y === 'number' && Number.isFinite(node.position.y)
+          ? node.position.y
+          : 0,
     }
     const snapshotPosition = snapshotNode?.position
     if (
@@ -315,13 +331,25 @@ function reconcileLiveNode(
     }
   }
 
-  if (typeof node.zIndex === 'number' && Number.isFinite(node.zIndex) && snapshotNode?.zIndex !== node.zIndex) {
+  if (
+    typeof node.zIndex === 'number' &&
+    Number.isFinite(node.zIndex) &&
+    snapshotNode?.zIndex !== node.zIndex
+  ) {
     existing.set('zIndex', node.zIndex)
   }
-  if (typeof node.width === 'number' && Number.isFinite(node.width) && snapshotNode?.width !== node.width) {
+  if (
+    typeof node.width === 'number' &&
+    Number.isFinite(node.width) &&
+    snapshotNode?.width !== node.width
+  ) {
     existing.set('width', node.width)
   }
-  if (typeof node.height === 'number' && Number.isFinite(node.height) && snapshotNode?.height !== node.height) {
+  if (
+    typeof node.height === 'number' &&
+    Number.isFinite(node.height) &&
+    snapshotNode?.height !== node.height
+  ) {
     existing.set('height', node.height)
   }
 
@@ -352,13 +380,19 @@ function reconcileLiveEdge(
     existing.set('targetHandle', nextTargetHandle)
   }
 
+  const nextType = edge.type || 'canvasEdge'
+  if ((snapshotEdge?.type || 'canvasEdge') !== nextType) {
+    existing.set('type', nextType)
+  }
+
   const sanitizedMarkerEnd =
     edge.markerEnd !== undefined ? sanitizeJsonValue(edge.markerEnd) : undefined
-  if (
-    sanitizedMarkerEnd !== undefined &&
-    !jsonEquals(sanitizedMarkerEnd, snapshotEdge?.markerEnd)
-  ) {
-    existing.set('markerEnd', sanitizedMarkerEnd)
+  if (sanitizedMarkerEnd !== undefined) {
+    if (!jsonEquals(sanitizedMarkerEnd, snapshotEdge?.markerEnd)) {
+      existing.set('markerEnd', sanitizedMarkerEnd)
+    }
+  } else if (snapshotEdge?.markerEnd !== undefined) {
+    existing.delete('markerEnd')
   }
 
   const dataObj = existing.get('data')
@@ -406,12 +440,16 @@ export function reconcileRoomFlow(
 
   const snapshotNodesById = new Map(
     preSnapshot.nodes
-      .filter((n): n is RoomFlowPreSnapshot['nodes'][number] & { id: string } => typeof n.id === 'string')
+      .filter(
+        (n): n is RoomFlowPreSnapshot['nodes'][number] & { id: string } => typeof n.id === 'string'
+      )
       .map((n) => [n.id, n])
   )
   const snapshotEdgesById = new Map(
     preSnapshot.edges
-      .filter((e): e is RoomFlowPreSnapshot['edges'][number] & { id: string } => typeof e.id === 'string')
+      .filter(
+        (e): e is RoomFlowPreSnapshot['edges'][number] & { id: string } => typeof e.id === 'string'
+      )
       .map((e) => [e.id, e])
   )
 
