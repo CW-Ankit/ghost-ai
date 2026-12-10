@@ -1,4 +1,5 @@
 import {
+  executeCanvasToolCall,
   withDefaultNodeStyles,
   type CanvasEdgeLike,
   type CanvasNodeLike,
@@ -14,21 +15,105 @@ function nodeLabel(node: CanvasNodeLike | undefined | null): string {
 function buildOfflineArchitecture(
   prompt: string,
   currentNodes?: CanvasNodeLike[],
-  currentEdges?: CanvasEdgeLike[]
+  currentEdges?: CanvasEdgeLike[],
+  selectedNodeIds?: string[],
+  viewportCenter?: { x: number; y: number }
 ): { nodes: CanvasNodeLike[]; edges: CanvasEdgeLike[]; summary: string } {
   const cleanPrompt = prompt.trim()
   const lowerPrompt = cleanPrompt.toLowerCase()
   const hasExisting = Array.isArray(currentNodes) && currentNodes.length > 0
+  const selectedSet = new Set(selectedNodeIds ?? [])
 
   if (hasExisting) {
     const nodes = [...currentNodes!]
     const edges = [...(currentEdges || [])]
+
+    if (
+      lowerPrompt.startsWith('/layout') ||
+      lowerPrompt.includes('auto-layout') ||
+      lowerPrompt.includes('auto layout') ||
+      lowerPrompt.includes('arrange')
+    ) {
+      const direction = lowerPrompt.includes('tb') || lowerPrompt.includes('vertical') ? 'TB' : 'LR'
+      const laidOut = executeCanvasToolCall(
+        { nodes, edges },
+        'auto_layout',
+        {
+          direction,
+          ...(selectedSet.size > 1 ? { nodeIds: Array.from(selectedSet) } : {}),
+        },
+        0
+      )
+      return {
+        nodes: laidOut.state.nodes,
+        edges: laidOut.state.edges,
+        summary: `[Demo Mode] Auto-arranged canvas (${direction}). Note: Configure MISTRAL_API_KEY in Convex ('npx convex env set MISTRAL_API_KEY <key>') for full LLM-driven generation.`,
+      }
+    }
+
+    if (
+      lowerPrompt.startsWith('/frame') ||
+      lowerPrompt.includes('group in frame') ||
+      lowerPrompt.includes('wrap in frame') ||
+      lowerPrompt.includes('add frame')
+    ) {
+      const targetIds =
+        selectedSet.size > 0
+          ? Array.from(selectedSet)
+          : nodes
+              .filter(
+                (n) =>
+                  n.data?.shape !== 'frame' &&
+                  n.data?.shape !== 'text' &&
+                  n.data?.shape !== 'freehand'
+              )
+              .map((n) => n.id)
+      const frameRes = executeCanvasToolCall(
+        { nodes, edges },
+        'add_nodes',
+        {
+          nodes: [
+            {
+              id: `frame-${Date.now()}`,
+              label: 'Architecture Boundary',
+              shape: 'frame',
+              color: 'teal',
+              encloseIds: targetIds,
+            },
+          ],
+        },
+        0
+      )
+      return {
+        nodes: frameRes.state.nodes,
+        edges: frameRes.state.edges,
+        summary: `[Demo Mode] Grouped ${targetIds.length} nodes into an Architecture Frame. Note: Configure MISTRAL_API_KEY in Convex ('npx convex env set MISTRAL_API_KEY <key>') for full LLM-driven generation.`,
+      }
+    }
 
     if (lowerPrompt.includes('remove') || lowerPrompt.includes('delete')) {
       const matchWord = lowerPrompt
         .replace(/(?:remove|delete)\s+(?:the\s+)?/i, '')
         .trim()
         .split(' ')[0]
+
+      if (
+        selectedSet.size > 0 &&
+        (!matchWord || matchWord === 'selected' || matchWord === 'selection')
+      ) {
+        const rem = executeCanvasToolCall(
+          { nodes, edges },
+          'remove_nodes',
+          { nodeIds: Array.from(selectedSet) },
+          0
+        )
+        return {
+          nodes: rem.state.nodes,
+          edges: rem.state.edges,
+          summary: `[Demo Mode] Removed ${selectedSet.size} selected node(s) from the architecture. Note: Configure MISTRAL_API_KEY in Convex ('npx convex env set MISTRAL_API_KEY <key>') for full LLM-driven generation.`,
+        }
+      }
+
       const targetIndex = matchWord
         ? nodes.findIndex((n) => {
             const label = nodeLabel(n).toLowerCase()
@@ -37,6 +122,13 @@ function buildOfflineArchitecture(
         : -1
 
       if (targetIndex >= 0) {
+        if (nodes[targetIndex].data?.locked) {
+          return {
+            nodes,
+            edges,
+            summary: `[Demo Mode] "${nodeLabel(nodes[targetIndex]) || nodes[targetIndex].id}" is locked and cannot be removed. Note: Configure MISTRAL_API_KEY in Convex ('npx convex env set MISTRAL_API_KEY <key>') for full LLM-driven generation.`,
+          }
+        }
         const removedId = nodes[targetIndex].id
         const removedLabel = nodeLabel(nodes[targetIndex]) || removedId
         nodes.splice(targetIndex, 1)
@@ -138,37 +230,59 @@ function buildOfflineArchitecture(
     }
 
     const newNodeId = `node-added-${Date.now()}`
-    const newNode: CanvasNodeLike = {
-      id: newNodeId,
-      type: 'canvasNode',
-      position: { x: maxX + 260, y: Math.max(100, maxY - 80) },
-      data: {
-        label: newLabel,
-        shape: newShape,
-        color: newColor,
-      },
-    }
-
+    const selectedAnchor =
+      selectedSet.size > 0
+        ? nodes.find((n) => selectedSet.has(n.id) && n.data?.shape !== 'frame')
+        : undefined
     const primaryNode =
+      selectedAnchor ||
       nodes.find((n) => {
         const label = nodeLabel(n).toLowerCase()
         return label.includes('gateway') || label.includes('service') || label.includes('core')
-      }) || nodes[nodes.length - 1]
+      }) ||
+      nodes[nodes.length - 1]
 
-    const newEdge: CanvasEdgeLike = {
-      id: `edge-added-${Date.now()}`,
-      source: primaryNode.id,
-      target: newNodeId,
-      sourceHandle: 'right-source',
-      targetHandle: 'left-target',
-      type: 'canvasEdge',
-      markerEnd: { type: 'arrowclosed' },
-      data: { label: edgeLabel, arrowType: 'arrow' },
-    }
+    const hasVp =
+      viewportCenter && Number.isFinite(viewportCenter.x) && Number.isFinite(viewportCenter.y)
+    const targetX = hasVp ? Math.round(viewportCenter.x - 75) : maxX + 260
+    const targetY = hasVp ? Math.round(viewportCenter.y - 35) : Math.max(100, maxY - 80)
+    const addedRes = executeCanvasToolCall(
+      { nodes, edges },
+      'add_nodes',
+      {
+        nodes: [
+          {
+            id: newNodeId,
+            label: newLabel,
+            shape: newShape,
+            color: newColor,
+            ...(hasVp || !selectedAnchor ? { x: targetX, y: targetY } : {}),
+          },
+        ],
+      },
+      0,
+      { viewportCenter }
+    )
+    const connectedRes = executeCanvasToolCall(
+      addedRes.state,
+      'connect_nodes',
+      {
+        edges: [
+          {
+            id: `edge-added-${Date.now()}`,
+            source: primaryNode.id,
+            target: newNodeId,
+            label: edgeLabel,
+            arrowType: 'arrow',
+          },
+        ],
+      },
+      1
+    )
 
     return {
-      nodes: [...nodes, newNode],
-      edges: [...edges, newEdge],
+      nodes: connectedRes.state.nodes,
+      edges: connectedRes.state.edges,
       summary: `[Demo Mode] Added "${newLabel}" and connected it to "${nodeLabel(primaryNode) || primaryNode.id}". Note: Configure MISTRAL_API_KEY in Convex ('npx convex env set MISTRAL_API_KEY <key>') for full LLM-driven generation.`,
     }
   }
@@ -909,9 +1023,17 @@ function buildOfflineArchitecture(
 export function generateOfflineArchitecture(
   prompt: string,
   currentNodes?: CanvasNodeLike[],
-  currentEdges?: CanvasEdgeLike[]
+  currentEdges?: CanvasEdgeLike[],
+  selectedNodeIds?: string[],
+  viewportCenter?: { x: number; y: number }
 ): { nodes: CanvasNodeLike[]; edges: CanvasEdgeLike[]; summary: string } {
-  const result = buildOfflineArchitecture(prompt, currentNodes, currentEdges)
+  const result = buildOfflineArchitecture(
+    prompt,
+    currentNodes,
+    currentEdges,
+    selectedNodeIds,
+    viewportCenter
+  )
   return { ...result, nodes: withDefaultNodeStyles(result.nodes) }
 }
 
@@ -920,27 +1042,38 @@ export function generateOfflineSpecMarkdown(
   nodes: CanvasNodeLike[],
   edges: CanvasEdgeLike[]
 ): string {
-  const primaryService = nodes.find(
+  const serviceNodes = nodes.filter(
+    (n) => n.data?.shape !== 'freehand' && n.data?.shape !== 'text' && n.data?.shape !== 'frame'
+  )
+  const frameNodes = nodes.filter((n) => n.data?.shape === 'frame')
+  const specNodes = serviceNodes.length > 0 ? serviceNodes : nodes
+
+  const primaryService = specNodes.find(
     (n) => n.data?.color === 'purple' || n.data?.color === 'blue'
   )
   const systemTitle = primaryService?.data?.label
     ? `${primaryService.data.label} Architecture`
     : 'Distributed System Architecture'
 
+  const boundarySection =
+    frameNodes.length > 0
+      ? `\n### Logical Boundaries & Tiers\n${frameNodes.map((f) => `- **${nodeLabel(f) || 'Boundary Frame'}**: Isolated operational tier / deployment boundary.`).join('\n')}\n`
+      : ''
+
   return `# ${systemTitle} Specification
 
 ## 1. Executive Overview
-This document specifies the technical architecture for the **${systemTitle}**. The system comprises **${nodes.length} structural components** interconnected via **${edges.length} communication channels**. It is designed for horizontal scalability, fault tolerance, low latency, and secure zero-trust operational boundaries.
+This document specifies the technical architecture for the **${systemTitle}**. The system comprises **${specNodes.length} structural components**${frameNodes.length > 0 ? ` across **${frameNodes.length} logical boundaries**` : ''} interconnected via **${edges.length} communication channels**. It is designed for horizontal scalability, fault tolerance, low latency, and secure zero-trust operational boundaries.
 
 ## 2. System Components & Topology
 The architecture consists of the following key nodes:
 
 | Component | Shape / Role | Classification | Technology Stack Recommendations |
 | :--- | :--- | :--- | :--- |
-${nodes.map((n) => `| **${n.data?.label || n.label || 'Component'}** | ${n.data?.shape || 'Service'} | ${n.data?.color || 'General'} | Modern cloud-native container / microservice |`).join('\n')}
-
+${specNodes.map((n) => `| **${n.data?.label || n.label || 'Component'}** | ${n.data?.shape || 'Service'} | ${n.data?.color || 'General'} | Modern cloud-native container / microservice |`).join('\n')}
+${boundarySection}
 ### Component Responsibilities:
-${nodes.map((n) => `- **${n.data?.label || n.label || 'Component'}**: Responsible for core domain execution, isolated data validation, and bounded lifecycle management within the topology.`).join('\n')}
+${specNodes.map((n) => `- **${n.data?.label || n.label || 'Component'}**: Responsible for core domain execution, isolated data validation, and bounded lifecycle management within the topology.`).join('\n')}
 
 ## 3. Data Flow & Communication Patterns
 Inter-service communication is structured along directed event channels and remote procedure calls:
