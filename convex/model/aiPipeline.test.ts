@@ -76,7 +76,14 @@ describe('AI Pipeline & Model Ports', () => {
                 summary: 'Built gateway and DB',
                 nodes: [
                   { id: 'gw', label: 'Gateway', shape: 'diamond', color: 'blue', x: 100, y: 100 },
-                  { id: 'db', label: 'Postgres', shape: 'cylinder', color: 'green', x: 360, y: 100 },
+                  {
+                    id: 'db',
+                    label: 'Postgres',
+                    shape: 'cylinder',
+                    color: 'green',
+                    x: 360,
+                    y: 100,
+                  },
                 ],
                 edges: [{ id: 'e1', source: 'gw', target: 'db', label: 'SQL' }],
               }),
@@ -174,5 +181,259 @@ describe('AI Pipeline & Model Ports', () => {
     )
     expect(fallbackUri.filePath.startsWith('data:text/markdown;charset=utf-8,')).toBe(true)
     expect(fallbackUri.title).toContain('Architecture Specification')
+  })
+
+  it('forwards selection and viewport context to the LLM and supports self-healing tool retry', async () => {
+    let callCount = 0
+    const capturedMessages: unknown[] = []
+    const llm: LlmChatPort = {
+      complete: vi.fn(async (req) => {
+        callCount++
+        capturedMessages.push(req.messages)
+        if (callCount === 1) {
+          return {
+            content: '',
+            toolCalls: [
+              {
+                id: 'bad-1',
+                function: { name: 'add_nodes', arguments: '{"nodes": [' },
+              },
+            ],
+          }
+        }
+        return {
+          content: 'Added Redis cache connected to API.',
+          toolCalls: [
+            {
+              id: 'good-1',
+              function: {
+                name: 'add_nodes',
+                arguments: JSON.stringify({
+                  nodes: [
+                    {
+                      id: 'redis',
+                      label: 'Redis',
+                      shape: 'cylinder',
+                      color: 'red',
+                      x: 400,
+                      y: 100,
+                    },
+                  ],
+                }),
+              },
+            },
+          ],
+        }
+      }),
+    }
+
+    const result = await runDesignPipeline(
+      {
+        prompt: 'Add Redis next to selected node',
+        currentNodes: [
+          {
+            id: 'api',
+            position: { x: 100, y: 100 },
+            data: { label: 'API', shape: 'rectangle', color: 'blue' },
+          },
+        ],
+        currentEdges: [],
+        selectedNodeIds: ['api'],
+        viewportCenter: { x: 250, y: 180 },
+      },
+      { llm }
+    )
+
+    expect(callCount).toBe(2)
+    expect(result.nodes).toHaveLength(2)
+    expect(result.steps[0].status).toBe('failed')
+    expect(result.steps[1].status).toBe('done')
+    expect(result.summary).toBe('Added Redis cache connected to API.')
+
+    const firstPrompt = JSON.stringify(capturedMessages[0])
+    expect(firstPrompt).toContain('SELECTED_NODES: api')
+    expect(firstPrompt).toContain('VIEWPORT_CENTER: 250,180')
+  })
+
+  it('breaks cleanly when a stateless mock repeats identical failing tool calls', async () => {
+    const llm: LlmChatPort = {
+      complete: vi.fn(async () => ({
+        content: '',
+        toolCalls: [{ id: 'bad-1', function: { name: 'unknown_tool', arguments: '{}' } }],
+      })),
+    }
+
+    const result = await runDesignPipeline({ prompt: 'Do something' }, { llm })
+    expect(llm.complete).toHaveBeenCalledTimes(2)
+    expect(result.steps).toHaveLength(1)
+    expect(result.steps[0].status).toBe('failed')
+  })
+
+  it('handles offline /layout, /frame, and spec filtering for frames and freehand sketches', async () => {
+    const baseNodes = [
+      {
+        id: 'api',
+        position: { x: 400, y: 300 },
+        data: { label: 'API', shape: 'rectangle', color: 'blue' },
+      },
+      {
+        id: 'db',
+        position: { x: 100, y: 100 },
+        data: { label: 'DB', shape: 'cylinder', color: 'green' },
+      },
+      {
+        id: 'doodle',
+        position: { x: 0, y: 0 },
+        data: { label: '', shape: 'freehand', color: 'default' },
+      },
+    ]
+    const baseEdges = [{ id: 'e1', source: 'api', target: 'db', data: { label: 'SQL' } }]
+
+    const framed = await runDesignPipeline(
+      {
+        prompt: '/frame wrap selected nodes',
+        currentNodes: baseNodes,
+        currentEdges: baseEdges,
+        selectedNodeIds: ['api', 'db'],
+      },
+      { llm: null }
+    )
+    expect(framed.nodes?.some((n) => n.data.shape === 'frame')).toBe(true)
+
+    const spec = await runSpecPipeline(
+      { nodes: framed.nodes!, edges: framed.edges! },
+      { llm: null }
+    )
+    expect(spec.markdown).toContain('Logical Boundaries & Tiers')
+    expect(spec.markdown).not.toContain('freehand')
+  })
+
+  it('self-heals partial tool failures when one tool succeeds and another fails in the same round', async () => {
+    let round = 0
+    const llm: LlmChatPort = {
+      complete: vi.fn(async () => {
+        round++
+        if (round === 1) {
+          return {
+            content: '',
+            toolCalls: [
+              {
+                id: 'ok-add',
+                function: {
+                  name: 'add_nodes',
+                  arguments: JSON.stringify({
+                    nodes: [
+                      {
+                        id: 'redis',
+                        label: 'Redis',
+                        shape: 'cylinder',
+                        color: 'red',
+                        x: 380,
+                        y: 100,
+                      },
+                    ],
+                  }),
+                },
+              },
+              {
+                id: 'bad-conn',
+                function: {
+                  name: 'connect_nodes',
+                  arguments: JSON.stringify({
+                    edges: [{ source: 'typo-api', target: 'redis', label: 'Cache' }],
+                  }),
+                },
+              },
+            ],
+          }
+        }
+        return {
+          content: 'Added Redis and wired it to API.',
+          toolCalls: [
+            {
+              id: 'fixed-conn',
+              function: {
+                name: 'connect_nodes',
+                arguments: JSON.stringify({
+                  edges: [{ source: 'api', target: 'redis', label: 'Cache' }],
+                }),
+              },
+            },
+          ],
+        }
+      }),
+    }
+
+    const result = await runDesignPipeline(
+      {
+        prompt: 'Add Redis and connect to API',
+        currentNodes: [
+          {
+            id: 'api',
+            position: { x: 100, y: 100 },
+            data: { label: 'API', shape: 'rectangle', color: 'blue' },
+          },
+        ],
+        currentEdges: [],
+      },
+      { llm }
+    )
+
+    expect(round).toBe(2)
+    expect(result.nodes).toHaveLength(2)
+    expect(result.edges).toHaveLength(1)
+    expect(result.edges?.[0].source).toBe('api')
+    expect(result.edges?.[0].target).toBe('redis')
+  })
+
+  it('applies frame enclosure and de-overlaps in JSON fallback mode, and places offline additions near viewportCenter', async () => {
+    const llm: LlmChatPort = {
+      complete: vi.fn(async () => ({
+        content: JSON.stringify({
+          summary: 'Wrapped core tier',
+          nodes: [
+            {
+              id: 'vpc',
+              label: 'Core VPC',
+              shape: 'frame',
+              color: 'teal',
+              x: 0,
+              y: 0,
+              encloseIds: ['api', 'db'],
+            },
+            { id: 'api', label: 'API', shape: 'rectangle', color: 'blue', x: 100, y: 100 },
+            { id: 'db', label: 'DB', shape: 'cylinder', color: 'green', x: 100, y: 100 },
+          ],
+          edges: [{ source: 'api', target: 'db', label: 'SQL' }],
+        }),
+        toolCalls: [],
+      })),
+    }
+
+    const jsonRes = await runDesignPipeline({ prompt: 'Build API and DB in a VPC' }, { llm })
+    const api = jsonRes.nodes!.find((n) => n.id === 'api')!
+    const db = jsonRes.nodes!.find((n) => n.id === 'db')!
+    const vpc = jsonRes.nodes!.find((n) => n.id === 'vpc')!
+    expect(api.position!.x !== db.position!.x || api.position!.y !== db.position!.y).toBe(true)
+    expect(vpc.style!.width as number).toBeGreaterThan(300)
+
+    const offlineVp = await runDesignPipeline(
+      {
+        prompt: 'Add Redis cache',
+        currentNodes: [
+          {
+            id: 'api',
+            position: { x: 100, y: 100 },
+            data: { label: 'API', shape: 'rectangle', color: 'blue' },
+          },
+        ],
+        currentEdges: [],
+        viewportCenter: { x: 900, y: 600 },
+      },
+      { llm: null }
+    )
+    const added = offlineVp.nodes!.find((n) => n.id !== 'api')!
+    expect(added.position!.x).toBeGreaterThan(700)
+    expect(added.position!.y).toBeGreaterThan(450)
   })
 })

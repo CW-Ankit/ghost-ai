@@ -4,8 +4,6 @@ import {
   MISTRAL_CANVAS_TOOLS,
   executeCanvasToolCall,
   getEffortConfig,
-  normalizeEdge,
-  normalizeNode,
   serializeGraphCompact,
   type CanvasEdgeLike,
   type CanvasNodeLike,
@@ -69,8 +67,18 @@ export interface LlmToolCall {
 }
 
 export interface LlmChatMessage {
-  role: 'system' | 'user' | 'assistant'
+  role: 'system' | 'user' | 'assistant' | 'tool'
   content: string
+  tool_calls?: Array<{
+    id: string
+    type: 'function'
+    function: {
+      name: string
+      arguments: string
+    }
+  }>
+  tool_call_id?: string
+  name?: string
 }
 
 export interface LlmChatRequest {
@@ -220,6 +228,9 @@ export interface DesignPipelineInput {
   effort?: string
   currentNodes?: CanvasNodeLike[]
   currentEdges?: CanvasEdgeLike[]
+  selectedNodeIds?: string[]
+  selectedEdgeIds?: string[]
+  viewportCenter?: { x: number; y: number }
   history?: Array<{ role: 'user' | 'assistant'; content: string }>
 }
 
@@ -231,10 +242,37 @@ export interface DesignPipelineOutput {
   edges?: CanvasEdgeLike[]
 }
 
+const MAX_TOOL_ROUNDS = 3
+
+async function completeWithModelFallback(
+  llm: LlmChatPort,
+  selectedModel: string,
+  request: Omit<LlmChatRequest, 'model'>
+): Promise<LlmChatResponse> {
+  try {
+    return await llm.complete({ ...request, model: selectedModel })
+  } catch (primaryErr) {
+    if (!isMistralFallbackStatus(primaryErr) || selectedModel === 'ministral-8b-latest') {
+      throw primaryErr
+    }
+    return await llm.complete({ ...request, model: 'ministral-8b-latest' })
+  }
+}
+
+function serializeToolBatchSignature(toolCalls: LlmToolCall[]): string {
+  return toolCalls
+    .map((tc) => {
+      const rawArgs = tc.function?.arguments
+      const argStr = typeof rawArgs === 'string' ? rawArgs : JSON.stringify(rawArgs ?? {})
+      return `${tc.function?.name || ''}:${argStr}`
+    })
+    .join('|')
+}
+
 /**
  * Executes the full AI architecture design pipeline (prompt assembly, primary
- * -> fallback model retry, tool execution / JSON fallback / chat-only reply,
- * and offline fallback) behind an optional `LlmChatPort`.
+ * -> fallback model retry, multi-round self-healing tool execution / JSON fallback
+ * / chat-only reply, and offline fallback) behind an optional `LlmChatPort`.
  */
 export async function runDesignPipeline(
   input: DesignPipelineInput,
@@ -253,7 +291,9 @@ export async function runDesignPipeline(
     const offlineResult = generateOfflineArchitecture(
       cleanPrompt,
       input.currentNodes,
-      input.currentEdges
+      input.currentEdges,
+      input.selectedNodeIds,
+      input.viewportCenter
     )
     graph = { nodes: offlineResult.nodes, edges: offlineResult.edges }
     summary = offlineResult.summary
@@ -268,13 +308,30 @@ export async function runDesignPipeline(
       },
     ]
   } else {
-    const messages: LlmChatMessage[] = [
-      { role: 'system', content: ARCHITECT_SYSTEM_PROMPT },
-    ]
+    const messages: LlmChatMessage[] = [{ role: 'system', content: ARCHITECT_SYSTEM_PROMPT }]
 
     if (hasExistingNodes) {
-      const compactGraph = serializeGraphCompact(input.currentNodes!, input.currentEdges || [])
-      messages.push({ role: 'user', content: `CANVAS:\n${compactGraph}` })
+      const compactGraph = serializeGraphCompact(input.currentNodes!, input.currentEdges || [], {
+        selectedNodeIds: input.selectedNodeIds,
+        selectedEdgeIds: input.selectedEdgeIds,
+      })
+      const contextLines = [`CANVAS:\n${compactGraph}`]
+      if (input.selectedNodeIds && input.selectedNodeIds.length > 0) {
+        contextLines.push(`SELECTED_NODES: ${input.selectedNodeIds.join(', ')}`)
+      }
+      if (input.selectedEdgeIds && input.selectedEdgeIds.length > 0) {
+        contextLines.push(`SELECTED_EDGES: ${input.selectedEdgeIds.join(', ')}`)
+      }
+      if (
+        input.viewportCenter &&
+        Number.isFinite(input.viewportCenter.x) &&
+        Number.isFinite(input.viewportCenter.y)
+      ) {
+        contextLines.push(
+          `VIEWPORT_CENTER: ${Math.round(input.viewportCenter.x)},${Math.round(input.viewportCenter.y)}`
+        )
+      }
+      messages.push({ role: 'user', content: contextLines.join('\n') })
     }
 
     if (input.history && input.history.length > 0) {
@@ -294,29 +351,13 @@ export async function runDesignPipeline(
     messages.push({ role: 'user', content: userInstruction })
 
     try {
-      let response: LlmChatResponse
-      try {
-        response = await deps.llm.complete({
-          model: selectedModel,
-          messages,
-          temperature: effortConfig.temperature,
-          maxTokens: effortConfig.maxTokens,
-          tools: MISTRAL_CANVAS_TOOLS,
-          toolChoice: 'auto',
-        })
-      } catch (primaryErr) {
-        if (!isMistralFallbackStatus(primaryErr) || selectedModel === 'ministral-8b-latest') {
-          throw primaryErr
-        }
-        response = await deps.llm.complete({
-          model: 'ministral-8b-latest',
-          messages,
-          temperature: effortConfig.temperature,
-          maxTokens: effortConfig.maxTokens,
-          tools: MISTRAL_CANVAS_TOOLS,
-          toolChoice: 'auto',
-        })
-      }
+      let response = await completeWithModelFallback(deps.llm, selectedModel, {
+        messages,
+        temperature: effortConfig.temperature,
+        maxTokens: effortConfig.maxTokens,
+        tools: MISTRAL_CANVAS_TOOLS,
+        toolChoice: 'auto',
+      })
 
       let workingState: { nodes: CanvasNodeLike[]; edges: CanvasEdgeLike[] } = {
         nodes: hasExistingNodes ? [...input.currentNodes!] : [],
@@ -325,31 +366,93 @@ export async function runDesignPipeline(
 
       if (response.toolCalls.length > 0) {
         const summaries: string[] = []
-        response.toolCalls.forEach((tc, idx) => {
-          const toolName = tc.function?.name || `unknown-${idx}`
-          try {
-            const executed = executeCanvasToolCall(
-              workingState,
-              toolName,
-              tc.function?.arguments,
-              idx
-            )
-            workingState = executed.state
-            steps.push(executed.step)
-            if (executed.summary) summaries.push(executed.summary)
-          } catch (toolErr) {
-            const detail = toolErr instanceof Error ? toolErr.message : String(toolErr)
-            steps.push({
-              id: `step-${idx}-${toolName}`,
-              tool: toolName,
-              label: `Tool call ${toolName} failed`,
-              status: 'failed',
-              detail,
-            })
+        let prevBatchSignature = ''
+        let lastContent = response.content
+
+        for (let round = 0; round < MAX_TOOL_ROUNDS; round++) {
+          if (response.toolCalls.length === 0) break
+
+          const batchSignature = serializeToolBatchSignature(response.toolCalls)
+          if (round > 0 && batchSignature === prevBatchSignature) {
+            break
           }
-        })
+          prevBatchSignature = batchSignature
+          lastContent = response.content
+
+          let roundFailed = 0
+          const assistantToolCalls: NonNullable<LlmChatMessage['tool_calls']> = []
+          const toolResultMessages: LlmChatMessage[] = []
+
+          response.toolCalls.forEach((tc, idx) => {
+            const toolName = tc.function?.name || `unknown-${idx}`
+            const stepIndex = steps.length
+            const rawArgs = tc.function?.arguments
+            const argStr = typeof rawArgs === 'string' ? rawArgs : JSON.stringify(rawArgs ?? {})
+            assistantToolCalls.push({
+              id: tc.id,
+              type: 'function',
+              function: { name: toolName, arguments: argStr },
+            })
+
+            try {
+              const executed = executeCanvasToolCall(workingState, toolName, rawArgs, stepIndex, {
+                viewportCenter: input.viewportCenter,
+              })
+              workingState = executed.state
+              steps.push(executed.step)
+              if (executed.step.status !== 'done') roundFailed++
+              if (executed.summary) summaries.push(executed.summary)
+              toolResultMessages.push({
+                role: 'tool',
+                tool_call_id: tc.id,
+                name: toolName,
+                content: executed.output,
+              })
+            } catch (toolErr) {
+              roundFailed++
+              const detail = toolErr instanceof Error ? toolErr.message : String(toolErr)
+              steps.push({
+                id: `step-${stepIndex}-${toolName}`,
+                tool: toolName,
+                label: `Tool call ${toolName} failed`,
+                status: 'failed',
+                detail,
+              })
+              toolResultMessages.push({
+                role: 'tool',
+                tool_call_id: tc.id,
+                name: toolName,
+                content: JSON.stringify({ ok: false, error: detail }),
+              })
+            }
+          })
+
+          // Self-heal whenever any tool call in this round failed and rounds remain.
+          if (roundFailed > 0 && round < MAX_TOOL_ROUNDS - 1) {
+            messages.push({
+              role: 'assistant',
+              content: response.content || '',
+              tool_calls: assistantToolCalls,
+            })
+            messages.push(...toolResultMessages)
+            response = await completeWithModelFallback(deps.llm, selectedModel, {
+              messages,
+              temperature: Math.max(0.2, effortConfig.temperature - 0.1),
+              maxTokens: effortConfig.maxTokens,
+              tools: MISTRAL_CANVAS_TOOLS,
+              toolChoice: 'auto',
+            })
+            if (response.toolCalls.length === 0 && response.content) {
+              lastContent = response.content
+              break
+            }
+          } else {
+            break
+          }
+        }
+
         graph = { nodes: workingState.nodes, edges: workingState.edges }
-        summary = response.content || summaries[0] || steps.map((s) => s.label).join('. ')
+        summary = lastContent || summaries[0] || steps.map((s) => s.label).join('. ')
       } else if (response.content) {
         let jsonText = response.content
         if (jsonText.startsWith('```')) {
@@ -370,15 +473,12 @@ export async function runDesignPipeline(
         }
 
         if (parsed && Array.isArray(parsed.nodes) && Array.isArray(parsed.edges)) {
-          const parsedNodes = (parsed.nodes as unknown[]).map((node, index) =>
-            normalizeNode(node, index)
-          )
-          const parsedEdges = (parsed.edges as unknown[]).map((edge, index) =>
-            normalizeEdge(edge, index)
-          )
-          graph = { nodes: parsedNodes, edges: parsedEdges }
+          const executed = executeCanvasToolCall(workingState, 'set_architecture', parsed, 0, {
+            viewportCenter: input.viewportCenter,
+          })
+          graph = { nodes: executed.state.nodes, edges: executed.state.edges }
           summary =
-            (typeof parsed.summary === 'string' && parsed.summary) ||
+            executed.summary ||
             (hasExistingNodes
               ? 'Updated canvas architecture'
               : 'Generated initial system architecture')
@@ -386,7 +486,7 @@ export async function runDesignPipeline(
             {
               id: 'json-fallback',
               tool: 'set_architecture',
-              label: `Applied ${parsedNodes.length} nodes & ${parsedEdges.length} edges`,
+              label: `Applied ${executed.state.nodes.length} nodes & ${executed.state.edges.length} edges`,
               status: 'done',
             },
           ]
@@ -409,7 +509,9 @@ export async function runDesignPipeline(
       const offlineResult = generateOfflineArchitecture(
         cleanPrompt,
         input.currentNodes,
-        input.currentEdges
+        input.currentEdges,
+        input.selectedNodeIds,
+        input.viewportCenter
       )
       graph = { nodes: offlineResult.nodes, edges: offlineResult.edges }
       summary = offlineResult.summary.replace(
