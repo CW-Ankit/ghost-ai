@@ -11,13 +11,30 @@ export async function POST(req: NextRequest) {
     projectId?: unknown
     roomId?: unknown
     prompt?: unknown
+    model?: unknown
+    effort?: unknown
     currentNodes?: unknown
     currentEdges?: unknown
+    selectedNodeIds?: unknown
+    selectedEdgeIds?: unknown
+    viewportCenter?: unknown
     history?: unknown
   }>(req)
   if (!bodyResult.ok) return bodyResult.response
 
-  const { projectId, roomId, prompt, currentNodes, currentEdges, history } = bodyResult.data
+  const {
+    projectId,
+    roomId,
+    prompt,
+    model,
+    effort,
+    currentNodes,
+    currentEdges,
+    selectedNodeIds,
+    selectedEdgeIds,
+    viewportCenter,
+    history,
+  } = bodyResult.data
 
   if (typeof prompt !== 'string' || !prompt.trim()) {
     return NextResponse.json(
@@ -31,9 +48,41 @@ export async function POST(req: NextRequest) {
   if (currentEdges !== undefined && !Array.isArray(currentEdges)) {
     return NextResponse.json({ error: 'currentEdges must be an array' }, { status: 400 })
   }
+  if (
+    selectedNodeIds !== undefined &&
+    (!Array.isArray(selectedNodeIds) || !selectedNodeIds.every((id) => typeof id === 'string'))
+  ) {
+    return NextResponse.json(
+      { error: 'selectedNodeIds must be an array of strings' },
+      { status: 400 }
+    )
+  }
+  if (
+    selectedEdgeIds !== undefined &&
+    (!Array.isArray(selectedEdgeIds) || !selectedEdgeIds.every((id) => typeof id === 'string'))
+  ) {
+    return NextResponse.json(
+      { error: 'selectedEdgeIds must be an array of strings' },
+      { status: 400 }
+    )
+  }
   if (history !== undefined && !Array.isArray(history)) {
     return NextResponse.json({ error: 'history must be an array' }, { status: 400 })
   }
+
+  const parsedViewportCenter =
+    viewportCenter !== null &&
+    typeof viewportCenter === 'object' &&
+    !Array.isArray(viewportCenter) &&
+    typeof (viewportCenter as { x?: unknown }).x === 'number' &&
+    Number.isFinite((viewportCenter as { x: number }).x) &&
+    typeof (viewportCenter as { y?: unknown }).y === 'number' &&
+    Number.isFinite((viewportCenter as { y: number }).y)
+      ? {
+          x: (viewportCenter as { x: number }).x,
+          y: (viewportCenter as { y: number }).y,
+        }
+      : undefined
 
   try {
     const { convex } = authResult.ctx
@@ -44,8 +93,13 @@ export async function POST(req: NextRequest) {
     const result = await convex.action(api.ai.generateDesign, {
       projectId: resolved.projectId,
       prompt: prompt.trim(),
+      ...(typeof model === 'string' ? { model } : {}),
+      ...(typeof effort === 'string' ? { effort } : {}),
       currentNodes: currentNodes as Record<string, unknown>[] | undefined,
       currentEdges: currentEdges as Record<string, unknown>[] | undefined,
+      selectedNodeIds: selectedNodeIds as string[] | undefined,
+      selectedEdgeIds: selectedEdgeIds as string[] | undefined,
+      viewportCenter: parsedViewportCenter,
       history: history as Array<{ role: 'user' | 'assistant'; content: string }> | undefined,
     })
 

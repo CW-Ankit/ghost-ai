@@ -1,21 +1,112 @@
+interface DiffNodeInput {
+  id?: string
+  position?: { x?: number; y?: number }
+  style?: Record<string, unknown> | object
+  data?: Record<string, unknown>
+}
+
+const DIFF_TRACKED_DATA_FIELDS = [
+  'label',
+  'shape',
+  'color',
+  'fontSize',
+  'textAlign',
+  'borderStyle',
+  'fillStyle',
+  'roughness',
+  'roundness',
+  'strokeWidth',
+  'strokeColor',
+  'opacity',
+  'locked',
+] as const
+
+function normalizedFieldValue(
+  data: Record<string, unknown> | undefined,
+  field: (typeof DIFF_TRACKED_DATA_FIELDS)[number],
+  shape: string
+): unknown {
+  const raw = data?.[field]
+  if (raw !== undefined && raw !== null) return raw
+  switch (field) {
+    case 'fontSize':
+      return 'md'
+    case 'textAlign':
+      return 'center'
+    case 'borderStyle':
+      return shape === 'frame' ? 'dashed' : 'solid'
+    case 'fillStyle':
+      return 'solid'
+    case 'roughness':
+      return 1
+    case 'roundness':
+      return 'round'
+    case 'strokeWidth':
+      return shape === 'frame' ? 1.5 : 2
+    case 'opacity':
+      return 100
+    case 'locked':
+      return false
+    default:
+      return undefined
+  }
+}
+
+function hasNodeChanged(prev: DiffNodeInput | undefined, next: DiffNodeInput): boolean {
+  if (!prev) return false
+  const prevShape = typeof prev.data?.shape === 'string' ? prev.data.shape : 'rectangle'
+  const nextShape = typeof next.data?.shape === 'string' ? next.data.shape : 'rectangle'
+  for (const field of DIFF_TRACKED_DATA_FIELDS) {
+    const prevVal = normalizedFieldValue(prev.data, field, prevShape)
+    const nextVal = normalizedFieldValue(next.data, field, nextShape)
+    if (prevVal !== nextVal) {
+      return true
+    }
+  }
+  if (prev.position && next.position) {
+    if (
+      Math.round(prev.position.x ?? 0) !== Math.round(next.position.x ?? 0) ||
+      Math.round(prev.position.y ?? 0) !== Math.round(next.position.y ?? 0)
+    ) {
+      return true
+    }
+  }
+  if (prev.style && next.style) {
+    const prevStyle = prev.style as Record<string, unknown>
+    const nextStyle = next.style as Record<string, unknown>
+    if (prevStyle.width !== nextStyle.width || prevStyle.height !== nextStyle.height) {
+      return true
+    }
+  }
+  return false
+}
+
 /**
  * Computes visual architecture diff flags ('added' | 'modified') for incoming nodes
  * compared against the existing canvas elements.
  */
 export function computeArchitectureDiffs<
-  T extends { id: string; data?: Record<string, unknown> },
+  T extends {
+    id: string
+    position?: { x?: number; y?: number }
+    style?: Record<string, unknown> | object
+    data?: Record<string, unknown>
+  },
 >(
-  existingNodes: Array<{ id?: string; data?: { label?: unknown } }>,
+  existingNodes: Array<DiffNodeInput>,
   incomingNodes: T[]
 ): Array<T & { data: Record<string, unknown> & { diff?: 'added' | 'modified' | null } }> {
-  const existingNodeIds = new Set((existingNodes || []).map((n) => n?.id).filter(Boolean))
-  const existingLabels = new Map((existingNodes || []).map((n) => [n?.id, n?.data?.label]))
+  const existingById = new Map<string, DiffNodeInput>()
+  for (const node of existingNodes || []) {
+    if (node?.id) existingById.set(node.id, node)
+  }
 
   return (incomingNodes || []).map((node) => {
+    const existing = existingById.get(node.id)
     let diff: 'added' | 'modified' | null = null
-    if (!existingNodeIds.has(node.id)) {
+    if (!existing) {
       diff = 'added'
-    } else if (existingLabels.get(node.id) !== node.data?.label) {
+    } else if (hasNodeChanged(existing, node)) {
       diff = 'modified'
     }
     return {
@@ -26,4 +117,125 @@ export function computeArchitectureDiffs<
       },
     }
   })
+}
+
+export interface PreparedAiGraph {
+  nodes: Array<{
+    id: string
+    type?: string
+    position?: { x?: number; y?: number }
+    style?: Record<string, unknown>
+    width?: number
+    height?: number
+    zIndex?: number
+    data: Record<string, unknown>
+  }>
+  edges: Array<{
+    id: string
+    source: string
+    target: string
+    sourceHandle?: string | null
+    targetHandle?: string | null
+    type?: string
+    data: Record<string, unknown>
+  }>
+  selectedNodeIds: string[]
+  selectedEdgeIds: string[]
+}
+
+/**
+ * Projects live React Flow nodes/edges into a lean AI payload, extracting
+ * selection state and stripping transient UI keys and heavy freehand ink paths.
+ */
+export function prepareGraphForAi(
+  nodes: ReadonlyArray<{
+    id: string
+    type?: string
+    selected?: boolean
+    position?: { x?: number; y?: number }
+    style?: Record<string, unknown> | object
+    width?: number
+    height?: number
+    measured?: { width?: number; height?: number }
+    zIndex?: number
+    data?: Record<string, unknown>
+  }>,
+  edges: ReadonlyArray<{
+    id: string
+    source: string
+    target: string
+    selected?: boolean
+    sourceHandle?: string | null
+    targetHandle?: string | null
+    type?: string
+    data?: Record<string, unknown>
+  }>
+): PreparedAiGraph {
+  const selectedNodeIds: string[] = []
+  const leanNodes = nodes.map((n) => {
+    if (n.selected) selectedNodeIds.push(n.id)
+    const rawData = n.data ?? {}
+    const isFreehand = rawData.shape === 'freehand' || n.type === 'freehandNode'
+    const data: Record<string, unknown> = {}
+    for (const [k, v] of Object.entries(rawData)) {
+      if (k === 'diff' || k === 'seed') continue
+      if (isFreehand && k === 'pathData') continue
+      if (v !== undefined) data[k] = v
+    }
+    const resolvedWidth =
+      typeof n.width === 'number' && Number.isFinite(n.width)
+        ? n.width
+        : typeof n.measured?.width === 'number' && Number.isFinite(n.measured.width)
+          ? n.measured.width
+          : undefined
+    const resolvedHeight =
+      typeof n.height === 'number' && Number.isFinite(n.height)
+        ? n.height
+        : typeof n.measured?.height === 'number' && Number.isFinite(n.measured.height)
+          ? n.measured.height
+          : undefined
+    return {
+      id: n.id,
+      ...(n.type ? { type: n.type } : {}),
+      ...(n.position ? { position: { x: n.position.x, y: n.position.y } } : {}),
+      ...(n.style ? { style: { ...(n.style as Record<string, unknown>) } } : {}),
+      ...(resolvedWidth !== undefined ? { width: resolvedWidth } : {}),
+      ...(resolvedHeight !== undefined ? { height: resolvedHeight } : {}),
+      ...(typeof n.zIndex === 'number' ? { zIndex: n.zIndex } : {}),
+      data,
+    }
+  })
+
+  const selectedEdgeIds: string[] = []
+  const leanEdges = edges.map((e) => {
+    if (e.selected) selectedEdgeIds.push(e.id)
+    return {
+      id: e.id,
+      source: e.source,
+      target: e.target,
+      ...(e.sourceHandle ? { sourceHandle: e.sourceHandle } : {}),
+      ...(e.targetHandle ? { targetHandle: e.targetHandle } : {}),
+      ...(e.type ? { type: e.type } : {}),
+      data: { ...(e.data ?? {}) },
+    }
+  })
+
+  return { nodes: leanNodes, edges: leanEdges, selectedNodeIds, selectedEdgeIds }
+}
+
+export function shouldRefitViewportAfterAi(params: {
+  previousNodeCount: number
+  nextNodeCount: number
+  steps?: Array<{ tool: string; status: string }>
+}): boolean {
+  if (params.previousNodeCount === 0 && params.nextNodeCount > 0) return true
+  if (params.nextNodeCount > params.previousNodeCount) return true
+  return (params.steps ?? []).some(
+    (step) =>
+      step.status === 'done' &&
+      (step.tool === 'set_architecture' ||
+        step.tool === 'auto_layout' ||
+        step.tool === 'add_nodes' ||
+        step.tool === 'annotate_canvas')
+  )
 }

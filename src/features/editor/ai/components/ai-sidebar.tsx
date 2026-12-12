@@ -21,11 +21,7 @@ import {
   Printer,
   RotateCcw,
 } from 'lucide-react'
-import {
-  Attachment01Icon,
-  Cursor01Icon,
-  Layers01Icon,
-} from '@hugeicons/core-free-icons'
+import { Attachment01Icon, Cursor01Icon, Layers01Icon } from '@hugeicons/core-free-icons'
 import { EditorButton } from '@/components/ui/editor-button'
 import { editorButtonClass } from '@/components/ui/editor-button-styles'
 import { GhostScrollArea } from '@/components/ui/ghost-scroll-area'
@@ -52,11 +48,15 @@ import { Doc, Id } from '@/convex/_generated/dataModel'
 import { useUpdateMyPresence, useOthers } from '@liveblocks/react'
 import type { JsonObject } from '@liveblocks/client'
 import { useEditorRoom } from '@/features/editor/context/editor-room-context'
-import { useReactFlow } from '@xyflow/react'
+import { useReactFlow, useStore } from '@xyflow/react'
 import { toast } from 'sonner'
 import ReactMarkdown from 'react-markdown'
 import { printSpecDocument } from '@/features/editor/ai/lib/print-spec'
-import { computeArchitectureDiffs } from '@/features/editor/ai/lib/ai-helpers'
+import {
+  computeArchitectureDiffs,
+  prepareGraphForAi,
+  shouldRefitViewportAfterAi,
+} from '@/features/editor/ai/lib/ai-helpers'
 import { useAppSettings } from '@/hooks/use-app-settings'
 import { EmptyStateIllustration } from '@/components/layouts/empty-state-illustration'
 import { GhostArchitectIdle, GhostThinking } from '@/components/illustrations'
@@ -107,6 +107,9 @@ interface AiGeneratedNode {
   position?: { x?: number; y?: number }
   data?: Record<string, unknown>
   style?: JsonObject
+  width?: number
+  height?: number
+  zIndex?: number
 }
 
 interface AiGeneratedEdge {
@@ -177,6 +180,7 @@ const ARCHITECT_SOURCES: PromptBarSource[] = [
 const ARCHITECT_COMMANDS: PromptBarCommand[] = [
   { key: 'architect', name: '/architect', description: 'Generate a new system diagram' },
   { key: 'refine', name: '/refine', description: 'Modify or extend the current canvas' },
+  { key: 'frame', name: '/frame', description: 'Group components into an architecture frame' },
   { key: 'layout', name: '/layout', description: 'Auto-arrange nodes cleanly' },
   { key: 'annotate', name: '/annotate', description: 'Add tier headers & notes' },
   { key: 'spec', name: '/spec', description: 'Generate a technical spec from canvas' },
@@ -219,8 +223,7 @@ const REFINEMENT_PROMPTS = [
   {
     icon: Cpu,
     label: 'Auto-layout & add tier labels',
-    prompt:
-      '/layout Arrange the current diagram cleanly and add tier header annotations.',
+    prompt: '/layout Arrange the current diagram cleanly and add tier header annotations.',
   },
 ]
 
@@ -257,7 +260,13 @@ export function AISidebar({ isOpen, onClose, projectId, isReadOnly = false }: AI
   const preferredModelName =
     MISTRAL_MODELS.find((m) => m.key === preferredDefaultModel)?.name || 'Ministral 14B'
 
-  const { fitView } = useReactFlow()
+  const { fitView, getNodes, getEdges, screenToFlowPosition } = useReactFlow()
+  const selectedCount = useStore(
+    useCallback(
+      (s) => s.nodes.filter((n) => n.selected).length + s.edges.filter((e) => e.selected).length,
+      []
+    )
+  )
   const updateMyPresence = useUpdateMyPresence()
   const others = useOthers()
 
@@ -370,8 +379,12 @@ export function AISidebar({ isOpen, onClose, projectId, isReadOnly = false }: AI
       return
     }
 
-    const { nodes, edges } = canvasElements
-    if (!nodes || nodes.length === 0) {
+    const liveNodes = getNodes()
+    const liveEdges = getEdges()
+    const specNodes = liveNodes.length > 0 ? liveNodes : canvasElements.nodes
+    const specEdges = liveNodes.length > 0 ? liveEdges : canvasElements.edges
+    const preparedSpec = prepareGraphForAi(specNodes, specEdges)
+    if (!preparedSpec.nodes || preparedSpec.nodes.length === 0) {
       toast.error('Add a node before generating a spec.')
       return
     }
@@ -383,8 +396,8 @@ export function AISidebar({ isOpen, onClose, projectId, isReadOnly = false }: AI
     try {
       const result = await generateSpecAction({
         projectId: projectId as Id<'projects'>,
-        nodes,
-        edges,
+        nodes: preparedSpec.nodes,
+        edges: preparedSpec.edges,
         model: modelKey || preferredDefaultModel,
         effort: effort || preferredDefaultEffort,
       })
@@ -396,9 +409,7 @@ export function AISidebar({ isOpen, onClose, projectId, isReadOnly = false }: AI
       toast.dismiss('spec-gen')
       console.error('Spec generation failed:', error)
       toast.error(
-        error instanceof Error && error.message
-          ? error.message
-          : 'Failed to generate specification'
+        error instanceof Error && error.message ? error.message : 'Failed to generate specification'
       )
     } finally {
       setIsGeneratingSpec(false)
@@ -406,10 +417,7 @@ export function AISidebar({ isOpen, onClose, projectId, isReadOnly = false }: AI
     }
   }
 
-  const handleSendMessage = async (
-    textToSend: string,
-    detail?: PromptBarSendDetail
-  ) => {
+  const handleSendMessage = async (textToSend: string, detail?: PromptBarSendDetail) => {
     if (isReadOnly) return
     const rawContent = textToSend.trim()
     if (!rawContent || isGeneratingDesign) return
@@ -449,9 +457,34 @@ export function AISidebar({ isOpen, onClose, projectId, isReadOnly = false }: AI
     // Snapshot the canvas at prompt time. The LLM round-trip can take seconds to
     // minutes, so this is the baseline used to reconcile the (stale) result with
     // whatever collaborators changed in the meantime.
-    const preGenNodes = canvasElements.nodes
-    const preGenEdges = canvasElements.edges
+    const liveNodes = getNodes()
+    const liveEdges = getEdges()
+    const preGenNodes = liveNodes.length > 0 ? liveNodes : canvasElements.nodes
+    const preGenEdges = liveNodes.length > 0 ? liveEdges : canvasElements.edges
+    const preparedGraph = prepareGraphForAi(preGenNodes, preGenEdges)
     const hasExisting = preGenNodes.length > 0
+
+    let viewportCenter: { x: number; y: number } | undefined
+    if (typeof window !== 'undefined') {
+      try {
+        const surfaceRect = document
+          .querySelector('[data-canvas-surface="true"]')
+          ?.getBoundingClientRect()
+        const centerX = surfaceRect
+          ? surfaceRect.left + surfaceRect.width / 2
+          : window.innerWidth / 2
+        const centerY = surfaceRect
+          ? surfaceRect.top + surfaceRect.height / 2
+          : window.innerHeight / 2
+        const flowPt = screenToFlowPosition({ x: centerX, y: centerY })
+        if (Number.isFinite(flowPt.x) && Number.isFinite(flowPt.y)) {
+          viewportCenter = { x: Math.round(flowPt.x), y: Math.round(flowPt.y) }
+        }
+      } catch {
+        // Ignore if React Flow viewport is not mounted
+      }
+    }
+
     const historyPayload = messages
       .filter((m) => !m.isError)
       .slice(-4)
@@ -476,8 +509,13 @@ export function AISidebar({ isOpen, onClose, projectId, isReadOnly = false }: AI
         prompt: enrichedPrompt,
         model: detail?.model?.key || preferredDefaultModel,
         effort: detail?.effort || preferredDefaultEffort,
-        currentNodes: hasExisting ? preGenNodes : undefined,
-        currentEdges: hasExisting ? preGenEdges : undefined,
+        currentNodes: hasExisting ? preparedGraph.nodes : undefined,
+        currentEdges: hasExisting ? preparedGraph.edges : undefined,
+        selectedNodeIds:
+          preparedGraph.selectedNodeIds.length > 0 ? preparedGraph.selectedNodeIds : undefined,
+        selectedEdgeIds:
+          preparedGraph.selectedEdgeIds.length > 0 ? preparedGraph.selectedEdgeIds : undefined,
+        viewportCenter,
         history: historyPayload.length > 0 ? historyPayload : undefined,
       })
 
@@ -523,9 +561,17 @@ export function AISidebar({ isOpen, onClose, projectId, isReadOnly = false }: AI
 
       scheduleDiffClear()
 
-      setTimeout(() => {
-        fitView({ duration: 500, padding: 0.2 })
-      }, 150)
+      if (
+        shouldRefitViewportAfterAi({
+          previousNodeCount: preGenNodes.length,
+          nextNodeCount: generatedNodes.length,
+          steps: returnedSteps,
+        })
+      ) {
+        setTimeout(() => {
+          fitView({ duration: 500, padding: 0.2 })
+        }, 150)
+      }
 
       const summaryText =
         result.summary && result.summary.trim().length > 0
@@ -552,9 +598,7 @@ export function AISidebar({ isOpen, onClose, projectId, isReadOnly = false }: AI
       if (seq !== generationSeqRef.current) return
       console.error('AI Generation failed:', error)
       const errorMessage =
-        error instanceof Error && error.message
-          ? error.message
-          : 'Failed to generate architecture'
+        error instanceof Error && error.message ? error.message : 'Failed to generate architecture'
       toast.error(errorMessage)
 
       const assistantError: ChatMessage = {
@@ -646,9 +690,7 @@ export function AISidebar({ isOpen, onClose, projectId, isReadOnly = false }: AI
     } catch (error: unknown) {
       console.error('Spec download failed:', error)
       toast.error(
-        error instanceof Error && error.message
-          ? error.message
-          : 'Could not start download'
+        error instanceof Error && error.message ? error.message : 'Could not start download'
       )
     }
   }
@@ -751,438 +793,435 @@ export function AISidebar({ isOpen, onClose, projectId, isReadOnly = false }: AI
               </div>
             </div>
 
-              {/* AI Architect Tab Content */}
-              <TabsContent
-                value="architect"
-                className="flex-1 flex flex-col overflow-hidden mt-3 p-0 data-active:flex"
+            {/* AI Architect Tab Content */}
+            <TabsContent
+              value="architect"
+              className="flex-1 flex flex-col overflow-hidden mt-3 p-0 data-active:flex"
+            >
+              {isReadOnly && (
+                <div className="flex items-center gap-2 p-2.5 mx-1 mb-2 rounded-xl bg-accent-primary-dim/60 border border-accent-primary/40 text-xs text-text-secondary select-none">
+                  <Eye className="h-4 w-4 text-accent-primary shrink-0" />
+                  <span>View only. AI edits are disabled.</span>
+                </div>
+              )}
+
+              {isSomeoneElseThinking && (
+                <div className="flex items-center gap-2 px-2.5 py-1.5 mx-1 mb-2 rounded-xl bg-accent-ai/10 border border-accent-ai/30 text-xs text-accent-ai-text select-none">
+                  <GhostThinking width={36} theme="dark" className="shrink-0" />
+                  <span>{collaboratorThinkingName} is generating...</span>
+                </div>
+              )}
+
+              {/* Chat messages / Empty state */}
+              <GhostScrollArea
+                orientation="vertical"
+                className="flex-1 min-h-0"
+                viewportClassName="pr-1.5 space-y-4"
               >
-                {isReadOnly && (
-                  <div className="flex items-center gap-2 p-2.5 mx-1 mb-2 rounded-xl bg-accent-primary-dim/60 border border-accent-primary/40 text-xs text-text-secondary select-none">
-                    <Eye className="h-4 w-4 text-accent-primary shrink-0" />
-                    <span>View only. AI edits are disabled.</span>
-                  </div>
-                )}
-
-                {isSomeoneElseThinking && (
-                  <div className="flex items-center gap-2 px-2.5 py-1.5 mx-1 mb-2 rounded-xl bg-accent-ai/10 border border-accent-ai/30 text-xs text-accent-ai-text select-none">
-                    <GhostThinking width={36} theme="dark" className="shrink-0" />
-                    <span>{collaboratorThinkingName} is generating...</span>
-                  </div>
-                )}
-
-                {/* Chat messages / Empty state */}
-                <GhostScrollArea
-                  orientation="vertical"
-                  className="flex-1 min-h-0"
-                  viewportClassName="pr-1.5 space-y-4"
-                >
-                  {messages.length === 0 && !isGeneratingDesign ? (
-                    <div className="h-full flex flex-col justify-between py-2">
-                      <div className="flex flex-col items-center text-center px-2 pt-2">
-                        <div className="mb-2 select-none">
-                          <GhostArchitectIdle size={136} theme="dark" />
-                        </div>
-                        <h3 className="text-sm font-semibold text-text-primary font-heading">
-                          Describe a system
-                        </h3>
-                        <p className="text-xs text-text-muted mt-1 max-w-[280px] leading-relaxed">
-                          Mistral uses canvas tools to build, wire, style, and layout your architecture.
-                        </p>
+                {messages.length === 0 && !isGeneratingDesign ? (
+                  <div className="h-full flex flex-col justify-between py-2">
+                    <div className="flex flex-col items-center text-center px-2 pt-2">
+                      <div className="mb-2 select-none">
+                        <GhostArchitectIdle size={136} theme="dark" />
                       </div>
-
-                      <div className="space-y-2 mt-4">
-                        <div className="text-[11px] font-medium text-text-faint uppercase tracking-wider px-1">
-                          {canvasElements.nodes.length > 0
-                            ? 'Refine this diagram'
-                            : 'Try a prompt'}
-                        </div>
-                        <div className="flex flex-col gap-2">
-                          {(canvasElements.nodes.length > 0
-                            ? REFINEMENT_PROMPTS
-                            : STARTER_PROMPTS
-                          ).map((item, idx) => {
-                            const Icon = item.icon
-                            return (
-                              <button
-                                key={idx}
-                                type="button"
-                                disabled={isReadOnly}
-                                onClick={() => handleSendMessage(item.prompt)}
-                                className={cn(
-                                  editorButtonClass({ tone: 'surface', size: 'md' }),
-                                  'group h-auto w-full justify-between p-2.5 text-left text-xs font-normal whitespace-normal rounded-xl',
-                                  isReadOnly ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer'
-                                )}
-                              >
-                                <div className="flex items-center gap-2.5">
-                                  <div className="p-1.5 rounded-lg bg-bg-surface border border-border-subtle group-hover:border-accent-ai/30 group-hover:text-accent-ai-text text-text-muted transition-colors">
-                                    <Icon className="h-3.5 w-3.5" />
-                                  </div>
-                                  <span className="font-medium text-text-secondary group-hover:text-text-primary transition-colors">
-                                    {item.label}
-                                  </span>
-                                </div>
-                                <ArrowRight className="h-3 w-3 text-text-faint group-hover:text-accent-ai-text group-hover:translate-x-0.5 transition-all" />
-                              </button>
-                            )
-                          })}
-                        </div>
-                      </div>
+                      <h3 className="text-sm font-semibold text-text-primary font-heading">
+                        Describe a system
+                      </h3>
+                      <p className="text-xs text-text-muted mt-1 max-w-[280px] leading-relaxed">
+                        Mistral uses canvas tools to build, wire, style, and layout your
+                        architecture.
+                      </p>
                     </div>
-                  ) : (
-                    <div className="flex flex-col gap-3.5 py-2">
-                      {messages.map((msg) => (
-                        <div
-                          key={msg.id}
-                          className={cn(
-                            'flex flex-col gap-1.5',
-                            msg.sender === 'user' ? 'ml-auto items-end max-w-[86%]' : 'mr-auto items-start w-full'
-                          )}
-                        >
-                          {msg.sender === 'user' ? (
-                            <>
-                              <div className="rounded-2xl rounded-tr-sm px-3.5 py-2.5 text-xs leading-relaxed bg-accent-primary-dim text-text-primary">
-                                {msg.attachments && msg.attachments.length > 0 && (
-                                  <div className="flex flex-wrap gap-1 mb-1.5">
-                                    {msg.attachments.map((file) => (
-                                      <span
-                                        key={file}
-                                        className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-bg-surface/70 text-[10px] text-text-secondary"
-                                      >
-                                        <FileText className="h-2.5 w-2.5 text-accent-primary" />
-                                        {file}
-                                      </span>
-                                    ))}
-                                  </div>
-                                )}
-                                {msg.content}
-                              </div>
-                              <div className="text-[10px] text-text-faint px-1 flex items-center gap-1">
-                                <Clock className="h-2.5 w-2.5" />
-                                <span>{msg.timestamp}</span>
-                              </div>
-                            </>
-                          ) : (
-                            <div
+
+                    <div className="space-y-2 mt-4">
+                      <div className="text-[11px] font-medium text-text-faint uppercase tracking-wider px-1">
+                        {canvasElements.nodes.length > 0 ? 'Refine this diagram' : 'Try a prompt'}
+                      </div>
+                      <div className="flex flex-col gap-2">
+                        {(canvasElements.nodes.length > 0
+                          ? REFINEMENT_PROMPTS
+                          : STARTER_PROMPTS
+                        ).map((item, idx) => {
+                          const Icon = item.icon
+                          return (
+                            <button
+                              key={idx}
+                              type="button"
+                              disabled={isReadOnly}
+                              onClick={() => handleSendMessage(item.prompt)}
                               className={cn(
-                                'w-full rounded-2xl rounded-tl-sm px-2 py-2 text-xs leading-relaxed space-y-2.5',
-                                msg.isError
-                                  ? 'bg-state-error/10 px-3.5 py-3 text-state-error'
-                                  : 'bg-transparent text-text-secondary'
+                                editorButtonClass({ tone: 'surface', size: 'md' }),
+                                'group h-auto w-full justify-between p-2.5 text-left text-xs font-normal whitespace-normal rounded-xl',
+                                isReadOnly ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer'
                               )}
                             >
-                              {!msg.isError && (
-                                <ThoughtLine
-                                  working={false}
-                                  elapsed={msg.elapsedSeconds}
-                                  doneLabel="Architected in"
-                                  steps={msg.steps?.map((s) => s.label) || []}
-                                  collapsible
-                                  collapseOnSettle
-                                  glyph="sparkle"
-                                  glyphColor="var(--accent-ai-text)"
-                                  color="var(--text-secondary)"
-                                  fontSize={12}
-                                />
-                              )}
-
-                              {msg.isError ? (
-                                <p className="text-xs leading-relaxed">{msg.content}</p>
-                              ) : (
-                                <div className="text-xs text-text-primary leading-relaxed space-y-2 break-words [&>h1]:text-sm [&>h1]:font-semibold [&>h1]:text-text-primary [&>h1]:pt-1 [&>h2]:text-[13px] [&>h2]:font-semibold [&>h2]:text-text-primary [&>h2]:pt-1 [&>h3]:text-xs [&>h3]:font-semibold [&>h3]:text-accent-primary [&>h3]:pt-1 [&>p]:leading-relaxed [&>ul]:list-disc [&>ul]:pl-4 [&>ul]:space-y-1 [&>ol]:list-decimal [&>ol]:pl-4 [&>ol]:space-y-1 [&>hr]:border-border-subtle [&>hr]:my-2 [&>blockquote]:border-l-2 [&>blockquote]:border-accent-primary/50 [&>blockquote]:pl-2.5 [&>blockquote]:text-text-muted [&>pre]:overflow-x-auto [&>pre]:rounded-lg [&>pre]:bg-bg-base/80 [&>pre]:border [&>pre]:border-border-subtle [&>pre]:p-2.5 [&>pre]:font-mono [&>pre]:text-[11px] [&_code]:rounded [&_code]:bg-bg-subtle/80 [&_code]:px-1 [&_code]:py-0.5 [&_code]:font-mono [&_code]:text-[11px] [&_code]:text-accent-primary [&_strong]:font-semibold [&_strong]:text-text-primary">
-                                  <ReactMarkdown>{msg.content}</ReactMarkdown>
+                              <div className="flex items-center gap-2.5">
+                                <div className="p-1.5 rounded-lg bg-bg-surface border border-border-subtle group-hover:border-accent-ai/30 group-hover:text-accent-ai-text text-text-muted transition-colors">
+                                  <Icon className="h-3.5 w-3.5" />
                                 </div>
-                              )}
-
-                              {msg.steps && msg.steps.length > 0 && (
-                                <div className="flex flex-col gap-1.5 pt-1">
-                                  {msg.steps.map((step) => (
-                                    <StatusMark
-                                      key={step.id}
-                                      status={step.status}
-                                      label={step.label}
-                                      size={14}
-                                      fontSize={11}
-                                      strike={false}
-                                      color="var(--text-muted)"
-                                      doneColor="var(--state-success)"
-                                      errorColor="var(--state-error)"
-                                    />
+                                <span className="font-medium text-text-secondary group-hover:text-text-primary transition-colors">
+                                  {item.label}
+                                </span>
+                              </div>
+                              <ArrowRight className="h-3 w-3 text-text-faint group-hover:text-accent-ai-text group-hover:translate-x-0.5 transition-all" />
+                            </button>
+                          )
+                        })}
+                      </div>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="flex flex-col gap-3.5 py-2">
+                    {messages.map((msg) => (
+                      <div
+                        key={msg.id}
+                        className={cn(
+                          'flex flex-col gap-1.5',
+                          msg.sender === 'user'
+                            ? 'ml-auto items-end max-w-[86%]'
+                            : 'mr-auto items-start w-full'
+                        )}
+                      >
+                        {msg.sender === 'user' ? (
+                          <>
+                            <div className="rounded-2xl rounded-tr-sm px-3.5 py-2.5 text-xs leading-relaxed bg-accent-primary-dim text-text-primary">
+                              {msg.attachments && msg.attachments.length > 0 && (
+                                <div className="flex flex-wrap gap-1 mb-1.5">
+                                  {msg.attachments.map((file) => (
+                                    <span
+                                      key={file}
+                                      className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-bg-surface/70 text-[10px] text-text-secondary"
+                                    >
+                                      <FileText className="h-2.5 w-2.5 text-accent-primary" />
+                                      {file}
+                                    </span>
                                   ))}
                                 </div>
                               )}
+                              {msg.content}
+                            </div>
+                            <div className="text-[10px] text-text-faint px-1 flex items-center gap-1">
+                              <Clock className="h-2.5 w-2.5" />
+                              <span>{msg.timestamp}</span>
+                            </div>
+                          </>
+                        ) : (
+                          <div
+                            className={cn(
+                              'w-full rounded-2xl rounded-tl-sm px-2 py-2 text-xs leading-relaxed space-y-2.5',
+                              msg.isError
+                                ? 'bg-state-error/10 px-3.5 py-3 text-state-error'
+                                : 'bg-transparent text-text-secondary'
+                            )}
+                          >
+                            {!msg.isError && (
+                              <ThoughtLine
+                                working={false}
+                                elapsed={msg.elapsedSeconds}
+                                doneLabel="Architected in"
+                                steps={msg.steps?.map((s) => s.label) || []}
+                                collapsible
+                                collapseOnSettle
+                                glyph="sparkle"
+                                glyphColor="var(--accent-ai-text)"
+                                color="var(--text-secondary)"
+                                fontSize={12}
+                              />
+                            )}
 
-                              <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5 text-[10px] text-text-faint">
-                                <div className="flex items-center gap-1.5">
-                                  {msg.modelName && (
-                                    <span className="px-1.5 py-0.5 rounded-md bg-bg-subtle/70 text-text-muted">
-                                      {msg.modelName}
-                                    </span>
-                                  )}
-                                  {msg.effort && (
-                                    <span className="px-1.5 py-0.5 rounded-md bg-bg-subtle/70 text-text-muted">
-                                      {msg.effort}
-                                    </span>
-                                  )}
-                                  {msg.diffStats && (msg.diffStats.added > 0 || msg.diffStats.modified > 0) && (
+                            {msg.isError ? (
+                              <p className="text-xs leading-relaxed">{msg.content}</p>
+                            ) : (
+                              <div className="text-xs text-text-primary leading-relaxed space-y-2 break-words [&>h1]:text-sm [&>h1]:font-semibold [&>h1]:text-text-primary [&>h1]:pt-1 [&>h2]:text-[13px] [&>h2]:font-semibold [&>h2]:text-text-primary [&>h2]:pt-1 [&>h3]:text-xs [&>h3]:font-semibold [&>h3]:text-accent-primary [&>h3]:pt-1 [&>p]:leading-relaxed [&>ul]:list-disc [&>ul]:pl-4 [&>ul]:space-y-1 [&>ol]:list-decimal [&>ol]:pl-4 [&>ol]:space-y-1 [&>hr]:border-border-subtle [&>hr]:my-2 [&>blockquote]:border-l-2 [&>blockquote]:border-accent-primary/50 [&>blockquote]:pl-2.5 [&>blockquote]:text-text-muted [&>pre]:overflow-x-auto [&>pre]:rounded-lg [&>pre]:bg-bg-base/80 [&>pre]:border [&>pre]:border-border-subtle [&>pre]:p-2.5 [&>pre]:font-mono [&>pre]:text-[11px] [&_code]:rounded [&_code]:bg-bg-subtle/80 [&_code]:px-1 [&_code]:py-0.5 [&_code]:font-mono [&_code]:text-[11px] [&_code]:text-accent-primary [&_strong]:font-semibold [&_strong]:text-text-primary">
+                                <ReactMarkdown>{msg.content}</ReactMarkdown>
+                              </div>
+                            )}
+
+                            {msg.steps && msg.steps.length > 0 && (
+                              <div className="flex flex-col gap-1.5 pt-1">
+                                {msg.steps.map((step) => (
+                                  <StatusMark
+                                    key={step.id}
+                                    status={step.status}
+                                    label={step.label}
+                                    size={14}
+                                    fontSize={11}
+                                    strike={false}
+                                    color="var(--text-muted)"
+                                    doneColor="var(--state-success)"
+                                    errorColor="var(--state-error)"
+                                  />
+                                ))}
+                              </div>
+                            )}
+
+                            <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5 text-[10px] text-text-faint">
+                              <div className="flex items-center gap-1.5">
+                                {msg.modelName && (
+                                  <span className="px-1.5 py-0.5 rounded-md bg-bg-subtle/70 text-text-muted">
+                                    {msg.modelName}
+                                  </span>
+                                )}
+                                {msg.effort && (
+                                  <span className="px-1.5 py-0.5 rounded-md bg-bg-subtle/70 text-text-muted">
+                                    {msg.effort}
+                                  </span>
+                                )}
+                                {msg.diffStats &&
+                                  (msg.diffStats.added > 0 || msg.diffStats.modified > 0) && (
                                     <span className="px-1.5 py-0.5 rounded-md bg-accent-ai/15 text-accent-ai-text">
                                       +{msg.diffStats.added} · ~{msg.diffStats.modified}
                                     </span>
                                   )}
-                                </div>
-                                <span className="flex items-center gap-1">
-                                  <Clock className="h-2.5 w-2.5" />
-                                  {msg.timestamp}
-                                </span>
                               </div>
+                              <span className="flex items-center gap-1">
+                                <Clock className="h-2.5 w-2.5" />
+                                {msg.timestamp}
+                              </span>
                             </div>
-                          )}
-                        </div>
-                      ))}
+                          </div>
+                        )}
+                      </div>
+                    ))}
 
-                      {isGeneratingDesign && (
-                        <div className="w-full px-2 py-2 space-y-2.5">
-                          <ThoughtLine
-                            working
-                            steps={liveSteps}
-                            label="Architecting with Mistral…"
-                            glyph="sparkle"
-                            glyphColor="var(--accent-ai-text)"
-                            color="var(--text-primary)"
-                            fontSize={13}
-                            collapsible={false}
-                          />
-                          <StatusMark
-                            status="running"
-                            label="Executing canvas tools"
-                            size={15}
-                            fontSize={12}
-                            color="var(--accent-ai-text)"
-                          />
-                        </div>
-                      )}
+                    {isGeneratingDesign && (
+                      <div className="w-full px-2 py-2 space-y-2.5">
+                        <ThoughtLine
+                          working
+                          steps={liveSteps}
+                          label="Architecting with Mistral…"
+                          glyph="sparkle"
+                          glyphColor="var(--accent-ai-text)"
+                          color="var(--text-primary)"
+                          fontSize={13}
+                          collapsible={false}
+                        />
+                        <StatusMark
+                          status="running"
+                          label="Executing canvas tools"
+                          size={15}
+                          fontSize={12}
+                          color="var(--accent-ai-text)"
+                        />
+                      </div>
+                    )}
 
-                      <div ref={messagesEndRef} />
-                    </div>
-                  )}
-                </GhostScrollArea>
+                    <div ref={messagesEndRef} />
+                  </div>
+                )}
+              </GhostScrollArea>
 
-                {/* PromptBar Dock */}
-                <div className="mt-2 flex-shrink-0">
-                  {isReadOnly ? (
-                    <div className="rounded-2xl bg-bg-elevated p-3 text-xs text-text-muted">
-                      This room is view-only. Ask the owner for edit access to prompt AI Architect.
-                    </div>
-                  ) : (
-                    <PromptBar
-                      placeholder={
-                        isSomeoneElseThinking
-                          ? `Waiting for ${collaboratorThinkingName}...`
+              {/* PromptBar Dock */}
+              <div className="mt-2 flex-shrink-0">
+                {isReadOnly ? (
+                  <div className="rounded-2xl bg-bg-elevated p-3 text-xs text-text-muted">
+                    This room is view-only. Ask the owner for edit access to prompt AI Architect.
+                  </div>
+                ) : (
+                  <PromptBar
+                    placeholder={
+                      isSomeoneElseThinking
+                        ? `Waiting for ${collaboratorThinkingName}...`
+                        : selectedCount > 0
+                          ? `Ask AI about ${selectedCount} selected ${selectedCount === 1 ? 'item' : 'items'}...`
                           : canvasElements.nodes.length > 0
                             ? 'Refine architecture or type / for tools...'
                             : 'Describe the system you want to build...'
-                      }
-                      sources={ARCHITECT_SOURCES}
-                      commands={ARCHITECT_COMMANDS}
-                      models={MISTRAL_MODELS}
-                      defaultModel={preferredDefaultModel}
-                      efforts={EFFORT_LEVELS}
-                      defaultEffort={preferredDefaultEffort}
-                      busy={isGeneratingDesign}
-                      onSend={handleSendMessage}
-                      onStop={handleStopGeneration}
-                      onAttach={handleAttachFile}
-                      background="var(--bg-elevated)"
-                      color="var(--text-primary)"
-                      menuBackground="var(--bg-subtle)"
-                      sparkColor="var(--accent-ai-text)"
-                      sparkBoost={1}
-                      width={396}
-                      radius={16}
-                      maxRows={5}
-                    />
-                  )}
-                </div>
-              </TabsContent>
+                    }
+                    sources={ARCHITECT_SOURCES}
+                    commands={ARCHITECT_COMMANDS}
+                    models={MISTRAL_MODELS}
+                    defaultModel={preferredDefaultModel}
+                    efforts={EFFORT_LEVELS}
+                    defaultEffort={preferredDefaultEffort}
+                    busy={isGeneratingDesign}
+                    onSend={handleSendMessage}
+                    onStop={handleStopGeneration}
+                    onAttach={handleAttachFile}
+                    background="var(--bg-elevated)"
+                    color="var(--text-primary)"
+                    menuBackground="var(--bg-subtle)"
+                    sparkColor="var(--accent-ai-text)"
+                    sparkBoost={1}
+                    width={396}
+                    radius={16}
+                    maxRows={5}
+                  />
+                )}
+              </div>
+            </TabsContent>
 
-              {/* Specs Tab Content */}
-              <TabsContent
-                value="specs"
-                className="flex-1 flex flex-col overflow-hidden mt-3 p-0 data-active:flex"
+            {/* Specs Tab Content */}
+            <TabsContent
+              value="specs"
+              className="flex-1 flex flex-col overflow-hidden mt-3 p-0 data-active:flex"
+            >
+              <GhostScrollArea
+                orientation="vertical"
+                className="flex-1 min-h-0"
+                viewportClassName="pr-1.5"
               >
-                <GhostScrollArea
-                  orientation="vertical"
-                  className="flex-1 min-h-0"
-                  viewportClassName="pr-1.5"
-                >
-                  <div className="space-y-4 py-1">
-                    {/* Generate Spec Action */}
-                    <div className="p-3.5 rounded-2xl bg-bg-subtle border border-border-subtle flex flex-col gap-3">
-                      <div className="flex items-start justify-between gap-2">
-                        <div>
-                          <h4 className="text-xs font-semibold text-text-primary font-heading flex items-center gap-1.5">
-                            <FileCode2 className="h-4 w-4 text-accent-primary" />
-                            Specification Generator
-                          </h4>
-                          <p className="text-[11px] text-text-muted mt-1 leading-relaxed">
-                            Synthesize a production Markdown spec from {canvasElements.nodes.length} canvas nodes.
-                          </p>
-                        </div>
-                        {isGeneratingSpec && (
-                          <StatusMark
-                            status="running"
-                            size={18}
-                            color="var(--accent-primary)"
-                          />
-                        )}
+                <div className="space-y-4 py-1">
+                  {/* Generate Spec Action */}
+                  <div className="p-3.5 rounded-2xl bg-bg-subtle border border-border-subtle flex flex-col gap-3">
+                    <div className="flex items-start justify-between gap-2">
+                      <div>
+                        <h4 className="text-xs font-semibold text-text-primary font-heading flex items-center gap-1.5">
+                          <FileCode2 className="h-4 w-4 text-accent-primary" />
+                          Specification Generator
+                        </h4>
+                        <p className="text-[11px] text-text-muted mt-1 leading-relaxed">
+                          Synthesize a production Markdown spec from {canvasElements.nodes.length}{' '}
+                          canvas nodes.
+                        </p>
                       </div>
-
-                      <EditorButton
-                        tone="ai"
-                        size="sm"
-                        onClick={() => handleGenerateSpec()}
-                        disabled={
-                          isGeneratingSpec ||
-                          isSomeoneElseThinking ||
-                          canvasElements.nodes.length === 0 ||
-                          isReadOnly
-                        }
-                        className="w-full"
-                        title={
-                          isReadOnly
-                            ? 'You need edit access to generate a spec.'
-                            : `Generate a spec from ${canvasElements.nodes.length} nodes.`
-                        }
-                      >
-                        {isGeneratingSpec ? (
-                          <>
-                            <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                            <span>Drafting specification...</span>
-                          </>
-                        ) : isSomeoneElseThinking ? (
-                          <>
-                            <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                            <span>{collaboratorThinkingName} is generating...</span>
-                          </>
-                        ) : (
-                          <span>{isReadOnly ? 'View only' : 'Generate spec'}</span>
-                        )}
-                      </EditorButton>
-
-                      {canvasElements.nodes.length === 0 && (
-                        <div className="flex items-center gap-1.5 text-[10px] text-state-warning">
-                          <AlertTriangle className="h-3 w-3 flex-shrink-0" />
-                          <span>Add a node before generating a spec.</span>
-                        </div>
+                      {isGeneratingSpec && (
+                        <StatusMark status="running" size={18} color="var(--accent-primary)" />
                       )}
                     </div>
 
-                    {/* Generated Specs List */}
-                    <div className="space-y-2">
-                      <div className="text-[11px] font-medium text-text-faint uppercase tracking-wider px-1 flex items-center justify-between">
-                        <span>Specs</span>
-                        {!isSpecsLoading && (
-                          <span className="text-[10px] lowercase font-normal">
-                            {specs.length}
-                          </span>
-                        )}
-                      </div>
-
-                      {isSpecsLoading ? (
-                        <div className="flex flex-col gap-2.5">
-                          {[0, 1, 2].map((index) => (
-                            <div
-                              key={index}
-                              className="rounded-2xl bg-bg-elevated border border-border-default p-3.5 flex items-center gap-2.5 animate-pulse"
-                            >
-                              <div className="h-8 w-8 rounded-xl bg-bg-subtle flex-shrink-0" />
-                              <div className="flex-1 space-y-1.5">
-                                <div className="h-2.5 w-2/3 rounded-md bg-bg-subtle" />
-                                <div className="h-2 w-1/3 rounded-md bg-bg-subtle" />
-                              </div>
-                            </div>
-                          ))}
-                        </div>
-                      ) : specs.length === 0 ? (
-                        <div className="flex flex-col items-center justify-center text-center py-10 px-4">
-                          <EmptyStateIllustration type="specs" className="mb-5" />
-                          <p className="text-xs font-semibold text-text-primary">
-                            No specs yet.
-                          </p>
-                        </div>
+                    <EditorButton
+                      tone="ai"
+                      size="sm"
+                      onClick={() => handleGenerateSpec()}
+                      disabled={
+                        isGeneratingSpec ||
+                        isSomeoneElseThinking ||
+                        canvasElements.nodes.length === 0 ||
+                        isReadOnly
+                      }
+                      className="w-full"
+                      title={
+                        isReadOnly
+                          ? 'You need edit access to generate a spec.'
+                          : `Generate a spec from ${canvasElements.nodes.length} nodes.`
+                      }
+                    >
+                      {isGeneratingSpec ? (
+                        <>
+                          <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                          <span>Drafting specification...</span>
+                        </>
+                      ) : isSomeoneElseThinking ? (
+                        <>
+                          <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                          <span>{collaboratorThinkingName} is generating...</span>
+                        </>
                       ) : (
-                        <div className="flex flex-col gap-2.5">
-                          {specs.map((spec) => (
-                            <div
-                              key={spec._id}
-                              className="rounded-2xl bg-bg-elevated border border-border-default p-3.5 flex flex-col gap-3 transition-colors hover:border-border-subtle shadow-sm"
-                            >
-                              <div className="flex items-start justify-between gap-2">
-                                <div className="flex items-center gap-2.5 min-w-0">
-                                  <div className="p-2 rounded-xl bg-bg-subtle border border-border-subtle text-accent-primary flex-shrink-0">
-                                    <FileText className="h-4 w-4" />
-                                  </div>
-                                  <div className="min-w-0">
-                                    <h5 className="text-xs font-semibold text-text-primary leading-tight truncate">
-                                      {spec.title}
-                                    </h5>
-                                    <span className="text-[10px] text-text-muted flex items-center gap-1 mt-0.5">
-                                      <CheckCircle2 className="h-2.5 w-2.5 text-state-success" />
-                                      {new Date(spec.createdAt).toLocaleDateString(undefined, {
-                                        month: 'short',
-                                        day: 'numeric',
-                                        hour: '2-digit',
-                                        minute: '2-digit',
-                                      })}
-                                    </span>
-                                  </div>
-                                </div>
+                        <span>{isReadOnly ? 'View only' : 'Generate spec'}</span>
+                      )}
+                    </EditorButton>
 
-                                {!isReadOnly && (
-                                  <EditorButton
-                                    tone="ghost3d"
-                                    size="icon-sm"
-                                    onClick={() => handleDeleteSpec(spec._id)}
-                                    className="h-6 w-6 text-text-muted hover:text-state-error flex-shrink-0"
-                                    aria-label="Delete specification"
-                                    title="Delete specification"
-                                  >
-                                    <Trash2 className="h-3 w-3" />
-                                  </EditorButton>
-                                )}
-                              </div>
+                    {canvasElements.nodes.length === 0 && (
+                      <div className="flex items-center gap-1.5 text-[10px] text-state-warning">
+                        <AlertTriangle className="h-3 w-3 flex-shrink-0" />
+                        <span>Add a node before generating a spec.</span>
+                      </div>
+                    )}
+                  </div>
 
-                              {/* Actions */}
-                              <div className="grid grid-cols-2 gap-2 pt-1 border-t border-border-subtle/50">
-                                <EditorButton
-                                  tone="surface"
-                                  size="icon-md"
-                                  onClick={() => handleOpenSpecPreview(spec)}
-                                  aria-label="View specification"
-                                  title="View specification"
-                                >
-                                  <Eye className="h-3 w-3" />
-                                </EditorButton>
-
-                                <EditorButton
-                                  tone="primarySoft"
-                                  size="icon-md"
-                                  onClick={() => handleDownloadSpec(spec)}
-                                  aria-label="Download specification"
-                                  title="Download specification"
-                                >
-                                  <Download className="h-3 w-3" />
-                                </EditorButton>
-                              </div>
-                            </div>
-                          ))}
-                        </div>
+                  {/* Generated Specs List */}
+                  <div className="space-y-2">
+                    <div className="text-[11px] font-medium text-text-faint uppercase tracking-wider px-1 flex items-center justify-between">
+                      <span>Specs</span>
+                      {!isSpecsLoading && (
+                        <span className="text-[10px] lowercase font-normal">{specs.length}</span>
                       )}
                     </div>
+
+                    {isSpecsLoading ? (
+                      <div className="flex flex-col gap-2.5">
+                        {[0, 1, 2].map((index) => (
+                          <div
+                            key={index}
+                            className="rounded-2xl bg-bg-elevated border border-border-default p-3.5 flex items-center gap-2.5 animate-pulse"
+                          >
+                            <div className="h-8 w-8 rounded-xl bg-bg-subtle flex-shrink-0" />
+                            <div className="flex-1 space-y-1.5">
+                              <div className="h-2.5 w-2/3 rounded-md bg-bg-subtle" />
+                              <div className="h-2 w-1/3 rounded-md bg-bg-subtle" />
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    ) : specs.length === 0 ? (
+                      <div className="flex flex-col items-center justify-center text-center py-10 px-4">
+                        <EmptyStateIllustration type="specs" className="mb-5" />
+                        <p className="text-xs font-semibold text-text-primary">No specs yet.</p>
+                      </div>
+                    ) : (
+                      <div className="flex flex-col gap-2.5">
+                        {specs.map((spec) => (
+                          <div
+                            key={spec._id}
+                            className="rounded-2xl bg-bg-elevated border border-border-default p-3.5 flex flex-col gap-3 transition-colors hover:border-border-subtle shadow-sm"
+                          >
+                            <div className="flex items-start justify-between gap-2">
+                              <div className="flex items-center gap-2.5 min-w-0">
+                                <div className="p-2 rounded-xl bg-bg-subtle border border-border-subtle text-accent-primary flex-shrink-0">
+                                  <FileText className="h-4 w-4" />
+                                </div>
+                                <div className="min-w-0">
+                                  <h5 className="text-xs font-semibold text-text-primary leading-tight truncate">
+                                    {spec.title}
+                                  </h5>
+                                  <span className="text-[10px] text-text-muted flex items-center gap-1 mt-0.5">
+                                    <CheckCircle2 className="h-2.5 w-2.5 text-state-success" />
+                                    {new Date(spec.createdAt).toLocaleDateString(undefined, {
+                                      month: 'short',
+                                      day: 'numeric',
+                                      hour: '2-digit',
+                                      minute: '2-digit',
+                                    })}
+                                  </span>
+                                </div>
+                              </div>
+
+                              {!isReadOnly && (
+                                <EditorButton
+                                  tone="ghost3d"
+                                  size="icon-sm"
+                                  onClick={() => handleDeleteSpec(spec._id)}
+                                  className="h-6 w-6 text-text-muted hover:text-state-error flex-shrink-0"
+                                  aria-label="Delete specification"
+                                  title="Delete specification"
+                                >
+                                  <Trash2 className="h-3 w-3" />
+                                </EditorButton>
+                              )}
+                            </div>
+
+                            {/* Actions */}
+                            <div className="grid grid-cols-2 gap-2 pt-1 border-t border-border-subtle/50">
+                              <EditorButton
+                                tone="surface"
+                                size="icon-md"
+                                onClick={() => handleOpenSpecPreview(spec)}
+                                aria-label="View specification"
+                                title="View specification"
+                              >
+                                <Eye className="h-3 w-3" />
+                              </EditorButton>
+
+                              <EditorButton
+                                tone="primarySoft"
+                                size="icon-md"
+                                onClick={() => handleDownloadSpec(spec)}
+                                aria-label="Download specification"
+                                title="Download specification"
+                              >
+                                <Download className="h-3 w-3" />
+                              </EditorButton>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    )}
                   </div>
-                </GhostScrollArea>
-              </TabsContent>
-            </Tabs>
+                </div>
+              </GhostScrollArea>
+            </TabsContent>
+          </Tabs>
         </div>
       </aside>
 

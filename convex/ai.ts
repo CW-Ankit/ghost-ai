@@ -61,6 +61,9 @@ export const generateDesign = action({
     effort: v.optional(v.string()),
     currentNodes: v.optional(v.array(v.any())),
     currentEdges: v.optional(v.array(v.any())),
+    selectedNodeIds: v.optional(v.array(v.string())),
+    selectedEdgeIds: v.optional(v.array(v.string())),
+    viewportCenter: v.optional(v.object({ x: v.number(), y: v.number() })),
     history: v.optional(
       v.array(
         v.object({
@@ -103,6 +106,9 @@ export const generateDesign = action({
           effort: args.effort,
           currentNodes: args.currentNodes,
           currentEdges: args.currentEdges,
+          selectedNodeIds: args.selectedNodeIds,
+          selectedEdgeIds: args.selectedEdgeIds,
+          viewportCenter: args.viewportCenter,
           history: args.history,
         },
         { llm: getMistralAdapter() }
