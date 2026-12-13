@@ -1,27 +1,32 @@
-import type { CanvasEdge, CanvasNode, EdgeLineType } from '@/lib/canvas/types'
+import {
+  alignNodes,
+  computeLayeredLayout,
+  distributeNodes,
+  findEnclosedChildIds,
+  fitFrameAroundNodeIds,
+  getNodeBox,
+  getNodeZIndex as resolveNodeZIndex,
+  NODE_COLORS,
+  reorderNodesTiered,
+  resolveOptimalHandles as resolveSharedOptimalHandles,
+  UI_DEFAULT_NODE_SIZES,
+  type AlignmentKind,
+  type DistributeAxis,
+  type LayerOrderAction,
+} from '@/convex/lib/canvasGraph'
+import type { CanvasEdge, CanvasNode, CanvasToolDefaults, EdgeLineType } from '@/lib/canvas/types'
 import type { ConnectorStyle } from '@/hooks/use-app-settings'
 import { createCanvasNodeId } from './canvas-helpers'
+import { buildSmoothFreehandPath, simplifyFreehandPoints } from './rough-shape'
 
-export type AlignmentKind = 'left' | 'center' | 'right' | 'top' | 'middle' | 'bottom'
-export type DistributeAxis = 'horizontal' | 'vertical'
-export type LayerOrderAction = 'front' | 'forward' | 'backward' | 'back'
+export type { AlignmentKind, DistributeAxis, LayerOrderAction }
 
 export function getNodeDimensions(node: Pick<CanvasNode, 'style' | 'measured' | 'data'>): {
   width: number
   height: number
 } {
-  const measuredW = node.measured?.width
-  const measuredH = node.measured?.height
-  const styleW = typeof node.style?.width === 'number' ? node.style.width : undefined
-  const styleH = typeof node.style?.height === 'number' ? node.style.height : undefined
-
-  const defaultW = node.data?.shape === 'frame' ? 420 : node.data?.shape === 'circle' ? 96 : 160
-  const defaultH = node.data?.shape === 'frame' ? 280 : node.data?.shape === 'circle' ? 96 : 76
-
-  return {
-    width: measuredW || styleW || defaultW,
-    height: measuredH || styleH || defaultH,
-  }
+  const box = getNodeBox(node, UI_DEFAULT_NODE_SIZES)
+  return { width: box.width, height: box.height }
 }
 
 export function alignSelectedNodes(
@@ -29,46 +34,7 @@ export function alignSelectedNodes(
   selectedIds: Set<string>,
   alignment: AlignmentKind
 ): CanvasNode[] {
-  const targets = nodes.filter((n) => selectedIds.has(n.id) && !n.data?.locked)
-  if (targets.length < 2) return nodes
-
-  const boxes = targets.map((n) => {
-    const { width, height } = getNodeDimensions(n)
-    return {
-      id: n.id,
-      x: n.position.x,
-      y: n.position.y,
-      width,
-      height,
-      right: n.position.x + width,
-      bottom: n.position.y + height,
-    }
-  })
-
-  const minX = Math.min(...boxes.map((b) => b.x))
-  const maxRight = Math.max(...boxes.map((b) => b.right))
-  const centerX = (minX + maxRight) / 2
-  const minY = Math.min(...boxes.map((b) => b.y))
-  const maxBottom = Math.max(...boxes.map((b) => b.bottom))
-  const centerY = (minY + maxBottom) / 2
-
-  const byId = new Map(boxes.map((b) => [b.id, b]))
-
-  return nodes.map((node) => {
-    const box = byId.get(node.id)
-    if (!box) return node
-
-    let x = node.position.x
-    let y = node.position.y
-    if (alignment === 'left') x = minX
-    else if (alignment === 'center') x = centerX - box.width / 2
-    else if (alignment === 'right') x = maxRight - box.width
-    else if (alignment === 'top') y = minY
-    else if (alignment === 'middle') y = centerY - box.height / 2
-    else if (alignment === 'bottom') y = maxBottom - box.height
-
-    return { ...node, position: { x: Math.round(x), y: Math.round(y) } }
-  })
+  return alignNodes(nodes, selectedIds, alignment, UI_DEFAULT_NODE_SIZES)
 }
 
 export function distributeSelectedNodes(
@@ -76,144 +42,22 @@ export function distributeSelectedNodes(
   selectedIds: Set<string>,
   axis: DistributeAxis
 ): CanvasNode[] {
-  const targets = nodes.filter((n) => selectedIds.has(n.id) && !n.data?.locked)
-  if (targets.length < 3) return nodes
-
-  const items = targets.map((n) => {
-    const { width, height } = getNodeDimensions(n)
-    return { node: n, width, height }
-  })
-
-  const positionMap = new Map<string, { x: number; y: number }>()
-
-  if (axis === 'horizontal') {
-    const sorted = [...items].sort((a, b) => a.node.position.x - b.node.position.x)
-    const first = sorted[0]
-    const last = sorted[sorted.length - 1]
-    const totalSpan = last.node.position.x + last.width - first.node.position.x
-    const occupied = sorted.reduce((sum, item) => sum + item.width, 0)
-    const gap = (totalSpan - occupied) / (sorted.length - 1)
-    let cursorX = first.node.position.x
-    sorted.forEach((item) => {
-      positionMap.set(item.node.id, { x: Math.round(cursorX), y: item.node.position.y })
-      cursorX += item.width + gap
-    })
-  } else {
-    const sorted = [...items].sort((a, b) => a.node.position.y - b.node.position.y)
-    const first = sorted[0]
-    const last = sorted[sorted.length - 1]
-    const totalSpan = last.node.position.y + last.height - first.node.position.y
-    const occupied = sorted.reduce((sum, item) => sum + item.height, 0)
-    const gap = (totalSpan - occupied) / (sorted.length - 1)
-    let cursorY = first.node.position.y
-    sorted.forEach((item) => {
-      positionMap.set(item.node.id, { x: item.node.position.x, y: Math.round(cursorY) })
-      cursorY += item.height + gap
-    })
-  }
-
-  return nodes.map((node) => {
-    const nextPos = positionMap.get(node.id)
-    return nextPos ? { ...node, position: nextPos } : node
-  })
+  return distributeNodes(nodes, selectedIds, axis, UI_DEFAULT_NODE_SIZES)
 }
 
 export function getNodeZIndex(node: Pick<CanvasNode, 'zIndex' | 'style' | 'data'>): number {
-  if (typeof node.zIndex === 'number') return node.zIndex
-  if (typeof node.style?.zIndex === 'number') return node.style.zIndex
-  return node.data?.shape === 'frame' ? -10 : 0
+  return resolveNodeZIndex(node)
 }
 
-function reorderTier(
-  tierNodes: CanvasNode[],
-  selectedIds: Set<string>,
-  action: LayerOrderAction
-): CanvasNode[] {
-  if (tierNodes.length <= 1) return tierNodes
-  const selected = tierNodes.filter((n) => selectedIds.has(n.id))
-  if (selected.length === 0) return tierNodes
-  const rest = tierNodes.filter((n) => !selectedIds.has(n.id))
-
-  if (action === 'front') return [...rest, ...selected]
-  if (action === 'back') return [...selected, ...rest]
-
-  const next = [...tierNodes]
-  if (action === 'forward') {
-    for (let i = next.length - 2; i >= 0; i -= 1) {
-      if (selectedIds.has(next[i].id) && !selectedIds.has(next[i + 1].id)) {
-        const tmp = next[i]
-        next[i] = next[i + 1]
-        next[i + 1] = tmp
-      }
-    }
-    return next
-  }
-
-  for (let i = 1; i < next.length; i += 1) {
-    if (selectedIds.has(next[i].id) && !selectedIds.has(next[i - 1].id)) {
-      const tmp = next[i]
-      next[i] = next[i - 1]
-      next[i - 1] = tmp
-    }
-  }
-  return next
-}
-
-/**
- * Reorders nodes deterministically by assigning normalized `zIndex` values
- * (required because Liveblocks stores nodes in an unordered `LiveMap` and
- * React Flow renders stack order via `node.zIndex`). Frames stay in a negative
- * background tier so regular nodes sent "to back" remain above container frames.
- */
 export function reorderNodesLayer(
   nodes: CanvasNode[],
   selectedIds: Set<string>,
   action: LayerOrderAction
 ): CanvasNode[] {
-  if (selectedIds.size === 0 || nodes.length === 0) return nodes
-
-  const indexed = nodes.map((node, index) => ({
-    node,
-    index,
-    z: getNodeZIndex(node),
-  }))
-
-  const frames = indexed
-    .filter((entry) => entry.node.data?.shape === 'frame')
-    .sort((a, b) => a.z - b.z || a.index - b.index)
-    .map((entry) => entry.node)
-
-  const foreground = indexed
-    .filter((entry) => entry.node.data?.shape !== 'frame')
-    .sort((a, b) => a.z - b.z || a.index - b.index)
-    .map((entry) => entry.node)
-
-  const orderedFrames = reorderTier(frames, selectedIds, action)
-  const orderedForeground = reorderTier(foreground, selectedIds, action)
-
-  const nextZMap = new Map<string, number>()
-  const frameBase = -10 - orderedFrames.length
-  orderedFrames.forEach((n, idx) => {
-    nextZMap.set(n.id, frameBase + idx)
-  })
-  orderedForeground.forEach((n, idx) => {
-    nextZMap.set(n.id, idx)
-  })
-
-  const orderedAll = [...orderedFrames, ...orderedForeground]
-  return orderedAll.map((node) => {
-    const nextZ = nextZMap.get(node.id) ?? 0
-    if (node.style && 'zIndex' in node.style) {
-      const { zIndex: _ignored, ...restStyle } = node.style
-      return { ...node, zIndex: nextZ, style: restStyle }
-    }
-    return { ...node, zIndex: nextZ }
-  })
+  return reorderNodesTiered(nodes, selectedIds, action)
 }
 
-/**
- * Resizes and repositions a Frame node to snugly wrap its enclosed children.
- */
+/** Resizes and repositions a Frame node to snugly wrap its enclosed children. */
 export function fitFrameToEnclosedNodes(
   frameId: string,
   nodes: CanvasNode[],
@@ -225,60 +69,19 @@ export function fitFrameToEnclosedNodes(
   const enclosedIds = new Set(findEnclosedNodeIds(frame, nodes))
   if (enclosedIds.size === 0) return nodes
 
-  const children = nodes.filter((n) => enclosedIds.has(n.id))
-  const boxes = children.map((n) => {
-    const dim = getNodeDimensions(n)
-    return {
-      left: n.position.x,
-      top: n.position.y,
-      right: n.position.x + dim.width,
-      bottom: n.position.y + dim.height,
-    }
+  const nextFrame = fitFrameAroundNodeIds(frame, enclosedIds, nodes, {
+    padding,
+    topExtra: 10,
+    sizeMap: UI_DEFAULT_NODE_SIZES,
   })
-
-  const minX = Math.min(...boxes.map((b) => b.left)) - padding
-  const minY = Math.min(...boxes.map((b) => b.top)) - (padding + 10)
-  const maxX = Math.max(...boxes.map((b) => b.right)) + padding
-  const maxY = Math.max(...boxes.map((b) => b.bottom)) + padding
-
-  const width = Math.max(200, Math.round(maxX - minX))
-  const height = Math.max(140, Math.round(maxY - minY))
-
-  return nodes.map((n) =>
-    n.id === frameId
-      ? {
-          ...n,
-          position: { x: Math.round(minX), y: Math.round(minY) },
-          width,
-          height,
-          style: { ...n.style, width, height },
-        }
-      : n
-  )
+  return nodes.map((n) => (n.id === frameId ? nextFrame : n))
 }
 
 /**
- * Returns IDs of nodes whose visual centers fall inside the given Frame node's
- * bounds (excluding locked nodes and other frames), so dragging an Architecture
- * Container moves its child nodes smoothly with it.
+ * Returns IDs of unlocked non-frame nodes whose visual centers fall inside `frameNode`.
  */
 export function findEnclosedNodeIds(frameNode: CanvasNode, allNodes: CanvasNode[]): string[] {
-  const frameDim = getNodeDimensions(frameNode)
-  const left = frameNode.position.x
-  const top = frameNode.position.y
-  const right = left + frameDim.width
-  const bottom = top + frameDim.height
-
-  return allNodes
-    .filter((candidate) => {
-      if (candidate.id === frameNode.id) return false
-      if (candidate.data?.shape === 'frame' || candidate.data?.locked) return false
-      const dim = getNodeDimensions(candidate)
-      const cx = candidate.position.x + dim.width / 2
-      const cy = candidate.position.y + dim.height / 2
-      return cx >= left && cx <= right && cy >= top && cy <= bottom
-    })
-    .map((n) => n.id)
+  return findEnclosedChildIds(frameNode, allNodes, UI_DEFAULT_NODE_SIZES)
 }
 
 /**
@@ -289,23 +92,7 @@ export function resolveOptimalHandles(
   sourceNode: Pick<CanvasNode, 'position' | 'style' | 'measured' | 'data'>,
   targetNode: Pick<CanvasNode, 'position' | 'style' | 'measured' | 'data'>
 ): { sourceHandle: string; targetHandle: string } {
-  const sDim = getNodeDimensions(sourceNode)
-  const tDim = getNodeDimensions(targetNode)
-  const sx = sourceNode.position.x + sDim.width / 2
-  const sy = sourceNode.position.y + sDim.height / 2
-  const tx = targetNode.position.x + tDim.width / 2
-  const ty = targetNode.position.y + tDim.height / 2
-  const dx = tx - sx
-  const dy = ty - sy
-
-  if (Math.abs(dx) >= Math.abs(dy)) {
-    return dx >= 0
-      ? { sourceHandle: 'right-source', targetHandle: 'left-target' }
-      : { sourceHandle: 'left-source', targetHandle: 'right-target' }
-  }
-  return dy >= 0
-    ? { sourceHandle: 'bottom-source', targetHandle: 'top-target' }
-    : { sourceHandle: 'top-source', targetHandle: 'bottom-target' }
+  return resolveSharedOptimalHandles(sourceNode, targetNode, UI_DEFAULT_NODE_SIZES)
 }
 
 /**
@@ -638,108 +425,100 @@ export function autoLayoutCanvasGraph(
   nodes: CanvasNode[],
   edges: CanvasEdge[]
 ): { nodes: CanvasNode[]; edges: CanvasEdge[] } {
-  const layoutCandidates = nodes.filter(
-    (n) =>
-      !n.data?.locked &&
-      n.data?.shape !== 'frame' &&
-      n.data?.shape !== 'freehand' &&
-      n.data?.shape !== 'text'
-  )
-  if (layoutCandidates.length === 0) return { nodes, edges }
-
-  const candidateIds = new Set(layoutCandidates.map((n) => n.id))
-  const inDegree = new Map<string, number>()
-  const adj = new Map<string, string[]>()
-  for (const id of candidateIds) {
-    inDegree.set(id, 0)
-    adj.set(id, [])
-  }
-
-  for (const edge of edges) {
-    if (!candidateIds.has(edge.source) || !candidateIds.has(edge.target)) continue
-    if (edge.source === edge.target) continue
-    adj.get(edge.source)!.push(edge.target)
-    inDegree.set(edge.target, (inDegree.get(edge.target) ?? 0) + 1)
-  }
-
-  const layerById = new Map<string, number>()
-  const queue: string[] = []
-  for (const [id, deg] of inDegree.entries()) {
-    if (deg === 0) {
-      queue.push(id)
-      layerById.set(id, 0)
-    }
-  }
-
-  const visited = new Set<string>()
-  let head = 0
-  while (head < queue.length) {
-    const curr = queue[head++]
-    visited.add(curr)
-    const currLayer = layerById.get(curr) ?? 0
-    for (const next of adj.get(curr) ?? []) {
-      const nextLayer = Math.max(layerById.get(next) ?? 0, currLayer + 1)
-      layerById.set(next, nextLayer)
-      const rem = (inDegree.get(next) ?? 1) - 1
-      inDegree.set(next, rem)
-      if (rem === 0) queue.push(next)
-    }
-  }
-
-  // Handle cycles cleanly: place any unvisited nodes after the deepest visited layer
-  let maxLayer = 0
-  for (const l of layerById.values()) maxLayer = Math.max(maxLayer, l)
-  for (const n of layoutCandidates) {
-    if (!visited.has(n.id)) {
-      layerById.set(n.id, maxLayer + (layerById.size > visited.size ? 0 : 1))
-    }
-  }
-
-  const layers = new Map<number, CanvasNode[]>()
-  for (const n of layoutCandidates) {
-    const layer = layerById.get(n.id) ?? 0
-    const bucket = layers.get(layer) ?? []
-    bucket.push(n)
-    layers.set(layer, bucket)
-  }
-
-  const anchorX = Math.min(...layoutCandidates.map((n) => n.position.x))
-  const anchorY = Math.min(...layoutCandidates.map((n) => n.position.y))
-  const sortedLayerKeys = Array.from(layers.keys()).sort((a, b) => a - b)
-
-  const xGap = 240
-  const yGap = 116
-  const nextPositions = new Map<string, { x: number; y: number }>()
-
-  const maxRows = Math.max(...sortedLayerKeys.map((k) => layers.get(k)!.length))
-  const totalHeight = Math.max(1, maxRows - 1) * yGap
-
-  sortedLayerKeys.forEach((layerKey, colIdx) => {
-    const colNodes = [...layers.get(layerKey)!].sort((a, b) => a.position.y - b.position.y)
-    const colHeight = Math.max(0, colNodes.length - 1) * yGap
-    const startY = anchorY + (totalHeight - colHeight) / 2
-    colNodes.forEach((node, rowIdx) => {
-      nextPositions.set(node.id, {
-        x: Math.round(anchorX + colIdx * xGap),
-        y: Math.round(startY + rowIdx * yGap),
-      })
-    })
+  return computeLayeredLayout(nodes, edges, {
+    direction: 'LR',
+    colGap: 110,
+    rowGap: 60,
+    anchorMode: 'candidates',
+    sizeMap: UI_DEFAULT_NODE_SIZES,
+    refitFrames: false,
   })
+}
 
-  const nextNodes = nodes.map((n) => {
-    const pos = nextPositions.get(n.id)
-    return pos ? { ...n, position: pos } : n
+/** Builds a smoothed `freehandNode` from captured flow-space ink points. */
+export function buildFreehandNodeFromPoints(
+  points: ReadonlyArray<{ x: number; y: number }>,
+  toolDefaults: CanvasToolDefaults
+): CanvasNode | null {
+  if (points.length < 2) return null
+  const xs = points.map((p) => p.x)
+  const ys = points.map((p) => p.y)
+  const minX = Math.min(...xs)
+  const minY = Math.min(...ys)
+  const maxX = Math.max(...xs)
+  const maxY = Math.max(...ys)
+  const width = Math.max(maxX - minX, 20)
+  const height = Math.max(maxY - minY, 20)
+
+  const localPoints = points.map((pt) => ({ x: pt.x - minX, y: pt.y - minY }))
+  const simplified = simplifyFreehandPoints(localPoints, 1.35)
+  const pathData = buildSmoothFreehandPath(simplified)
+  const activeStroke = NODE_COLORS[toolDefaults.color]?.stroke || 'var(--text-primary)'
+
+  return {
+    id: createCanvasNodeId('freehand'),
+    type: 'freehandNode',
+    position: { x: minX, y: minY },
+    style: { width, height },
+    data: {
+      label: '',
+      shape: 'freehand',
+      color: toolDefaults.color,
+      pathData,
+      viewBoxWidth: width,
+      viewBoxHeight: height,
+      strokeColor: activeStroke,
+      strokeWidth: toolDefaults.strokeWidth,
+      opacity: toolDefaults.opacity,
+    },
+  }
+}
+
+/** Computes constrained screen drag bounds (honoring Shift square aspect lock). */
+export function resolveDragScreenBounds(drag: {
+  start: { x: number; y: number }
+  current: { x: number; y: number }
+  shiftKey: boolean
+}): {
+  left: number
+  top: number
+  endX: number
+  endY: number
+  width: number
+  height: number
+} {
+  let endX = drag.current.x
+  let endY = drag.current.y
+  if (drag.shiftKey) {
+    const size = Math.max(Math.abs(endX - drag.start.x), Math.abs(endY - drag.start.y))
+    endX = drag.start.x + Math.sign(endX - drag.start.x || 1) * size
+    endY = drag.start.y + Math.sign(endY - drag.start.y || 1) * size
+  }
+  return {
+    left: Math.min(drag.start.x, endX),
+    top: Math.min(drag.start.y, endY),
+    endX,
+    endY,
+    width: Math.abs(endX - drag.start.x),
+    height: Math.abs(endY - drag.start.y),
+  }
+}
+
+/** Returns the top-most non-frame node (falling back to frame) hit at `flowPos`. */
+export function findNodeAtFlowPosition(
+  nodes: readonly CanvasNode[],
+  flowPos: { x: number; y: number },
+  excludeId?: string
+): CanvasNode | null {
+  const candidates = nodes.filter((n) => {
+    if (n.id === excludeId) return false
+    const { width, height } = getNodeDimensions(n)
+    return (
+      flowPos.x >= n.position.x &&
+      flowPos.x <= n.position.x + width &&
+      flowPos.y >= n.position.y &&
+      flowPos.y <= n.position.y + height
+    )
   })
-  const nodeById = new Map(nextNodes.map((n) => [n.id, n]))
-
-  const nextEdges = edges.map((e) => {
-    if (!candidateIds.has(e.source) || !candidateIds.has(e.target)) return e
-    const src = nodeById.get(e.source)
-    const tgt = nodeById.get(e.target)
-    if (!src || !tgt) return e
-    const { sourceHandle, targetHandle } = resolveOptimalHandles(src, tgt)
-    return { ...e, sourceHandle, targetHandle }
-  })
-
-  return { nodes: nextNodes, edges: nextEdges }
+  return candidates.find((n) => n.data?.shape !== 'frame') ?? candidates[0] ?? null
 }

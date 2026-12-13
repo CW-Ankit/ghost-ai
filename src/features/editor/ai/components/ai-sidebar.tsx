@@ -1,13 +1,10 @@
 'use client'
 
-import React, { useState, useRef, useEffect, useCallback } from 'react'
+import React from 'react'
 import {
   X,
   FileText,
   Download,
-  Layers,
-  Terminal,
-  Cpu,
   ArrowRight,
   Clock,
   CheckCircle2,
@@ -21,18 +18,10 @@ import {
   Printer,
   RotateCcw,
 } from 'lucide-react'
-import { Attachment01Icon, Cursor01Icon, Layers01Icon } from '@hugeicons/core-free-icons'
+import ReactMarkdown from 'react-markdown'
 import { EditorButton } from '@/components/ui/editor-button'
 import { editorButtonClass } from '@/components/ui/editor-button-styles'
 import { GhostScrollArea } from '@/components/ui/ghost-scroll-area'
-import PromptBar, {
-  type PromptBarCommand,
-  type PromptBarModel,
-  type PromptBarSendDetail,
-  type PromptBarSource,
-} from './prompt-bar'
-import StatusMark, { type StatusMarkStatus } from './status-mark'
-import ThoughtLine from './thought-line'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import {
   Dialog,
@@ -42,24 +31,20 @@ import {
   DialogDescription,
 } from '@/components/ui/dialog'
 import { cn } from '@/lib/utils'
-import { useAction, useQuery, useMutation } from 'convex/react'
-import { api } from '@/convex/_generated/api'
-import { Doc, Id } from '@/convex/_generated/dataModel'
-import { useUpdateMyPresence, useOthers } from '@liveblocks/react'
-import type { JsonObject } from '@liveblocks/client'
-import { useEditorRoom } from '@/features/editor/context/editor-room-context'
-import { useReactFlow, useStore } from '@xyflow/react'
-import { toast } from 'sonner'
-import ReactMarkdown from 'react-markdown'
-import { printSpecDocument } from '@/features/editor/ai/lib/print-spec'
-import {
-  computeArchitectureDiffs,
-  prepareGraphForAi,
-  shouldRefitViewportAfterAi,
-} from '@/features/editor/ai/lib/ai-helpers'
-import { useAppSettings } from '@/hooks/use-app-settings'
 import { EmptyStateIllustration } from '@/components/layouts/empty-state-illustration'
 import { GhostArchitectIdle, GhostThinking } from '@/components/illustrations'
+import {
+  ARCHITECT_COMMANDS,
+  ARCHITECT_SOURCES,
+  EFFORT_LEVELS,
+  MISTRAL_MODELS,
+  REFINEMENT_PROMPTS,
+  STARTER_PROMPTS,
+} from '@/features/editor/ai/lib/ai-catalog'
+import { useAiArchitectSession } from '@/features/editor/ai/hooks/use-ai-architect'
+import PromptBar from './prompt-bar'
+import StatusMark from './status-mark'
+import ThoughtLine from './thought-line'
 
 interface AISidebarProps {
   isOpen: boolean
@@ -68,667 +53,43 @@ interface AISidebarProps {
   isReadOnly?: boolean
 }
 
-interface ToolStepItem {
-  id: string
-  tool: string
-  label: string
-  status: StatusMarkStatus
-}
-
-interface ChatMessage {
-  id: string
-  sender: 'user' | 'assistant'
-  content: string
-  timestamp: string
-  isError?: boolean
-  type?: 'initial' | 'refinement'
-  modelName?: string
-  effort?: string
-  elapsedSeconds?: number
-  steps?: ToolStepItem[]
-  diffStats?: { added: number; modified: number }
-  attachments?: string[]
-}
-
-interface PreviewSpecState {
-  _id: Id<'specs'>
-  title: string
-  content: string
-  filePath: string
-}
-
-// Canvas elements as returned by the AI design action and as stored in the
-// Liveblocks room (plain representation). Data payloads stay `unknown` here —
-// values are narrowed to Json at the storage write boundary. Structural types
-// keep this component independent of where the Liveblocks/Convex types live.
-interface AiGeneratedNode {
-  id: string
-  type?: string
-  position?: { x?: number; y?: number }
-  data?: Record<string, unknown>
-  style?: JsonObject
-  width?: number
-  height?: number
-  zIndex?: number
-}
-
-interface AiGeneratedEdge {
-  id: string
-  source?: string
-  target?: string
-  sourceHandle?: string | null
-  targetHandle?: string | null
-  type?: string
-  markerEnd?: JsonObject | string
-  data?: Record<string, unknown>
-}
-
-// Result of the generateDesign action. Absent nodes/edges means the model
-// answered conversationally and nothing should be applied to the canvas.
-interface AiDesignResult {
-  nodes?: AiGeneratedNode[]
-  edges?: AiGeneratedEdge[]
-  summary?: string
-  steps?: ToolStepItem[]
-}
-
-const DIFF_CLEAR_DELAY_MS = 12000
-
-// Blob-hosted specs are private; their content must be read through the
-// authenticated server route, which verifies the record before streaming it.
-async function fetchSpecMarkdown(specId: Id<'specs'>, filePath: string): Promise<string> {
-  const response = await fetch(`/api/specs/${specId}?url=${encodeURIComponent(filePath)}`)
-  if (!response.ok) {
-    throw new Error(
-      response.status === 401 || response.status === 403
-        ? 'Not authorized to load this specification'
-        : `Failed to load specification content (${response.status})`
-    )
-  }
-  return response.text()
-}
-
-const MISTRAL_MODELS: PromptBarModel[] = [
-  { key: 'ministral-14b-latest', name: 'Ministral 14B', tag: 'Smart' },
-  { key: 'ministral-8b-latest', name: 'Ministral 8B', tag: 'Fast' },
-]
-
-const EFFORT_LEVELS = ['Low', 'Medium', 'High', 'Extra', 'Max']
-
-const ARCHITECT_SOURCES: PromptBarSource[] = [
-  {
-    key: 'files',
-    name: 'Context file',
-    description: 'Attach .md, .txt, or .json brief',
-    icon: Attachment01Icon,
-    attach: true,
-  },
-  {
-    key: 'canvas',
-    name: 'Canvas',
-    description: 'Reference current diagram topology',
-    icon: Layers01Icon,
-  },
-  {
-    key: 'selection',
-    name: 'Selection',
-    description: 'Focus on selected nodes',
-    icon: Cursor01Icon,
-  },
-]
-
-const ARCHITECT_COMMANDS: PromptBarCommand[] = [
-  { key: 'architect', name: '/architect', description: 'Generate a new system diagram' },
-  { key: 'refine', name: '/refine', description: 'Modify or extend the current canvas' },
-  { key: 'frame', name: '/frame', description: 'Group components into an architecture frame' },
-  { key: 'layout', name: '/layout', description: 'Auto-arrange nodes cleanly' },
-  { key: 'annotate', name: '/annotate', description: 'Add tier headers & notes' },
-  { key: 'spec', name: '/spec', description: 'Generate a technical spec from canvas' },
-]
-
-const STARTER_PROMPTS = [
-  {
-    icon: Layers,
-    label: 'Design an e-commerce backend',
-    prompt:
-      'Design an e-commerce backend architecture with API Gateway, Auth Service, Product Catalog, Payment Processing, and Kafka event streaming.',
-  },
-  {
-    icon: Terminal,
-    label: 'Create a real-time chat system',
-    prompt:
-      'Create a real-time chat app architecture using WebSockets, Redis pub/sub, message queue, and partitioned PostgreSQL storage.',
-  },
-  {
-    icon: Cpu,
-    label: 'Build an AI RAG pipeline',
-    prompt:
-      'Build a production RAG pipeline with Ingestion Workers, Embedding Service, Vector DB, LLM Router, and Observability.',
-  },
-]
-
-const REFINEMENT_PROMPTS = [
-  {
-    icon: Layers,
-    label: 'Add a Redis caching layer',
-    prompt:
-      'Add a Redis caching layer in front of the primary database to speed up reads and manage sessions.',
-  },
-  {
-    icon: Terminal,
-    label: 'Add auth & rate limiting',
-    prompt:
-      'Add a dedicated Auth Service with JWT validation and rate limiting connected to the API Gateway.',
-  },
-  {
-    icon: Cpu,
-    label: 'Auto-layout & add tier labels',
-    prompt: '/layout Arrange the current diagram cleanly and add tier header annotations.',
-  },
-]
-
-const nextId = (prefix: string) => `${prefix}-${Date.now()}`
-const nowPerf = () => performance.now()
-
 export function AISidebar({ isOpen, onClose, projectId, isReadOnly = false }: AISidebarProps) {
-  const [messages, setMessages] = useState<ChatMessage[]>([])
-  const [activeTab, setActiveTab] = useState('architect')
-  const [isGeneratingDesign, setIsGeneratingDesign] = useState(false)
-  const [isGeneratingSpec, setIsGeneratingSpec] = useState(false)
-  const [liveSteps, setLiveSteps] = useState<string[]>([])
-  const [attachedContext, setAttachedContext] = useState<Record<string, string>>({})
-  const [previewSpec, setPreviewSpec] = useState<PreviewSpecState | null>(null)
-  const [isLoadingPreview, setIsLoadingPreview] = useState(false)
-  const [copiedSpec, setCopiedSpec] = useState(false)
-
-  const messagesEndRef = useRef<HTMLDivElement>(null)
-  const specMarkdownRef = useRef<HTMLDivElement>(null)
-  const fileInputRef = useRef<HTMLInputElement>(null)
-  const fileResolveRef = useRef<((files: string[]) => void) | null>(null)
-  const generationSeqRef = useRef(0)
-  const diffClearTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
-
-  const { settings } = useAppSettings()
-  const preferredDefaultModel =
-    settings.aiModel === 'ministral-8b' ? 'ministral-8b-latest' : 'ministral-14b-latest'
-  const preferredDefaultEffort =
-    settings.aiDetailLevel === 'concise'
-      ? 'Low'
-      : settings.aiDetailLevel === 'comprehensive'
-        ? 'High'
-        : 'Medium'
-  const preferredModelName =
-    MISTRAL_MODELS.find((m) => m.key === preferredDefaultModel)?.name || 'Ministral 14B'
-
-  const { fitView, getNodes, getEdges, screenToFlowPosition } = useReactFlow()
-  const selectedCount = useStore(
-    useCallback(
-      (s) => s.nodes.filter((n) => n.selected).length + s.edges.filter((e) => e.selected).length,
-      []
-    )
-  )
-  const updateMyPresence = useUpdateMyPresence()
-  const others = useOthers()
-
-  const thinkingCollaborator = others.find((other) => other.presence?.thinking)
-  const isSomeoneElseThinking = Boolean(thinkingCollaborator)
-  const collaboratorThinkingName = thinkingCollaborator?.info?.displayName || 'A collaborator'
-
-  const generateDesignAction = useAction(api.ai.generateDesign)
-  const generateSpecAction = useAction(api.ai.generateSpec)
-  const removeSpecMutation = useMutation(api.specs.remove)
-
-  // undefined (with a project id) means the query is still loading.
-  const specsQuery = useQuery(
-    api.specs.listByProject,
-    projectId ? { projectId: projectId as Id<'projects'> } : 'skip'
-  )
-  const specs: Doc<'specs'>[] = specsQuery ?? []
-  const isSpecsLoading = Boolean(projectId) && specsQuery === undefined
-
-  const { canvasSnapshot: canvasElements, applyAiArchitecture, clearAiDiffs } = useEditorRoom()
-
-  // Cancels and replaces any pending clear on every generation so a quick
-  // re-run's fresh diff tags are not wiped early.
-  const scheduleDiffClear = useCallback(() => {
-    if (diffClearTimerRef.current) {
-      clearTimeout(diffClearTimerRef.current)
-    }
-    diffClearTimerRef.current = setTimeout(() => {
-      diffClearTimerRef.current = null
-      clearAiDiffs()
-    }, DIFF_CLEAR_DELAY_MS)
-  }, [clearAiDiffs])
-
-  useEffect(() => {
-    return () => {
-      if (diffClearTimerRef.current) {
-        clearTimeout(diffClearTimerRef.current)
-        diffClearTimerRef.current = null
-      }
-    }
-  }, [])
-
-  useEffect(() => {
-    if (messages.length > 0) {
-      messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' })
-    }
-  }, [messages, isGeneratingDesign])
-
-  const handleAttachFile = useCallback(() => {
-    return new Promise<string[]>((resolve) => {
-      fileResolveRef.current = resolve
-      fileInputRef.current?.click()
-    })
-  }, [])
-
-  const handleFileInputChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const files = Array.from(e.target.files || [])
-    e.target.value = ''
-    if (files.length === 0) {
-      fileResolveRef.current?.([])
-      fileResolveRef.current = null
-      return
-    }
-
-    const names: string[] = []
-    const nextContext: Record<string, string> = {}
-    for (const file of files.slice(0, 3)) {
-      try {
-        const text = await file.text()
-        names.push(file.name)
-        nextContext[file.name] = text.slice(0, 2000)
-      } catch {
-        // Ignore unreadable files
-      }
-    }
-    setAttachedContext((prev) => ({ ...prev, ...nextContext }))
-    fileResolveRef.current?.(names)
-    fileResolveRef.current = null
-  }
-
-  const handleStopGeneration = useCallback(() => {
-    generationSeqRef.current += 1
-    setIsGeneratingDesign(false)
-    setLiveSteps([])
-    updateMyPresence({ thinking: false })
-    toast.dismiss('generating-arch')
-    setMessages((prev) => [
-      ...prev,
-      {
-        id: `msg-stop-${Date.now()}`,
-        sender: 'assistant',
-        content: 'Generation stopped before applying changes to the canvas.',
-        timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-        steps: [
-          {
-            id: `cancelled-${Date.now()}`,
-            tool: 'abort',
-            label: 'Cancelled Mistral architect run',
-            status: 'cancelled',
-          },
-        ],
-      },
-    ])
-  }, [updateMyPresence])
-
-  const handleGenerateSpec = async (modelKey?: string, effort?: string) => {
-    if (isReadOnly) return
-    if (!projectId) {
-      toast.error('Project not found')
-      return
-    }
-
-    const liveNodes = getNodes()
-    const liveEdges = getEdges()
-    const specNodes = liveNodes.length > 0 ? liveNodes : canvasElements.nodes
-    const specEdges = liveNodes.length > 0 ? liveEdges : canvasElements.edges
-    const preparedSpec = prepareGraphForAi(specNodes, specEdges)
-    if (!preparedSpec.nodes || preparedSpec.nodes.length === 0) {
-      toast.error('Add a node before generating a spec.')
-      return
-    }
-
-    updateMyPresence({ thinking: true })
-    setIsGeneratingSpec(true)
-    toast.loading('Generating spec...', { id: 'spec-gen' })
-
-    try {
-      const result = await generateSpecAction({
-        projectId: projectId as Id<'projects'>,
-        nodes: preparedSpec.nodes,
-        edges: preparedSpec.edges,
-        model: modelKey || preferredDefaultModel,
-        effort: effort || preferredDefaultEffort,
-      })
-
-      toast.dismiss('spec-gen')
-      toast.success(`Generated "${result.title}"`)
-      setActiveTab('specs')
-    } catch (error: unknown) {
-      toast.dismiss('spec-gen')
-      console.error('Spec generation failed:', error)
-      toast.error(
-        error instanceof Error && error.message ? error.message : 'Failed to generate specification'
-      )
-    } finally {
-      setIsGeneratingSpec(false)
-      updateMyPresence({ thinking: false })
-    }
-  }
-
-  const handleSendMessage = async (textToSend: string, detail?: PromptBarSendDetail) => {
-    if (isReadOnly) return
-    const rawContent = textToSend.trim()
-    if (!rawContent || isGeneratingDesign) return
-
-    if (!projectId) {
-      toast.error('Project not found. Reload and try again.')
-      return
-    }
-
-    // Handle /spec slash command directly
-    if (rawContent.startsWith('/spec')) {
-      await handleGenerateSpec(detail?.model?.key, detail?.effort)
-      return
-    }
-
-    const attachmentNames = detail?.attachments || []
-    let enrichedPrompt = rawContent
-    if (attachmentNames.length > 0) {
-      const snippets = attachmentNames
-        .map((name) => (attachedContext[name] ? `[${name}]\n${attachedContext[name]}` : ''))
-        .filter(Boolean)
-      if (snippets.length > 0) {
-        enrichedPrompt = `${rawContent}\n\nATTACHED CONTEXT:\n${snippets.join('\n\n')}`
-      }
-    }
-
-    const userMessage: ChatMessage = {
-      id: nextId('msg'),
-      sender: 'user',
-      content: rawContent,
-      timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-      attachments: attachmentNames.length > 0 ? attachmentNames : undefined,
-    }
-
-    setMessages((prev) => [...prev, userMessage])
-
-    // Snapshot the canvas at prompt time. The LLM round-trip can take seconds to
-    // minutes, so this is the baseline used to reconcile the (stale) result with
-    // whatever collaborators changed in the meantime.
-    const liveNodes = getNodes()
-    const liveEdges = getEdges()
-    const preGenNodes = liveNodes.length > 0 ? liveNodes : canvasElements.nodes
-    const preGenEdges = liveNodes.length > 0 ? liveEdges : canvasElements.edges
-    const preparedGraph = prepareGraphForAi(preGenNodes, preGenEdges)
-    const hasExisting = preGenNodes.length > 0
-
-    let viewportCenter: { x: number; y: number } | undefined
-    if (typeof window !== 'undefined') {
-      try {
-        const surfaceRect = document
-          .querySelector('[data-canvas-surface="true"]')
-          ?.getBoundingClientRect()
-        const centerX = surfaceRect
-          ? surfaceRect.left + surfaceRect.width / 2
-          : window.innerWidth / 2
-        const centerY = surfaceRect
-          ? surfaceRect.top + surfaceRect.height / 2
-          : window.innerHeight / 2
-        const flowPt = screenToFlowPosition({ x: centerX, y: centerY })
-        if (Number.isFinite(flowPt.x) && Number.isFinite(flowPt.y)) {
-          viewportCenter = { x: Math.round(flowPt.x), y: Math.round(flowPt.y) }
-        }
-      } catch {
-        // Ignore if React Flow viewport is not mounted
-      }
-    }
-
-    const historyPayload = messages
-      .filter((m) => !m.isError)
-      .slice(-4)
-      .map((m) => ({
-        role: m.sender === 'user' ? ('user' as const) : ('assistant' as const),
-        content: m.content,
-      }))
-
-    const seq = ++generationSeqRef.current
-    const startedAt = nowPerf()
-    setLiveSteps(
-      hasExisting
-        ? ['Inspecting existing canvas topology', 'Invoking Mistral canvas tools']
-        : ['Analyzing system requirements', 'Invoking Mistral canvas tools']
-    )
-    updateMyPresence({ thinking: true })
-    setIsGeneratingDesign(true)
-
-    try {
-      const result: AiDesignResult | undefined = await generateDesignAction({
-        projectId: projectId as Id<'projects'>,
-        prompt: enrichedPrompt,
-        model: detail?.model?.key || preferredDefaultModel,
-        effort: detail?.effort || preferredDefaultEffort,
-        currentNodes: hasExisting ? preparedGraph.nodes : undefined,
-        currentEdges: hasExisting ? preparedGraph.edges : undefined,
-        selectedNodeIds:
-          preparedGraph.selectedNodeIds.length > 0 ? preparedGraph.selectedNodeIds : undefined,
-        selectedEdgeIds:
-          preparedGraph.selectedEdgeIds.length > 0 ? preparedGraph.selectedEdgeIds : undefined,
-        viewportCenter,
-        history: historyPayload.length > 0 ? historyPayload : undefined,
-      })
-
-      if (seq !== generationSeqRef.current) return
-
-      const elapsedSeconds = Number(((nowPerf() - startedAt) / 1000).toFixed(1))
-      const returnedSteps: ToolStepItem[] =
-        result && Array.isArray(result.steps) ? result.steps : []
-
-      // Chat-only reply (contract: absent nodes/edges means nothing to apply):
-      // render just the assistant message, no canvas apply, fitView, or toast.
-      if (!result || !Array.isArray(result.nodes) || !Array.isArray(result.edges)) {
-        const chatSummary =
-          result?.summary && result.summary.trim().length > 0
-            ? result.summary
-            : 'The model replied without modifying the canvas.'
-
-        const assistantMessage: ChatMessage = {
-          id: nextId('msg-resp'),
-          sender: 'assistant',
-          content: chatSummary,
-          timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-          type: hasExisting ? 'refinement' : 'initial',
-          modelName: detail?.model?.name || preferredModelName,
-          effort: detail?.effort || preferredDefaultEffort,
-          elapsedSeconds,
-          steps: returnedSteps,
-        }
-        setMessages((prev) => [...prev, assistantMessage])
-        return
-      }
-
-      const generatedNodes = result.nodes
-      const generatedEdges = result.edges
-      const nodesWithDiff = computeArchitectureDiffs(preGenNodes, generatedNodes)
-      const addedCount = nodesWithDiff.filter((n) => n.data?.diff === 'added').length
-      const modifiedCount = nodesWithDiff.filter((n) => n.data?.diff === 'modified').length
-
-      applyAiArchitecture(
-        { nodes: nodesWithDiff, edges: generatedEdges },
-        { nodes: preGenNodes, edges: preGenEdges }
-      )
-
-      scheduleDiffClear()
-
-      if (
-        shouldRefitViewportAfterAi({
-          previousNodeCount: preGenNodes.length,
-          nextNodeCount: generatedNodes.length,
-          steps: returnedSteps,
-        })
-      ) {
-        setTimeout(() => {
-          fitView({ duration: 500, padding: 0.2 })
-        }, 150)
-      }
-
-      const summaryText =
-        result.summary && result.summary.trim().length > 0
-          ? result.summary
-          : hasExisting
-            ? 'Architecture updated'
-            : 'Architecture generated'
-
-      const assistantMessage: ChatMessage = {
-        id: nextId('msg-resp'),
-        sender: 'assistant',
-        content: summaryText,
-        timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-        type: hasExisting ? 'refinement' : 'initial',
-        modelName: detail?.model?.name || preferredModelName,
-        effort: detail?.effort || preferredDefaultEffort,
-        elapsedSeconds,
-        steps: returnedSteps,
-        diffStats: { added: addedCount, modified: modifiedCount },
-      }
-      setMessages((prev) => [...prev, assistantMessage])
-      toast.success(hasExisting ? 'Architecture updated' : 'Architecture generated')
-    } catch (error: unknown) {
-      if (seq !== generationSeqRef.current) return
-      console.error('AI Generation failed:', error)
-      const errorMessage =
-        error instanceof Error && error.message ? error.message : 'Failed to generate architecture'
-      toast.error(errorMessage)
-
-      const assistantError: ChatMessage = {
-        id: nextId('msg-err'),
-        sender: 'assistant',
-        content: `Could not generate architecture. ${errorMessage}`,
-        timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-        isError: true,
-        steps: [
-          {
-            id: nextId('err'),
-            tool: 'error',
-            label: 'Mistral tool execution failed',
-            status: 'failed',
-          },
-        ],
-      }
-      setMessages((prev) => [...prev, assistantError])
-    } finally {
-      if (seq === generationSeqRef.current) {
-        setIsGeneratingDesign(false)
-        setLiveSteps([])
-        updateMyPresence({ thinking: false })
-      }
-    }
-  }
-
-  const handleOpenSpecPreview = async (spec: Doc<'specs'>) => {
-    setIsLoadingPreview(true)
-    setPreviewSpec({ _id: spec._id, title: spec.title, content: '', filePath: spec.filePath })
-
-    try {
-      let content: string
-      if (spec.filePath.startsWith('data:')) {
-        const commaIndex = spec.filePath.indexOf(',')
-        content = decodeURIComponent(spec.filePath.slice(commaIndex + 1))
-      } else {
-        // Blob-hosted specs are private: fetch through the authenticated
-        // server route instead of the blob URL directly.
-        content = await fetchSpecMarkdown(spec._id, spec.filePath)
-      }
-      setPreviewSpec({ _id: spec._id, title: spec.title, content, filePath: spec.filePath })
-    } catch (error: unknown) {
-      console.error('Spec preview failed:', error)
-      toast.error(
-        error instanceof Error && error.message
-          ? `Could not load preview: ${error.message}`
-          : 'Could not load preview'
-      )
-      setPreviewSpec(null)
-    } finally {
-      setIsLoadingPreview(false)
-    }
-  }
-
-  const handleDownloadSpec = async (spec: {
-    _id: Id<'specs'>
-    title: string
-    filePath: string
-  }) => {
-    const filename = `${spec.title.toLowerCase().replace(/[^a-z0-9]/g, '-')}.md`
-
-    try {
-      if (spec.filePath.startsWith('data:')) {
-        const link = document.createElement('a')
-        link.href = spec.filePath
-        link.download = filename
-        document.body.appendChild(link)
-        link.click()
-        document.body.removeChild(link)
-        toast.success('Download started')
-        return
-      }
-
-      // Fetch the private blob content through the authenticated route first,
-      // then hand the browser a local blob URL. Success is only reported once
-      // the content actually arrived.
-      const content = await fetchSpecMarkdown(spec._id, spec.filePath)
-      const blob = new Blob([content], { type: 'text/markdown;charset=utf-8' })
-      const objectUrl = URL.createObjectURL(blob)
-      const link = document.createElement('a')
-      link.href = objectUrl
-      link.download = filename
-      document.body.appendChild(link)
-      link.click()
-      document.body.removeChild(link)
-      URL.revokeObjectURL(objectUrl)
-      toast.success('Download started')
-    } catch (error: unknown) {
-      console.error('Spec download failed:', error)
-      toast.error(
-        error instanceof Error && error.message ? error.message : 'Could not start download'
-      )
-    }
-  }
-
-  const handleDeleteSpec = async (specId: Id<'specs'>) => {
-    if (isReadOnly) return
-    try {
-      await removeSpecMutation({ specId })
-      toast.success('Specification removed')
-      if (previewSpec) setPreviewSpec(null)
-    } catch (error: unknown) {
-      toast.error(
-        `Could not delete spec. ${
-          error instanceof Error && error.message ? error.message : 'Please try again.'
-        }`
-      )
-    }
-  }
-
-  const handleCopyMarkdown = async () => {
-    if (!previewSpec?.content) return
-    try {
-      await navigator.clipboard.writeText(previewSpec.content)
-      setCopiedSpec(true)
-      toast.success('Markdown copied to clipboard')
-      setTimeout(() => setCopiedSpec(false), 2000)
-    } catch {
-      toast.error('Could not copy to clipboard. Select the text and copy it manually.')
-    }
-  }
-
-  const handlePrintSpec = () => {
-    if (!previewSpec || !specMarkdownRef.current) return
-    printSpecDocument({
-      title: previewSpec.title,
-      htmlContent: specMarkdownRef.current.innerHTML,
-    })
-  }
+  const {
+    messages,
+    setMessages,
+    activeTab,
+    setActiveTab,
+    isGeneratingDesign,
+    isGeneratingSpec,
+    liveSteps,
+    previewSpec,
+    setPreviewSpec,
+    isLoadingPreview,
+    copiedSpec,
+    messagesEndRef,
+    specMarkdownRef,
+    fileInputRef,
+    preferredDefaultModel,
+    preferredDefaultEffort,
+    selectedCount,
+    isSomeoneElseThinking,
+    collaboratorThinkingName,
+    specs,
+    isSpecsLoading,
+    nodeCount,
+    hasCanvasNodes,
+    canDeleteSpecs,
+    handleAttachFile,
+    handleFileInputChange,
+    handleStopGeneration,
+    handleGenerateSpec,
+    handleSendMessage,
+    handleOpenSpecPreview,
+    handleDownloadSpec,
+    handleDeleteSpec,
+    handleCopyMarkdown,
+    handlePrintSpec,
+  } = useAiArchitectSession({ projectId, isReadOnly })
 
   return (
     <>
@@ -812,7 +173,6 @@ export function AISidebar({ isOpen, onClose, projectId, isReadOnly = false }: AI
                 </div>
               )}
 
-              {/* Chat messages / Empty state */}
               <GhostScrollArea
                 orientation="vertical"
                 className="flex-1 min-h-0"
@@ -835,13 +195,10 @@ export function AISidebar({ isOpen, onClose, projectId, isReadOnly = false }: AI
 
                     <div className="space-y-2 mt-4">
                       <div className="text-[11px] font-medium text-text-faint uppercase tracking-wider px-1">
-                        {canvasElements.nodes.length > 0 ? 'Refine this diagram' : 'Try a prompt'}
+                        {hasCanvasNodes ? 'Refine this diagram' : 'Try a prompt'}
                       </div>
                       <div className="flex flex-col gap-2">
-                        {(canvasElements.nodes.length > 0
-                          ? REFINEMENT_PROMPTS
-                          : STARTER_PROMPTS
-                        ).map((item, idx) => {
+                        {(hasCanvasNodes ? REFINEMENT_PROMPTS : STARTER_PROMPTS).map((item, idx) => {
                           const Icon = item.icon
                           return (
                             <button
@@ -1024,7 +381,7 @@ export function AISidebar({ isOpen, onClose, projectId, isReadOnly = false }: AI
                         ? `Waiting for ${collaboratorThinkingName}...`
                         : selectedCount > 0
                           ? `Ask AI about ${selectedCount} selected ${selectedCount === 1 ? 'item' : 'items'}...`
-                          : canvasElements.nodes.length > 0
+                          : hasCanvasNodes
                             ? 'Refine architecture or type / for tools...'
                             : 'Describe the system you want to build...'
                     }
@@ -1062,7 +419,6 @@ export function AISidebar({ isOpen, onClose, projectId, isReadOnly = false }: AI
                 viewportClassName="pr-1.5"
               >
                 <div className="space-y-4 py-1">
-                  {/* Generate Spec Action */}
                   <div className="p-3.5 rounded-2xl bg-bg-subtle border border-border-subtle flex flex-col gap-3">
                     <div className="flex items-start justify-between gap-2">
                       <div>
@@ -1071,8 +427,7 @@ export function AISidebar({ isOpen, onClose, projectId, isReadOnly = false }: AI
                           Specification Generator
                         </h4>
                         <p className="text-[11px] text-text-muted mt-1 leading-relaxed">
-                          Synthesize a production Markdown spec from {canvasElements.nodes.length}{' '}
-                          canvas nodes.
+                          Synthesize a production Markdown spec from {nodeCount} canvas nodes.
                         </p>
                       </div>
                       {isGeneratingSpec && (
@@ -1087,14 +442,14 @@ export function AISidebar({ isOpen, onClose, projectId, isReadOnly = false }: AI
                       disabled={
                         isGeneratingSpec ||
                         isSomeoneElseThinking ||
-                        canvasElements.nodes.length === 0 ||
+                        !hasCanvasNodes ||
                         isReadOnly
                       }
                       className="w-full"
                       title={
                         isReadOnly
                           ? 'You need edit access to generate a spec.'
-                          : `Generate a spec from ${canvasElements.nodes.length} nodes.`
+                          : `Generate a spec from ${nodeCount} nodes.`
                       }
                     >
                       {isGeneratingSpec ? (
@@ -1112,7 +467,7 @@ export function AISidebar({ isOpen, onClose, projectId, isReadOnly = false }: AI
                       )}
                     </EditorButton>
 
-                    {canvasElements.nodes.length === 0 && (
+                    {!hasCanvasNodes && (
                       <div className="flex items-center gap-1.5 text-[10px] text-state-warning">
                         <AlertTriangle className="h-3 w-3 flex-shrink-0" />
                         <span>Add a node before generating a spec.</span>
@@ -1120,7 +475,6 @@ export function AISidebar({ isOpen, onClose, projectId, isReadOnly = false }: AI
                     )}
                   </div>
 
-                  {/* Generated Specs List */}
                   <div className="space-y-2">
                     <div className="text-[11px] font-medium text-text-faint uppercase tracking-wider px-1 flex items-center justify-between">
                       <span>Specs</span>
@@ -1177,7 +531,7 @@ export function AISidebar({ isOpen, onClose, projectId, isReadOnly = false }: AI
                                 </div>
                               </div>
 
-                              {!isReadOnly && (
+                              {canDeleteSpecs && (
                                 <EditorButton
                                   tone="ghost3d"
                                   size="icon-sm"
@@ -1191,7 +545,6 @@ export function AISidebar({ isOpen, onClose, projectId, isReadOnly = false }: AI
                               )}
                             </div>
 
-                            {/* Actions */}
                             <div className="grid grid-cols-2 gap-2 pt-1 border-t border-border-subtle/50">
                               <EditorButton
                                 tone="surface"

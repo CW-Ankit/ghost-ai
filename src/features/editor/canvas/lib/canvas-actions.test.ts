@@ -9,17 +9,20 @@ import {
 import {
   alignSelectedNodes,
   autoLayoutCanvasGraph,
+  buildFreehandNodeFromPoints,
   cloneSelectionWithEdges,
   computeAlignmentGuides,
   distributeSelectedNodes,
   findElementsHitBySegment,
   findEnclosedNodeIds,
   findEnclosingFrame,
+  findNodeAtFlowPosition,
   fitFrameToEnclosedNodes,
   getNodeZIndex,
   mapConnectorSettingToEdgeLineType,
   nudgeSelectedNodes,
   reorderNodesLayer,
+  resolveDragScreenBounds,
   resolveOptimalHandles,
   reverseCanvasEdge,
 } from './canvas-actions'
@@ -250,5 +253,42 @@ describe('canvas-actions layout & frame helpers', () => {
     expect(byId.get('api')!.position.x).toBeLessThan(byId.get('db')!.position.x)
     expect(result.edges[0].sourceHandle).toBe('right-source')
     expect(result.edges[0].targetHandle).toBe('left-target')
+  })
+
+  it('builds freehand strokes, Shift-locked drag bounds, and flow hit-testing', () => {
+    const bounds = resolveDragScreenBounds({
+      start: { x: 100, y: 100 },
+      current: { x: 160, y: 130 },
+      shiftKey: true,
+    })
+    expect(bounds.width).toBe(60)
+    expect(bounds.height).toBe(60)
+
+    const freehand = buildFreehandNodeFromPoints(
+      [
+        { x: 10, y: 20 },
+        { x: 40, y: 50 },
+        { x: 70, y: 20 },
+      ],
+      {
+        color: 'teal',
+        fillStyle: 'solid',
+        borderStyle: 'solid',
+        strokeWidth: 2,
+        roughness: 1,
+        roundness: 'round',
+        fontSize: 'md',
+        textAlign: 'center',
+        opacity: 100,
+      }
+    )
+    expect(freehand?.type).toBe('freehandNode')
+    expect(freehand?.data.strokeColor).toBe('#00c8d4')
+    expect(freehand?.position).toEqual({ x: 10, y: 20 })
+
+    const frame = makeNode('frame', 0, 0, 400, 300, 'frame')
+    const box = makeNode('box', 40, 40, 100, 60)
+    expect(findNodeAtFlowPosition([frame, box], { x: 60, y: 60 })?.id).toBe('box')
+    expect(findNodeAtFlowPosition([frame, box], { x: 300, y: 250 })?.id).toBe('frame')
   })
 })

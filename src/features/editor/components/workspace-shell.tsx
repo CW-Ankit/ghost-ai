@@ -33,7 +33,7 @@ import type { CanvasTemplate } from '@/lib/templates'
 import { AISidebar } from '../ai/components/ai-sidebar'
 import { useEditorRoom } from '../context/editor-room-context'
 import { AccessDenied } from './access-denied'
-import { exportCanvasToPng, exportCanvasToSvg } from '@/features/editor/canvas/lib/canvas-export'
+import { exportCanvasToPng } from '@/features/editor/canvas/lib/canvas-export'
 
 interface WorkspaceShellProps {
   children: React.ReactNode

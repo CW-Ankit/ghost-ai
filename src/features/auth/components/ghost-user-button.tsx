@@ -7,14 +7,11 @@ import {
   Bot,
   Building2,
   ChevronDown,
-  Laptop,
   Loader2,
   LogOut,
   Palette,
   Settings,
   Shield,
-  Sliders,
-  UserCog,
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { AnchoredPopup } from '@/components/ui/anchored-popup'

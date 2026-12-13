@@ -20,20 +20,13 @@ import {
   ShieldCheck,
   Sliders,
   Smartphone,
-  Sparkles,
   Trash2,
   Upload,
   User as UserIcon,
   Volume2,
   VolumeX,
 } from 'lucide-react'
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog'
+import { Dialog, DialogContent } from '@/components/ui/dialog'
 import { EditorButton } from '@/components/ui/editor-button'
 import { GhostScrollArea } from '@/components/ui/ghost-scroll-area'
 import {
@@ -42,19 +35,10 @@ import {
   ghostAuthInputClass,
   OAuthProviderIcon,
 } from './ghost-clerk-shared'
-import { cn } from '@/lib/utils'
+import { cn, formatRelativeTime } from '@/lib/utils'
+import { SETTINGS_ACCENT_COLORS } from '@/lib/canvas/types'
 import { toast } from 'sonner'
-import {
-  useAppSettings,
-  GridStyle,
-  CanvasTheme,
-  ConnectorStyle,
-  ArrowheadStyle,
-  AiModelPreference,
-  AiDetailLevel,
-  ExportScale,
-  ExportBackground,
-} from '@/hooks/use-app-settings'
+import { useAppSettings, GridStyle, ExportScale } from '@/hooks/use-app-settings'
 
 interface SessionActivityItem {
   id: string
@@ -81,26 +65,6 @@ export interface GhostAccountDialogProps {
   initialTab?: SettingsTabId
 }
 
-function formatRelativeActivity(date: Date): string {
-  const diffMs = Date.now() - date.getTime()
-  const mins = Math.max(0, Math.round(diffMs / 60000))
-  if (mins < 2) return 'Active right now'
-  if (mins < 60) return `${mins}m ago`
-  const hours = Math.round(mins / 60)
-  if (hours < 24) return `${hours}h ago`
-  const days = Math.round(hours / 24)
-  return `${days}d ago`
-}
-
-const SHAPE_ACCENT_COLORS = [
-  { name: 'Cyan', value: '#7ecbd4' },
-  { name: 'Purple', value: '#a855f7' },
-  { name: 'Emerald', value: '#10b981' },
-  { name: 'Amber', value: '#f59e0b' },
-  { name: 'Rose', value: '#f43f5e' },
-  { name: 'Sky', value: '#38bdf8' },
-]
-
 export function GhostAccountDialog({
   open,
   onOpenChange,
@@ -109,8 +73,7 @@ export function GhostAccountDialog({
   const { user, isLoaded } = useUser()
   const { session: activeSession } = useSession()
   const clerk = useClerk()
-  const { settings, updateSetting, batchUpdateSettings, resetSettings, clearLocalCache } =
-    useAppSettings()
+  const { settings, updateSetting, resetSettings, clearLocalCache } = useAppSettings()
 
   // Map legacy 'sessions' tab to 'security'
   const effectiveInitialTab: SettingsTabId = initialTab === 'sessions' ? 'security' : initialTab
@@ -784,7 +747,7 @@ export function GhostAccountDialog({
                                 </div>
                                 <div className="text-[11px] text-text-muted truncate">
                                   {locationLabel ? `${locationLabel} · ` : ''}
-                                  {formatRelativeActivity(new Date(s.lastActiveAt))}
+                                  {formatRelativeTime(s.lastActiveAt, { justNowLabel: 'Active right now', alwaysShortDays: true })}
                                 </div>
                               </div>
                             </div>
@@ -1114,7 +1077,7 @@ export function GhostAccountDialog({
                         Default Shape Accent
                       </div>
                       <div className="flex items-center gap-3">
-                        {SHAPE_ACCENT_COLORS.map((color) => (
+                        {SETTINGS_ACCENT_COLORS.map((color) => (
                           <button
                             key={color.value}
                             type="button"

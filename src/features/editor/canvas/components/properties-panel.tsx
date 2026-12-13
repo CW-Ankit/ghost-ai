@@ -47,6 +47,8 @@ import {
   FillStyle,
   FontSize,
   NODE_COLORS,
+  NODE_COLOR_KEYS,
+  NodeColorKey,
   NodeShape,
   RoughnessLevel,
   TextAlign,
@@ -62,6 +64,10 @@ import {
   reverseCanvasEdge,
 } from '../lib/canvas-actions'
 import {
+  applyColorPatchToSelection,
+  applyEdgePatchToSelection,
+  applyStylePatchToSelection,
+  classifyCanvasSelection,
   deleteUnlockedSelection,
   duplicateSelection,
   fitFrameSelection,
@@ -97,6 +103,40 @@ function SectionLabel({ children, right }: { children: React.ReactNode; right?: 
     <div className="flex items-center justify-between text-[10px] font-medium text-text-muted uppercase tracking-wider mb-1">
       <span>{children}</span>
       {right}
+    </div>
+  )
+}
+
+function StrokeWidthPicker({
+  value,
+  onChange,
+  barWidthClass = 'w-4',
+}: {
+  value: number
+  onChange: (width: number) => void
+  barWidthClass?: string
+}) {
+  return (
+    <div className="flex gap-1">
+      {[1.5, 2.5, 4].map((w) => (
+        <button
+          key={w}
+          type="button"
+          onClick={() => onChange(w)}
+          title={`${w}px`}
+          className={cn(
+            'flex-1 h-7 flex items-center justify-center rounded-lg border transition-colors',
+            value === w
+              ? 'bg-accent-primary/15 border-accent-primary/70 text-accent-primary'
+              : 'border-white/[0.08] text-text-secondary hover:bg-white/[0.04]'
+          )}
+        >
+          <span
+            className={cn('block rounded-full bg-current', barWidthClass)}
+            style={{ height: Math.max(1.5, w * 0.85) }}
+          />
+        </button>
+      ))}
     </div>
   )
 }
@@ -143,36 +183,20 @@ export function PropertiesPanel() {
   const currentEdgeAnimated = Boolean(edgeData?.animated)
   const currentEdgeLabel: string = edgeData?.label || ''
 
-  const patchColor = (colorKey: string) => {
-    const palette = NODE_COLORS[colorKey] || NODE_COLORS.default
+  const patchColor = (colorKey: NodeColorKey) => {
     updateToolDefaults({ color: colorKey })
     if (selectedNodes.length === 0) return
-    setNodes((nds) =>
-      nds.map((n) => {
-        if (!n.selected) return n
-        const isText = n.data?.shape === 'text'
-        const strokeColor = isText
-          ? colorKey === 'default'
-            ? 'var(--text-primary)'
-            : palette.text
-          : palette.stroke
-        return { ...n, data: { ...n.data, color: colorKey, strokeColor } }
-      })
-    )
+    setNodes((nds) => applyColorPatchToSelection(nds, colorKey))
   }
 
   const patchNodesOrDefaults = (patch: Partial<CanvasNode['data']>) => {
     updateToolDefaults(patch as Partial<typeof toolDefaults>)
     if (selectedNodes.length === 0) return
-    setNodes((nds) =>
-      nds.map((n) => (n.selected ? { ...n, data: { ...n.data, ...patch } } : n))
-    )
+    setNodes((nds) => applyStylePatchToSelection(nds, patch))
   }
 
   const patchEdges = (patch: Partial<CanvasEdgeData>) => {
-    setEdges((eds) =>
-      eds.map((e) => (e.selected ? { ...e, data: { ...(e.data || {}), ...patch } } : e))
-    )
+    setEdges((eds) => applyEdgePatchToSelection(eds, patch))
   }
 
   const handleReverseEdges = () => {
@@ -214,27 +238,13 @@ export function PropertiesPanel() {
     deleteUnlockedSelection(store, selectedNodes, selectedEdges)
   }
 
-  const isFreehandOnly =
-    (selectedNodes.length > 0 && selectedNodes.every((n) => n.data?.shape === 'freehand')) ||
-    (selectedNodes.length === 0 && activeTool === 'freehand')
-
-  const isTextOnly =
-    (selectedNodes.length > 0 && selectedNodes.every((n) => n.data?.shape === 'text')) ||
-    (selectedNodes.length === 0 && activeTool === 'text')
-
-  const isFrameOnly =
-    (selectedNodes.length > 0 && selectedNodes.every((n) => n.data?.shape === 'frame')) ||
-    (selectedNodes.length === 0 && activeTool === 'frame')
-
-  const isBasicShapesSelection =
-    selectedNodes.length > 0 &&
-    selectedNodes.every((n) =>
-      (SHAPE_KEYS as readonly string[]).includes(n.data?.shape || 'rectangle')
-    )
-
-  const showShapeControls = !onlyEdgesSelected && !isTextOnly && !isFreehandOnly
-  const showStrokeWidth = !onlyEdgesSelected && !isTextOnly
-  const showTextControls = !onlyEdgesSelected && !isFreehandOnly
+  const {
+    isFrameOnly,
+    isBasicShapesSelection,
+    showShapeControls,
+    showStrokeWidth,
+    showTextControls,
+  } = classifyCanvasSelection(selectedNodes, selectedEdges.length, activeTool)
 
   return (
     <div
@@ -290,51 +300,37 @@ export function PropertiesPanel() {
             <div>
               <SectionLabel>Color</SectionLabel>
               <div className="grid grid-cols-8 gap-1">
-                {Object.entries(NODE_COLORS).map(([key, value]) => (
-                  <button
-                    key={key}
-                    type="button"
-                    onClick={() => patchColor(key)}
-                    title={key}
-                    className={cn(
-                      'w-5 h-5 rounded-md border transition-transform',
-                      currentColor === key
-                        ? 'scale-110 ring-2 ring-accent-primary ring-offset-1 ring-offset-[#0d1117]'
-                        : 'hover:scale-110 border-white/15'
-                    )}
-                    style={{
-                      backgroundColor: value.fill,
-                      borderColor: value.stroke,
-                    }}
-                  />
-                ))}
+                {NODE_COLOR_KEYS.map((key) => {
+                  const value = NODE_COLORS[key]
+                  return (
+                    <button
+                      key={key}
+                      type="button"
+                      onClick={() => patchColor(key)}
+                      title={key}
+                      className={cn(
+                        'w-5 h-5 rounded-md border transition-transform',
+                        currentColor === key
+                          ? 'scale-110 ring-2 ring-accent-primary ring-offset-1 ring-offset-[#0d1117]'
+                          : 'hover:scale-110 border-white/15'
+                      )}
+                      style={{
+                        backgroundColor: value.fill,
+                        borderColor: value.stroke,
+                      }}
+                    />
+                  )
+                })}
               </div>
             </div>
 
             {showStrokeWidth && !showShapeControls && (
               <div>
                 <SectionLabel>Stroke Width</SectionLabel>
-                <div className="flex gap-1">
-                  {[1.5, 2.5, 4].map((w) => (
-                    <button
-                      key={w}
-                      type="button"
-                      onClick={() => patchNodesOrDefaults({ strokeWidth: w })}
-                      title={`${w}px`}
-                      className={cn(
-                        'flex-1 h-7 flex items-center justify-center rounded-lg border transition-colors',
-                        currentStrokeWidth === w
-                          ? 'bg-accent-primary/15 border-accent-primary/70 text-accent-primary'
-                          : 'border-white/[0.08] text-text-secondary hover:bg-white/[0.04]'
-                      )}
-                    >
-                      <span
-                        className="block w-4 rounded-full bg-current"
-                        style={{ height: Math.max(1.5, w * 0.85) }}
-                      />
-                    </button>
-                  ))}
-                </div>
+                <StrokeWidthPicker
+                  value={currentStrokeWidth}
+                  onChange={(w) => patchNodesOrDefaults({ strokeWidth: w })}
+                />
               </div>
             )}
 
@@ -373,27 +369,11 @@ export function PropertiesPanel() {
                 <div className="grid grid-cols-2 gap-2">
                   <div>
                     <SectionLabel>Stroke</SectionLabel>
-                    <div className="flex gap-1">
-                      {[1.5, 2.5, 4].map((w) => (
-                        <button
-                          key={w}
-                          type="button"
-                          onClick={() => patchNodesOrDefaults({ strokeWidth: w })}
-                          title={`${w}px`}
-                          className={cn(
-                            'flex-1 h-7 flex items-center justify-center rounded-lg border transition-colors',
-                            currentStrokeWidth === w
-                              ? 'bg-accent-primary/15 border-accent-primary/70 text-accent-primary'
-                              : 'border-white/[0.08] text-text-secondary hover:bg-white/[0.04]'
-                          )}
-                        >
-                          <span
-                            className="block w-3.5 rounded-full bg-current"
-                            style={{ height: Math.max(1.5, w * 0.85) }}
-                          />
-                        </button>
-                      ))}
-                    </div>
+                    <StrokeWidthPicker
+                      value={currentStrokeWidth}
+                      onChange={(w) => patchNodesOrDefaults({ strokeWidth: w })}
+                      barWidthClass="w-3.5"
+                    />
                   </div>
 
                   <div>

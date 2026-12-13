@@ -49,20 +49,20 @@ import {
   isEditableEventTarget,
   parseCanvasSnapshot,
 } from '@/features/editor/canvas/lib/canvas-helpers'
-import {
-  buildSmoothFreehandPath,
-  simplifyFreehandPoints,
-} from '@/features/editor/canvas/lib/rough-shape'
+import { buildSmoothFreehandPath } from '@/features/editor/canvas/lib/rough-shape'
 import {
   autoLayoutCanvasGraph,
+  buildFreehandNodeFromPoints,
   cloneSelectionWithEdges,
   computeAlignmentGuides,
   findElementsHitBySegment,
   findEnclosedNodeIds,
   findEnclosingFrame,
+  findNodeAtFlowPosition as findHitNodeAtFlowPosition,
   getNodeDimensions,
   HorizontalAlignmentGuide,
   mapConnectorSettingToEdgeLineType,
+  resolveDragScreenBounds,
   resolveOptimalHandles,
   VerticalAlignmentGuide,
 } from '@/features/editor/canvas/lib/canvas-actions'
@@ -337,40 +337,8 @@ function CanvasInner({ projectId }: { projectId: string }) {
     setDrawScreenPoints([])
     const points = drawPointsRef.current
     drawPointsRef.current = []
-    if (points.length < 2) return
-
-    const xs = points.map((p) => p.x)
-    const ys = points.map((p) => p.y)
-    const minX = Math.min(...xs)
-    const minY = Math.min(...ys)
-    const maxX = Math.max(...xs)
-    const maxY = Math.max(...ys)
-    const w = Math.max(maxX - minX, 20)
-    const h = Math.max(maxY - minY, 20)
-
-    const localPoints = points.map((pt) => ({ x: pt.x - minX, y: pt.y - minY }))
-    const simplified = simplifyFreehandPoints(localPoints, 1.35)
-    const pathData = buildSmoothFreehandPath(simplified)
-    const activeStroke =
-      NODE_COLORS[toolDefaults.color]?.stroke || 'var(--text-primary)'
-
-    const newNode: CanvasNodeType = {
-      id: createCanvasNodeId('freehand'),
-      type: 'freehandNode',
-      position: { x: minX, y: minY },
-      style: { width: w, height: h },
-      data: {
-        label: '',
-        shape: 'freehand',
-        color: toolDefaults.color,
-        pathData,
-        viewBoxWidth: w,
-        viewBoxHeight: h,
-        strokeColor: activeStroke,
-        strokeWidth: toolDefaults.strokeWidth,
-        opacity: toolDefaults.opacity,
-      },
-    }
+    const newNode = buildFreehandNodeFromPoints(points, toolDefaults)
+    if (!newNode) return
     setNodes((nds) => [...nds, newNode])
     if (!toolLocked) setTool('select')
   }, [setNodes, setTool, toolLocked, toolDefaults])
@@ -383,13 +351,12 @@ function CanvasInner({ projectId }: { projectId: string }) {
     if (!drag || !isShapeTool(activeTool)) return
 
     const shape = activeTool
-    const dx = Math.abs(drag.current.x - drag.start.x)
-    const dy = Math.abs(drag.current.y - drag.start.y)
+    const bounds = resolveDragScreenBounds(drag)
     let position: { x: number; y: number }
     let width: number
     let height: number
 
-    if (dx < 8 && dy < 8) {
+    if (bounds.width < 8 && bounds.height < 8) {
       const defaults = getDefaultNodeSize(shape)
       width = defaults.width
       height = defaults.height
@@ -398,15 +365,8 @@ function CanvasInner({ projectId }: { projectId: string }) {
         y: drag.start.y - height / 2,
       })
     } else {
-      let endX = drag.current.x
-      let endY = drag.current.y
-      if (drag.shiftKey) {
-        const size = Math.max(Math.abs(endX - drag.start.x), Math.abs(endY - drag.start.y))
-        endX = drag.start.x + Math.sign(endX - drag.start.x || 1) * size
-        endY = drag.start.y + Math.sign(endY - drag.start.y || 1) * size
-      }
       const startFlow = screenToFlowPosition({ x: drag.start.x, y: drag.start.y })
-      const endFlow = screenToFlowPosition({ x: endX, y: endY })
+      const endFlow = screenToFlowPosition({ x: bounds.endX, y: bounds.endY })
       position = {
         x: Math.min(startFlow.x, endFlow.x),
         y: Math.min(startFlow.y, endFlow.y),
@@ -428,19 +388,8 @@ function CanvasInner({ projectId }: { projectId: string }) {
 
   // ——— Find node hit by flow coordinates (ignoring frames unless fallback) ———
   const findNodeAtFlowPosition = useCallback(
-    (flowPos: { x: number; y: number }, excludeId?: string) => {
-      const candidates = getNodes().filter((n) => {
-        if (n.id === excludeId) return false
-        const { width, height } = getNodeDimensions(n)
-        return (
-          flowPos.x >= n.position.x &&
-          flowPos.x <= n.position.x + width &&
-          flowPos.y >= n.position.y &&
-          flowPos.y <= n.position.y + height
-        )
-      })
-      return candidates.find((n) => n.data?.shape !== 'frame') ?? candidates[0] ?? null
-    },
+    (flowPos: { x: number; y: number }, excludeId?: string) =>
+      findHitNodeAtFlowPosition(getNodes(), flowPos, excludeId),
     [getNodes]
   )
 
@@ -1351,20 +1300,7 @@ function CanvasInner({ projectId }: { projectId: string }) {
       {shapeDrag &&
         isShapeTool(activeTool) &&
         (() => {
-          let endX = shapeDrag.current.x
-          let endY = shapeDrag.current.y
-          if (shapeDrag.shiftKey) {
-            const size = Math.max(
-              Math.abs(endX - shapeDrag.start.x),
-              Math.abs(endY - shapeDrag.start.y)
-            )
-            endX = shapeDrag.start.x + Math.sign(endX - shapeDrag.start.x || 1) * size
-            endY = shapeDrag.start.y + Math.sign(endY - shapeDrag.start.y || 1) * size
-          }
-          const x = Math.min(shapeDrag.start.x, endX)
-          const y = Math.min(shapeDrag.start.y, endY)
-          const w = Math.abs(endX - shapeDrag.start.x)
-          const h = Math.abs(endY - shapeDrag.start.y)
+          const { left, top, width: w, height: h } = resolveDragScreenBounds(shapeDrag)
           if (w < 4 && h < 4) return null
           const isRound = activeTool === 'circle' || activeTool === 'pill'
           return (
@@ -1372,7 +1308,7 @@ function CanvasInner({ projectId }: { projectId: string }) {
               className={`fixed pointer-events-none z-50 border-2 border-accent-primary/80 bg-accent-primary/10 ${
                 activeTool === 'frame' ? 'border-dashed rounded-none' : isRound ? 'rounded-full' : 'rounded-lg'
               }`}
-              style={{ left: x, top: y, width: w, height: h }}
+              style={{ left, top, width: w, height: h }}
             />
           )
         })()}

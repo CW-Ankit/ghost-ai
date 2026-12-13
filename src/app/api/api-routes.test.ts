@@ -266,6 +266,35 @@ describe('Next.js Backend API Routes', () => {
     })
     const roRoomRes = await postDesign(roRoomReq)
     expect(roRoomRes.status).toBe(403)
+
+    mockAction.mockResolvedValueOnce({
+      taskRunId: 'run_spec_1',
+      specId: 'spec_1',
+      title: 'System Spec',
+      filePath: 'data:text/markdown;charset=utf-8,%23%20Spec',
+      markdown: '# Spec',
+    })
+    const specReq = new NextRequest('http://localhost:3000/api/ai/spec', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        projectId: 'proj_1',
+        nodes: [{ id: 'n1' }],
+        edges: [],
+        model: 'ministral-8b-latest',
+        effort: 'High',
+      }),
+    })
+    const specRes = await postSpec(specReq)
+    expect(specRes.status).toBe(201)
+    expect(mockAction).toHaveBeenLastCalledWith(
+      expect.anything(),
+      expect.objectContaining({
+        projectId: 'proj_1',
+        model: 'ministral-8b-latest',
+        effort: 'High',
+      })
+    )
   })
 
   it('maps Convex ID validator errors to 400 Bad Request', async () => {

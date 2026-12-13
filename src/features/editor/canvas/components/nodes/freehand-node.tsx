@@ -1,14 +1,15 @@
 'use client'
 
-import React, { useEffect, useState } from 'react'
+import React from 'react'
 import { NodeProps, NodeResizer } from '@xyflow/react'
 import { cn } from '@/lib/utils'
 import { CanvasNode } from '@/lib/canvas/types'
 import { useEditorRoom } from '@/features/editor/context/editor-room-context'
+import { useShiftKeyHeld } from '../../hooks/use-node-interaction'
 
 function FreehandNodeComponent({ data, selected, width, height }: NodeProps<CanvasNode>) {
   const { isReadOnly } = useEditorRoom()
-  const [shiftHeld, setShiftHeld] = useState(false)
+  const shiftHeld = useShiftKeyHeld(selected)
 
   const pathData: string = data.pathData || ''
   const strokeColor: string = data.strokeColor || 'var(--text-primary)'
@@ -18,22 +19,6 @@ function FreehandNodeComponent({ data, selected, width, height }: NodeProps<Canv
 
   const baseW = data.viewBoxWidth || (typeof width === 'number' && width > 0 ? width : 100)
   const baseH = data.viewBoxHeight || (typeof height === 'number' && height > 0 ? height : 100)
-
-  useEffect(() => {
-    if (!selected) return
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Shift') setShiftHeld(true)
-    }
-    const onKeyUp = (e: KeyboardEvent) => {
-      if (e.key === 'Shift') setShiftHeld(false)
-    }
-    window.addEventListener('keydown', onKeyDown)
-    window.addEventListener('keyup', onKeyUp)
-    return () => {
-      window.removeEventListener('keydown', onKeyDown)
-      window.removeEventListener('keyup', onKeyUp)
-    }
-  }, [selected])
 
   if (!pathData) return null
 

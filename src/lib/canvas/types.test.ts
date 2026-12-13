@@ -3,7 +3,6 @@ import {
   CANVAS_TOOLS,
   NODE_SHAPES,
   NODE_COLORS,
-  NodeShape,
   CanvasTool,
   FontSize,
   TextAlign,

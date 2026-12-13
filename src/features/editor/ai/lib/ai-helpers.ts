@@ -1,3 +1,5 @@
+import { DEFAULT_TOOL_STYLE, normalizeOpacity } from '@/convex/lib/canvasGraph'
+
 interface DiffNodeInput {
   id?: string
   position?: { x?: number; y?: number }
@@ -27,24 +29,26 @@ function normalizedFieldValue(
   shape: string
 ): unknown {
   const raw = data?.[field]
-  if (raw !== undefined && raw !== null) return raw
+  if (raw !== undefined && raw !== null) {
+    return field === 'opacity' ? normalizeOpacity(raw) : raw
+  }
   switch (field) {
     case 'fontSize':
-      return 'md'
+      return DEFAULT_TOOL_STYLE.fontSize
     case 'textAlign':
-      return 'center'
+      return DEFAULT_TOOL_STYLE.textAlign
     case 'borderStyle':
-      return shape === 'frame' ? 'dashed' : 'solid'
+      return shape === 'frame' ? 'dashed' : DEFAULT_TOOL_STYLE.borderStyle
     case 'fillStyle':
-      return 'solid'
+      return DEFAULT_TOOL_STYLE.fillStyle
     case 'roughness':
-      return 1
+      return DEFAULT_TOOL_STYLE.roughness
     case 'roundness':
-      return 'round'
+      return DEFAULT_TOOL_STYLE.roundness
     case 'strokeWidth':
-      return shape === 'frame' ? 1.5 : 2
+      return shape === 'frame' ? 1.5 : DEFAULT_TOOL_STYLE.strokeWidth
     case 'opacity':
-      return 100
+      return DEFAULT_TOOL_STYLE.opacity
     case 'locked':
       return false
     default:
@@ -238,4 +242,77 @@ export function shouldRefitViewportAfterAi(params: {
         step.tool === 'add_nodes' ||
         step.tool === 'annotate_canvas')
   )
+}
+
+export interface AiDefaults {
+  modelKey: 'ministral-14b-latest' | 'ministral-8b-latest'
+  modelName: 'Ministral 14B' | 'Ministral 8B'
+  effort: 'Low' | 'Medium' | 'High'
+}
+
+/** Maps user AppSettings AI preferences into concrete Mistral model & effort defaults. */
+export function resolveAiDefaults(settings?: {
+  aiModel?: string
+  aiDetailLevel?: string
+}): AiDefaults {
+  const isFast = settings?.aiModel === 'ministral-8b'
+  const modelKey = isFast ? 'ministral-8b-latest' : 'ministral-14b-latest'
+  const modelName = isFast ? 'Ministral 8B' : 'Ministral 14B'
+  const effort =
+    settings?.aiDetailLevel === 'concise'
+      ? 'Low'
+      : settings?.aiDetailLevel === 'comprehensive'
+        ? 'High'
+        : 'Medium'
+  return { modelKey, modelName, effort }
+}
+
+/** Appends any matched file-context snippets cleanly to the user prompt. */
+export function enrichPromptWithAttachments(
+  prompt: string,
+  attachmentNames?: readonly string[],
+  attachedContext: Record<string, string> = {}
+): string {
+  if (!attachmentNames || attachmentNames.length === 0) return prompt
+  const snippets = attachmentNames
+    .map((name) => (attachedContext[name] ? `[${name}]\n${attachedContext[name]}` : ''))
+    .filter(Boolean)
+  if (snippets.length === 0) return prompt
+  return `${prompt}\n\nATTACHED CONTEXT:\n${snippets.join('\n\n')}`
+}
+
+/** Formats the most recent non-error chat messages for multi-turn Mistral context. */
+export function buildAiHistoryPayload(
+  messages: ReadonlyArray<{ sender: 'user' | 'assistant'; content: string; isError?: boolean }>,
+  limit = 4
+): Array<{ role: 'user' | 'assistant'; content: string }> {
+  return messages
+    .filter((m) => !m.isError)
+    .slice(-limit)
+    .map((m) => ({
+      role: m.sender === 'user' ? ('user' as const) : ('assistant' as const),
+      content: m.content,
+    }))
+}
+
+/** Projects the active canvas DOM center into rounded flow coordinates when mounted. */
+export function resolveSurfaceViewportCenter(
+  screenToFlowPosition: (pt: { x: number; y: number }) => { x: number; y: number }
+): { x: number; y: number } | undefined {
+  if (typeof window === 'undefined') return undefined
+  try {
+    const surfaceRect =
+      typeof document !== 'undefined'
+        ? document.querySelector('[data-canvas-surface="true"]')?.getBoundingClientRect()
+        : undefined
+    const centerX = surfaceRect ? surfaceRect.left + surfaceRect.width / 2 : window.innerWidth / 2
+    const centerY = surfaceRect ? surfaceRect.top + surfaceRect.height / 2 : window.innerHeight / 2
+    const flowPt = screenToFlowPosition({ x: centerX, y: centerY })
+    if (Number.isFinite(flowPt.x) && Number.isFinite(flowPt.y)) {
+      return { x: Math.round(flowPt.x), y: Math.round(flowPt.y) }
+    }
+  } catch {
+    // Ignore when React Flow viewport is not mounted yet.
+  }
+  return undefined
 }

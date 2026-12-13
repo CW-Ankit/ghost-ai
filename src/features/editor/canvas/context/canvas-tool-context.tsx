@@ -1,17 +1,13 @@
 'use client'
 
 import React, { createContext, useContext, useState, useCallback, useEffect, useRef } from 'react'
-import { CanvasTool, CanvasToolDefaults, DEFAULT_TOOL_STYLE, NodeColorKey } from '@/lib/canvas/types'
+import {
+  CanvasTool,
+  CanvasToolDefaults,
+  DEFAULT_TOOL_STYLE,
+  resolveSettingsColorKey,
+} from '@/lib/canvas/types'
 import { useAppSettings } from '@/hooks/use-app-settings'
-
-const SETTINGS_HEX_TO_COLOR_KEY: Record<string, NodeColorKey> = {
-  '#7ecbd4': 'teal',
-  '#a855f7': 'purple',
-  '#10b981': 'green',
-  '#f59e0b': 'orange',
-  '#f43f5e': 'red',
-  '#38bdf8': 'blue',
-}
 
 interface CanvasToolContextValue {
   activeTool: CanvasTool
@@ -52,7 +48,7 @@ export function CanvasToolProvider({
 
   // Sync default shape color when user changes it in App Settings
   useEffect(() => {
-    const mapped = SETTINGS_HEX_TO_COLOR_KEY[settings.defaultShapeColor]
+    const mapped = resolveSettingsColorKey(settings.defaultShapeColor)
     if (prevShapeColorRef.current === null) {
       prevShapeColorRef.current = settings.defaultShapeColor
       if (settings.defaultShapeColor !== '#7ecbd4' && mapped) {

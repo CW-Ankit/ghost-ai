@@ -2,9 +2,8 @@ import { clerkClient } from '@clerk/nextjs/server'
 import { NextResponse } from 'next/server'
 import { api } from '@/convex/_generated/api'
 import type { Id } from '@/convex/_generated/dataModel'
+import { isValidEmail, normalizeEmail } from '@/convex/lib/claims'
 import { getAuthenticatedConvex, handleApiError, parseJsonBody } from '@/lib/server/api-auth'
-
-const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
 export async function GET(
   _request: Request,
@@ -80,7 +79,7 @@ export async function POST(
   if (!bodyResult.ok) return bodyResult.response
 
   const { email } = bodyResult.data
-  if (typeof email !== 'string' || !EMAIL_PATTERN.test(email.trim())) {
+  if (typeof email !== 'string' || !isValidEmail(email)) {
     return NextResponse.json({ error: 'A valid email address is required' }, { status: 400 })
   }
 
@@ -88,7 +87,7 @@ export async function POST(
     const { projectId } = await params
     await authResult.ctx.convex.mutation(api.projects.addCollaborator, {
       projectId: projectId as Id<'projects'>,
-      email: email.trim().toLowerCase(),
+      email: normalizeEmail(email),
     })
 
     return NextResponse.json({ success: true }, { status: 201 })

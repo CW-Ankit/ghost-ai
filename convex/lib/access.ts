@@ -2,6 +2,12 @@ import { ConvexError } from 'convex/values'
 import type { UserIdentity } from 'convex/server'
 import type { Doc, Id, TableNames } from '../_generated/dataModel'
 import type { MutationCtx, QueryCtx } from '../_generated/server'
+import {
+  extractClerkOrgContext,
+  isValidEmail,
+  normalizeEmail,
+  type ClerkOrgContext,
+} from './claims'
 
 export type ProjectRole = 'owner' | 'editor' | 'viewer'
 
@@ -22,17 +28,9 @@ export interface ProjectAccessResult {
   isReadOnly: boolean
 }
 
-export interface OrgContext {
-  orgId: string | null
-  orgRole: string | null
-  isOrgAdmin: boolean
-}
+export type OrgContext = ClerkOrgContext
 
-const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
-
-function readNonEmptyString(value: unknown): string | null {
-  return typeof value === 'string' && value.trim().length > 0 ? value.trim() : null
-}
+export { normalizeEmail, isValidEmail }
 
 /**
  * Extracts optional Clerk organization claims from Convex UserIdentity.
@@ -43,26 +41,7 @@ export function extractOrgContext(identity: IdentityLike): OrgContext {
   if (!identity) {
     return { orgId: null, orgRole: null, isOrgAdmin: false }
   }
-
-  const claims = identity as unknown as Record<string, unknown>
-  const compactOrg =
-    claims.o && typeof claims.o === 'object' && !Array.isArray(claims.o)
-      ? (claims.o as Record<string, unknown>)
-      : null
-
-  const orgId =
-    readNonEmptyString(claims.org_id) ??
-    readNonEmptyString(claims.orgId) ??
-    readNonEmptyString(compactOrg?.id)
-
-  const orgRole =
-    readNonEmptyString(claims.org_role) ??
-    readNonEmptyString(claims.orgRole) ??
-    readNonEmptyString(compactOrg?.rol)
-
-  const isOrgAdmin = orgRole === 'org:admin' || orgRole === 'admin'
-
-  return { orgId, orgRole, isOrgAdmin }
+  return extractClerkOrgContext(identity as unknown as Record<string, unknown>)
 }
 
 /**
@@ -110,23 +89,7 @@ export function canManageProject(
   return isOwner
 }
 
-/**
- * Normalizes email addresses for consistent collaborator indexing and lookup.
- */
-export function normalizeEmail(email: string): string {
-  return email.trim().toLowerCase()
-}
-
-/**
- * Validates basic email syntax before persisting collaborator invitations.
- */
-export function isValidEmail(email: string): boolean {
-  return EMAIL_PATTERN.test(normalizeEmail(email))
-}
-
-/**
- * Ensures the request has a valid authenticated Clerk/Convex user identity.
- */
+/** Ensures the request has a valid authenticated Clerk/Convex user identity. */
 export async function requireIdentity(ctx: QueryCtx | MutationCtx): Promise<UserIdentity> {
   const identity = await ctx.auth.getUserIdentity()
   if (!identity) {

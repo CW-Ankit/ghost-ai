@@ -1,45 +1,57 @@
 import type { CSSProperties } from 'react'
 import { Node, Edge } from '@xyflow/react'
+import type {
+  BorderStyle,
+  EdgeArrowType,
+  EdgeLineStyle,
+  EdgeLineType,
+  EdgeRoundness,
+  FillStyle,
+  FontSize,
+  NodeColorKey,
+  NodeShape,
+  RoughnessLevel,
+  TextAlign,
+} from '@/convex/lib/canvasGraph'
 
-export const NODE_SHAPES = [
-  'rectangle',
-  'diamond',
-  'circle',
-  'pill',
-  'cylinder',
-  'hexagon',
-  'frame',
-  'text',
-  'freehand',
-] as const
+export {
+  NODE_SHAPES,
+  NODE_COLORS,
+  NODE_COLOR_KEYS,
+  SETTINGS_ACCENT_COLORS,
+  resolveSettingsColorKey,
+  DEFAULT_TOOL_STYLE,
+  FONT_SIZES,
+  TEXT_ALIGNS,
+  BORDER_STYLES,
+  FILL_STYLES,
+  EDGE_ROUNDNESS_VALUES,
+  EDGE_LINE_STYLES,
+  EDGE_LINE_TYPES,
+  EDGE_ARROW_TYPES,
+  ALIGNMENT_KINDS,
+  DISTRIBUTE_AXES,
+  LAYER_ORDER_ACTIONS,
+} from '@/convex/lib/canvasGraph'
 
-export type NodeShape = (typeof NODE_SHAPES)[number]
-
-export type NodeColor = {
-  fill: string
-  stroke: string
-  text: string
-}
-
-export const NODE_COLORS: Record<string, NodeColor> = {
-  default: { fill: '#171b22', stroke: '#4b5565', text: '#f0f2f6' },
-  blue: { fill: '#10233D', stroke: '#52A8FF', text: '#8ec8ff' },
-  purple: { fill: '#261735', stroke: '#BF7AF0', text: '#d8aff8' },
-  orange: { fill: '#2f1c07', stroke: '#FF990A', text: '#ffba52' },
-  red: { fill: '#35161a', stroke: '#FF6166', text: '#ff9498' },
-  pink: { fill: '#331626', stroke: '#F75F8F', text: '#fa94b4' },
-  green: { fill: '#0f2918', stroke: '#62C073', text: '#8fdba0' },
-  teal: { fill: '#072726', stroke: '#00c8d4', text: '#5ce6ef' },
-}
-
-export type NodeColorKey = keyof typeof NODE_COLORS
-
-export type FontSize = 'sm' | 'md' | 'lg'
-export type TextAlign = 'left' | 'center' | 'right'
-export type BorderStyle = 'solid' | 'dashed' | 'dotted' | 'none'
-export type FillStyle = 'solid' | 'hachure' | 'cross-hatch' | 'none'
-export type RoughnessLevel = 0 | 1 | 2
-export type EdgeRoundness = 'sharp' | 'round'
+export type {
+  NodeShape,
+  NodeColor,
+  NodeColorKey,
+  FontSize,
+  TextAlign,
+  BorderStyle,
+  FillStyle,
+  RoughnessLevel,
+  EdgeRoundness,
+  CanvasToolDefaults,
+  EdgeLineStyle,
+  EdgeLineType,
+  EdgeArrowType,
+  AlignmentKind,
+  DistributeAxis,
+  LayerOrderAction,
+} from '@/convex/lib/canvasGraph'
 
 // Declared as a type alias (not an interface) so it satisfies the
 // `Record<string, unknown>` constraint of @xyflow/react's Node generic.
@@ -67,30 +79,6 @@ export type CanvasNodeData = {
   diff?: 'added' | 'modified'
 }
 
-export interface CanvasToolDefaults {
-  color: NodeColorKey
-  fillStyle: FillStyle
-  borderStyle: BorderStyle
-  strokeWidth: number
-  roughness: RoughnessLevel
-  roundness: EdgeRoundness
-  fontSize: FontSize
-  textAlign: TextAlign
-  opacity: number
-}
-
-export const DEFAULT_TOOL_STYLE: CanvasToolDefaults = {
-  color: 'default',
-  fillStyle: 'solid',
-  borderStyle: 'solid',
-  strokeWidth: 2,
-  roughness: 1,
-  roundness: 'round',
-  fontSize: 'md',
-  textAlign: 'center',
-  opacity: 100,
-}
-
 export type CanvasNode = Node<CanvasNodeData>
 export type CanvasEdge = Edge
 
@@ -112,11 +100,6 @@ export const CANVAS_TOOLS = [
 ] as const
 
 export type CanvasTool = (typeof CANVAS_TOOLS)[number]
-
-// Edge style options
-export type EdgeLineStyle = 'solid' | 'dashed' | 'dotted'
-export type EdgeLineType = 'smooth' | 'straight' | 'bezier' | 'step'
-export type EdgeArrowType = 'arrow' | 'open' | 'dot' | 'none' | 'both'
 
 // Declared as a type alias (not an interface) so it satisfies the
 // `Record<string, unknown>` constraint of @xyflow/react's Edge generic.

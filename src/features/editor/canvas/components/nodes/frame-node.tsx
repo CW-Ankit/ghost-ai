@@ -13,8 +13,7 @@ import {
 import { cn } from '@/lib/utils'
 import { useEditorRoom } from '@/features/editor/context/editor-room-context'
 import { buildRoughShapePaths, hashNodeSeed } from '../../lib/rough-shape'
-import { consumeNodeAutoEdit } from '../../lib/canvas-helpers'
-import { subscribeEditNodeLabel } from '../../lib/canvas-commands'
+import { useNodeLabelEditing, useShiftKeyHeld } from '../../hooks/use-node-interaction'
 
 const LABEL_SIZE: Record<FontSize, string> = {
   sm: 'text-[11px]',
@@ -25,8 +24,6 @@ const LABEL_SIZE: Record<FontSize, string> = {
 function FrameNodeComponent({ id, data, selected, width, height }: NodeProps<CanvasNode>) {
   const { setNodes } = useReactFlow<CanvasNode>()
   const { isReadOnly } = useEditorRoom()
-  const [isEditing, setIsEditing] = useState(false)
-  const [shiftHeld, setShiftHeld] = useState(false)
   const [label, setLabel] = useState<string>(data.label || 'Frame')
   const inputRef = useRef<HTMLInputElement>(null)
 
@@ -39,6 +36,8 @@ function FrameNodeComponent({ id, data, selected, width, height }: NodeProps<Can
   const opacity = data.opacity !== undefined ? data.opacity : 100
   const locked = Boolean(data.locked)
   const seed = data.seed || hashNodeSeed(id)
+  const [isEditing, setIsEditing] = useNodeLabelEditing({ id, isReadOnly, locked })
+  const shiftHeld = useShiftKeyHeld(selected)
 
   const boxWidth = typeof width === 'number' && width > 0 ? width : 420
   const boxHeight = typeof height === 'number' && height > 0 ? height : 280
@@ -53,33 +52,6 @@ function FrameNodeComponent({ id, data, selected, width, height }: NodeProps<Can
       inputRef.current.select()
     }
   }, [isEditing])
-
-  useEffect(() => {
-    if (!isReadOnly && !locked && consumeNodeAutoEdit(id)) {
-      setIsEditing(true)
-    }
-  }, [id, isReadOnly, locked])
-
-  useEffect(() => {
-    if (isReadOnly || locked) return
-    return subscribeEditNodeLabel(id, () => setIsEditing(true))
-  }, [id, isReadOnly, locked])
-
-  useEffect(() => {
-    if (!selected) return
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Shift') setShiftHeld(true)
-    }
-    const onKeyUp = (e: KeyboardEvent) => {
-      if (e.key === 'Shift') setShiftHeld(false)
-    }
-    window.addEventListener('keydown', onKeyDown)
-    window.addEventListener('keyup', onKeyUp)
-    return () => {
-      window.removeEventListener('keydown', onKeyDown)
-      window.removeEventListener('keyup', onKeyUp)
-    }
-  }, [selected])
 
   const commitLabel = () => {
     setIsEditing(false)

@@ -1,7 +1,10 @@
 import { describe, it, expect } from 'vitest'
 import {
+  buildAiHistoryPayload,
   computeArchitectureDiffs,
+  enrichPromptWithAttachments,
   prepareGraphForAi,
+  resolveAiDefaults,
   shouldRefitViewportAfterAi,
 } from './ai-helpers'
 
@@ -154,5 +157,36 @@ describe('AI Architecture Diffs', () => {
         steps: [{ tool: 'auto_layout', status: 'done' }],
       })
     ).toBe(true)
+  })
+
+  it('normalizes decimal opacity against percentage opacity and resolves AI session defaults', () => {
+    const prev = [{ id: 'n1', data: { label: 'API', opacity: 50 } }]
+    const next = [{ id: 'n1', data: { label: 'API', opacity: 0.5 } }]
+    expect(computeArchitectureDiffs(prev, next)[0].data.diff).toBeNull()
+
+    expect(resolveAiDefaults({ aiModel: 'ministral-8b', aiDetailLevel: 'concise' })).toEqual({
+      modelKey: 'ministral-8b-latest',
+      modelName: 'Ministral 8B',
+      effort: 'Low',
+    })
+    expect(resolveAiDefaults()).toEqual({
+      modelKey: 'ministral-14b-latest',
+      modelName: 'Ministral 14B',
+      effort: 'Medium',
+    })
+
+    expect(enrichPromptWithAttachments('Design API', ['brief.md'], { 'brief.md': 'Use gRPC' })).toBe(
+      'Design API\n\nATTACHED CONTEXT:\n[brief.md]\nUse gRPC'
+    )
+    expect(
+      buildAiHistoryPayload([
+        { sender: 'user', content: 'hi' },
+        { sender: 'assistant', content: 'err', isError: true },
+        { sender: 'assistant', content: 'hello' },
+      ])
+    ).toEqual([
+      { role: 'user', content: 'hi' },
+      { role: 'assistant', content: 'hello' },
+    ])
   })
 })

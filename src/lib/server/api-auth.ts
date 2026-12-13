@@ -4,6 +4,7 @@ import { auth } from '@clerk/nextjs/server'
 import { get as getBlob, put as putBlob } from '@vercel/blob'
 import { ConvexHttpClient } from 'convex/browser'
 import { NextResponse } from 'next/server'
+import { extractClerkOrgContext } from '@/convex/lib/claims'
 
 export interface ClerkClaimsSummary {
   email: string | null
@@ -39,19 +40,12 @@ export function extractClerkClaims(
     return { email: null, orgId: null, orgRole: null, displayName: null, avatar: null }
   }
 
-  const compactOrg =
-    sessionClaims.o && typeof sessionClaims.o === 'object' && !Array.isArray(sessionClaims.o)
-      ? (sessionClaims.o as Record<string, unknown>)
-      : null
+  const orgCtx = extractClerkOrgContext(sessionClaims)
 
   return {
     email: readClaimString(sessionClaims, 'email'),
-    orgId:
-      readClaimString(sessionClaims, 'org_id', 'orgId') ??
-      readClaimString(compactOrg, 'id'),
-    orgRole:
-      readClaimString(sessionClaims, 'org_role', 'orgRole') ??
-      readClaimString(compactOrg, 'rol'),
+    orgId: orgCtx.orgId,
+    orgRole: orgCtx.orgRole,
     displayName: readClaimString(sessionClaims, 'full_name', 'fullName', 'name', 'username'),
     avatar: readClaimString(sessionClaims, 'image_url', 'picture', 'avatar_url'),
   }

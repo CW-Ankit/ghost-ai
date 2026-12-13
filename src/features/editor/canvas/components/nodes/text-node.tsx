@@ -5,8 +5,7 @@ import { NodeProps, NodeResizer, useReactFlow } from '@xyflow/react'
 import { cn } from '@/lib/utils'
 import { useEditorRoom } from '@/features/editor/context/editor-room-context'
 import { CanvasNode, FontSize, NODE_COLORS, TextAlign } from '@/lib/canvas/types'
-import { consumeNodeAutoEdit } from '../../lib/canvas-helpers'
-import { subscribeEditNodeLabel } from '../../lib/canvas-commands'
+import { useNodeLabelEditing } from '../../hooks/use-node-interaction'
 
 const FONT_SIZE_MAP: Record<FontSize, string> = {
   sm: 'text-sm',
@@ -23,7 +22,6 @@ const TEXT_ALIGN_MAP: Record<TextAlign, string> = {
 function TextNodeComponent({ id, data, selected }: NodeProps<CanvasNode>) {
   const { setNodes } = useReactFlow<CanvasNode>()
   const { isReadOnly } = useEditorRoom()
-  const [isEditing, setIsEditing] = useState(false)
   const [text, setText] = useState(data.label || '')
   const textareaRef = useRef<HTMLTextAreaElement>(null)
 
@@ -31,6 +29,7 @@ function TextNodeComponent({ id, data, selected }: NodeProps<CanvasNode>) {
   const textAlign: TextAlign = data.textAlign || 'center'
   const opacity = data.opacity !== undefined ? data.opacity : 100
   const locked = Boolean(data.locked)
+  const [isEditing, setIsEditing] = useNodeLabelEditing({ id, isReadOnly, locked })
   const paletteText =
     data.color && data.color !== 'default'
       ? NODE_COLORS[data.color]?.text
@@ -50,18 +49,6 @@ function TextNodeComponent({ id, data, selected }: NodeProps<CanvasNode>) {
       el.style.height = `${el.scrollHeight}px`
     }
   }, [isEditing])
-
-  // Auto-enter edit only once when this client just placed the node
-  useEffect(() => {
-    if (!isReadOnly && consumeNodeAutoEdit(id)) {
-      setIsEditing(true)
-    }
-  }, [id, isReadOnly])
-
-  useEffect(() => {
-    if (isReadOnly || locked) return
-    return subscribeEditNodeLabel(id, () => setIsEditing(true))
-  }, [id, isReadOnly, locked])
 
   const commitEdit = () => {
     setIsEditing(false)

@@ -2,7 +2,10 @@ import { describe, it, expect, vi } from 'vitest'
 import { DEFAULT_TOOL_STYLE, type CanvasEdge, type CanvasNode } from '@/lib/canvas/types'
 import { consumeNodeAutoEdit } from './canvas-helpers'
 import {
+  applyColorPatchToSelection,
+  applyStylePatchToSelection,
   buildStyledCanvasNode,
+  classifyCanvasSelection,
   deleteUnlockedSelection,
   dispatchCanvasShortcut,
   duplicateSelection,
@@ -201,5 +204,41 @@ describe('canvas-commands', () => {
     const typingDeps = createDeps({ isEditableTarget: () => true })
     expect(dispatchCanvasShortcut(fakeEvent('r'), typingDeps)).toBe(false)
     expect(typingDeps.setTool).not.toHaveBeenCalled()
+  })
+
+  it('protects locked nodes from inspector color/style edits while allowing unlock and classifying selections', () => {
+    const lockedNode: CanvasNode = {
+      id: 'l1',
+      type: 'canvasNode',
+      position: { x: 0, y: 0 },
+      selected: true,
+      data: { label: 'Locked', shape: 'rectangle', color: 'default', locked: true },
+    }
+    const unlockedNode: CanvasNode = {
+      id: 'u1',
+      type: 'textNode',
+      position: { x: 50, y: 50 },
+      selected: true,
+      data: { label: 'Note', shape: 'text', color: 'default' },
+    }
+
+    const colored = applyColorPatchToSelection([lockedNode, unlockedNode], 'blue')
+    expect(colored[0].data.color).toBe('default')
+    expect(colored[1].data.color).toBe('blue')
+    expect(colored[1].data.strokeColor).toBe('#8ec8ff')
+
+    const styled = applyStylePatchToSelection([lockedNode, unlockedNode], { opacity: 40 })
+    expect(styled[0].data.opacity).toBeUndefined()
+    expect(styled[1].data.opacity).toBe(40)
+
+    const unlocked = applyStylePatchToSelection([lockedNode, unlockedNode], { locked: false })
+    expect(unlocked[0].data.locked).toBe(false)
+
+    expect(classifyCanvasSelection([unlockedNode], 0, 'select')).toMatchObject({
+      isTextOnly: true,
+      showShapeControls: false,
+      showStrokeWidth: false,
+      showTextControls: true,
+    })
   })
 })

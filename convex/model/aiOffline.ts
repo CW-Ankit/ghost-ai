@@ -122,21 +122,25 @@ function buildOfflineArchitecture(
         : -1
 
       if (targetIndex >= 0) {
-        if (nodes[targetIndex].data?.locked) {
+        const targetNode = nodes[targetIndex]
+        const targetLabel = nodeLabel(targetNode) || targetNode.id
+        if (targetNode.data?.locked) {
           return {
             nodes,
             edges,
-            summary: `[Demo Mode] "${nodeLabel(nodes[targetIndex]) || nodes[targetIndex].id}" is locked and cannot be removed. Note: Configure MISTRAL_API_KEY in Convex ('npx convex env set MISTRAL_API_KEY <key>') for full LLM-driven generation.`,
+            summary: `[Demo Mode] "${targetLabel}" is locked and cannot be removed. Note: Configure MISTRAL_API_KEY in Convex ('npx convex env set MISTRAL_API_KEY <key>') for full LLM-driven generation.`,
           }
         }
-        const removedId = nodes[targetIndex].id
-        const removedLabel = nodeLabel(nodes[targetIndex]) || removedId
-        nodes.splice(targetIndex, 1)
-        const updatedEdges = edges.filter((e) => e.source !== removedId && e.target !== removedId)
+        const rem = executeCanvasToolCall(
+          { nodes, edges },
+          'remove_nodes',
+          { nodeIds: [targetNode.id], respectLocked: true },
+          0
+        )
         return {
-          nodes,
-          edges: updatedEdges,
-          summary: `[Demo Mode] Removed "${removedLabel}" from the architecture. Note: Configure MISTRAL_API_KEY in Convex ('npx convex env set MISTRAL_API_KEY <key>') for full LLM-driven generation.`,
+          nodes: rem.state.nodes,
+          edges: rem.state.edges,
+          summary: `[Demo Mode] Removed "${targetLabel}" from the architecture. Note: Configure MISTRAL_API_KEY in Convex ('npx convex env set MISTRAL_API_KEY <key>') for full LLM-driven generation.`,
         }
       }
 

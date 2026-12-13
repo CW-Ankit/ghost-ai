@@ -1,9 +1,15 @@
 import {
+  getDefaultNodeSize as resolveDefaultNodeSize,
+  resolvePaletteStrokeColor,
+  UI_DEFAULT_NODE_SIZES,
+} from '@/convex/lib/canvasGraph'
+import {
   CanvasEdge,
+  CanvasEdgeData,
   CanvasNode,
   CanvasTool,
   CanvasToolDefaults,
-  NODE_COLORS,
+  NodeColorKey,
   NodeShape,
 } from '@/lib/canvas/types'
 import {
@@ -62,10 +68,7 @@ export function subscribeEditEdgeLabel(edgeId: string, onEdit: () => void): () =
 }
 
 export function getDefaultNodeSize(shape: NodeShape): { width: number; height: number } {
-  if (shape === 'frame') return { width: 420, height: 280 }
-  if (shape === 'circle') return { width: 96, height: 96 }
-  if (shape === 'diamond') return { width: 132, height: 96 }
-  return { width: 160, height: 76 }
+  return resolveDefaultNodeSize(shape, UI_DEFAULT_NODE_SIZES)
 }
 
 /**
@@ -92,7 +95,6 @@ export function buildStyledCanvasNode(params: {
   const defaults = getDefaultNodeSize(shape)
   const width = size?.width ?? defaults.width
   const height = isText ? size?.height : (size?.height ?? defaults.height)
-  const palette = NODE_COLORS[toolDefaults.color] || NODE_COLORS.default
 
   if (isText) {
     return {
@@ -105,7 +107,7 @@ export function buildStyledCanvasNode(params: {
         label: label ?? '',
         shape: 'text',
         color: toolDefaults.color,
-        strokeColor: toolDefaults.color === 'default' ? 'var(--text-primary)' : palette.text,
+        strokeColor: resolvePaletteStrokeColor(toolDefaults.color, 'text'),
         fontSize: toolDefaults.fontSize,
         textAlign: toolDefaults.textAlign,
         opacity: toolDefaults.opacity,
@@ -458,4 +460,97 @@ export function dispatchCanvasShortcut(
   }
 
   return false
+}
+
+const BASIC_SHAPE_SET = new Set<string>([
+  'rectangle',
+  'diamond',
+  'circle',
+  'pill',
+  'cylinder',
+  'hexagon',
+])
+
+export interface CanvasSelectionClassification {
+  isFreehandOnly: boolean
+  isTextOnly: boolean
+  isFrameOnly: boolean
+  isBasicShapesSelection: boolean
+  showShapeControls: boolean
+  showStrokeWidth: boolean
+  showTextControls: boolean
+}
+
+/** Classifies the active selection / tool mode to drive contextual inspector controls. */
+export function classifyCanvasSelection(
+  selectedNodes: readonly CanvasNode[],
+  selectedEdgesCount: number,
+  activeTool: CanvasTool
+): CanvasSelectionClassification {
+  const onlyEdgesSelected = selectedNodes.length === 0 && selectedEdgesCount > 0
+  const isFreehandOnly =
+    (selectedNodes.length > 0 && selectedNodes.every((n) => n.data?.shape === 'freehand')) ||
+    (selectedNodes.length === 0 && activeTool === 'freehand')
+  const isTextOnly =
+    (selectedNodes.length > 0 && selectedNodes.every((n) => n.data?.shape === 'text')) ||
+    (selectedNodes.length === 0 && activeTool === 'text')
+  const isFrameOnly =
+    (selectedNodes.length > 0 && selectedNodes.every((n) => n.data?.shape === 'frame')) ||
+    (selectedNodes.length === 0 && activeTool === 'frame')
+  const isBasicShapesSelection =
+    selectedNodes.length > 0 &&
+    selectedNodes.every((n) => BASIC_SHAPE_SET.has(n.data?.shape || 'rectangle'))
+
+  return {
+    isFreehandOnly,
+    isTextOnly,
+    isFrameOnly,
+    isBasicShapesSelection,
+    showShapeControls: !onlyEdgesSelected && !isTextOnly && !isFreehandOnly,
+    showStrokeWidth: !onlyEdgesSelected && !isTextOnly,
+    showTextControls: !onlyEdgesSelected && !isFreehandOnly,
+  }
+}
+
+/** Applies a palette color key to unlocked selected nodes, keeping strokeColor in sync. */
+export function applyColorPatchToSelection(
+  nodes: readonly CanvasNode[],
+  colorKey: NodeColorKey
+): CanvasNode[] {
+  return nodes.map((n) => {
+    if (!n.selected || n.data?.locked) return n
+    const kind = n.data?.shape === 'text' ? 'text' : 'node'
+    return {
+      ...n,
+      data: {
+        ...n.data,
+        color: colorKey,
+        strokeColor: resolvePaletteStrokeColor(colorKey, kind),
+      },
+    }
+  })
+}
+
+/**
+ * Applies a partial data style patch to selected nodes.
+ * Protects locked nodes against accidental edits while allowing `locked` toggling itself.
+ */
+export function applyStylePatchToSelection(
+  nodes: readonly CanvasNode[],
+  patch: Partial<CanvasNode['data']>
+): CanvasNode[] {
+  const togglingLock = 'locked' in patch
+  return nodes.map((n) => {
+    if (!n.selected) return n
+    if (n.data?.locked && !togglingLock) return n
+    return { ...n, data: { ...n.data, ...patch } }
+  })
+}
+
+/** Applies a partial edge data patch to selected edges. */
+export function applyEdgePatchToSelection(
+  edges: readonly CanvasEdge[],
+  patch: Partial<CanvasEdgeData>
+): CanvasEdge[] {
+  return edges.map((e) => (e.selected ? { ...e, data: { ...(e.data || {}), ...patch } } : e))
 }

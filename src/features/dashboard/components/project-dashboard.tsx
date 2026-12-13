@@ -1,6 +1,6 @@
 'use client'
 
-import React, { useMemo, useRef, useState } from 'react'
+import React, { useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { Select } from '@base-ui/react/select'
@@ -13,14 +13,11 @@ import {
   Clock,
   Folder,
   Grid3X3,
-  LayoutTemplate,
   List,
   MoreVertical,
   Pencil,
   Pin,
   PinOff,
-  Plus,
-  Search,
   Trash2,
   Users,
 } from 'lucide-react'
@@ -29,7 +26,7 @@ import { editorButtonClass } from '@/components/ui/editor-button-styles'
 import { AnchoredPopup } from '@/components/ui/anchored-popup'
 import { GhostScrollArea } from '@/components/ui/ghost-scroll-area'
 import { Checkbox } from '@/components/ui/checkbox'
-import { cn } from '@/lib/utils'
+import { cn, formatRelativeTime } from '@/lib/utils'
 import { CanvasPreview } from './canvas-preview'
 import { useQuery } from 'convex/react'
 import { api } from '@/convex/_generated/api'
@@ -56,18 +53,6 @@ const SORT_ITEMS: Array<{ value: SortOption; label: string }> = [
   { value: 'name-asc', label: 'A–Z' },
   { value: 'name-desc', label: 'Z–A' },
 ] as const
-
-function formatRelativeTime(timestamp: number): string {
-  const diffMs = Date.now() - timestamp
-  const mins = Math.max(0, Math.floor(diffMs / 60000))
-  if (mins < 1) return 'Just now'
-  if (mins < 60) return `${mins}m ago`
-  const hours = Math.floor(mins / 60)
-  if (hours < 24) return `${hours}h ago`
-  const days = Math.floor(hours / 24)
-  if (days < 7) return `${days}d ago`
-  return new Date(timestamp).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })
-}
 
 function StatusBadge({ status }: { status: string }) {
   return (

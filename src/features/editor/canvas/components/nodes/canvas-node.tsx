@@ -17,8 +17,7 @@ import { cn } from '@/lib/utils'
 import { useEditorRoom } from '@/features/editor/context/editor-room-context'
 import { useCanvasTool } from '../../context/canvas-tool-context'
 import { buildRoughShapePaths, hashNodeSeed } from '../../lib/rough-shape'
-import { consumeNodeAutoEdit } from '../../lib/canvas-helpers'
-import { subscribeEditNodeLabel } from '../../lib/canvas-commands'
+import { useNodeLabelEditing, useShiftKeyHeld } from '../../hooks/use-node-interaction'
 
 const FONT_SIZE_MAP: Record<FontSize, string> = {
   sm: 'text-xs',
@@ -130,8 +129,6 @@ function CanvasNodeComponent({ id, data, selected, width, height }: NodeProps<Ca
   const { setNodes } = useReactFlow<CanvasNodeType>()
   const { isReadOnly } = useEditorRoom()
   const { activeTool } = useCanvasTool()
-  const [isEditing, setIsEditing] = useState(false)
-  const [shiftHeld, setShiftHeld] = useState(false)
   const [text, setText] = useState(data.label)
   const textareaRef = useRef<HTMLTextAreaElement>(null)
 
@@ -147,6 +144,8 @@ function CanvasNodeComponent({ id, data, selected, width, height }: NodeProps<Ca
   const strokeColor: string = data.strokeColor || color.stroke
   const opacity = data.opacity !== undefined ? data.opacity : 100
   const locked = Boolean(data.locked)
+  const [isEditing, setIsEditing] = useNodeLabelEditing({ id, isReadOnly, locked })
+  const shiftHeld = useShiftKeyHeld(selected)
 
   const boxWidth =
     typeof width === 'number' && width > 0 ? width : shape === 'circle' ? 96 : 160
@@ -163,33 +162,6 @@ function CanvasNodeComponent({ id, data, selected, width, height }: NodeProps<Ca
       textareaRef.current.select()
     }
   }, [isEditing])
-
-  useEffect(() => {
-    if (!isReadOnly && !locked && consumeNodeAutoEdit(id)) {
-      setIsEditing(true)
-    }
-  }, [id, isReadOnly, locked])
-
-  useEffect(() => {
-    if (isReadOnly || locked) return
-    return subscribeEditNodeLabel(id, () => setIsEditing(true))
-  }, [id, isReadOnly, locked])
-
-  useEffect(() => {
-    if (!selected) return
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Shift') setShiftHeld(true)
-    }
-    const onKeyUp = (e: KeyboardEvent) => {
-      if (e.key === 'Shift') setShiftHeld(false)
-    }
-    window.addEventListener('keydown', onKeyDown)
-    window.addEventListener('keyup', onKeyUp)
-    return () => {
-      window.removeEventListener('keydown', onKeyDown)
-      window.removeEventListener('keyup', onKeyUp)
-    }
-  }, [selected])
 
   const handleDoubleClick = (e: React.MouseEvent) => {
     if (isReadOnly || locked) return

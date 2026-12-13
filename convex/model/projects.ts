@@ -4,13 +4,14 @@ import type { Doc, Id } from '../_generated/dataModel'
 import type { MutationCtx, QueryCtx } from '../_generated/server'
 import {
   canManageProject,
+  cascadeDeleteProject,
   extractOrgContext,
   isValidEmail,
   type MinimalUserIdentity,
   normalizeEmail,
   resolveProjectAccess,
 } from '../lib/access'
-import { toCanvasSnapshot } from '../lib/canvasSnapshot'
+import { toCanvasSnapshot, type CanvasSnapshot } from '../lib/canvasSnapshot'
 
 const ACTIVE_PRESENCE_WINDOW_MS = 60 * 1000
 const PROJECT_LIST_CAP = 300
@@ -314,4 +315,119 @@ export async function resolveRoomProjectWithAccess(
       ? canManageProject(project, effectiveUser, verifiedContext?.userId)
       : false,
   }
+}
+
+export async function verifyProjectMemberAccess(ctx: QueryCtx, projectId: Id<'projects'>) {
+  const identity = await ctx.auth.getUserIdentity()
+  if (!identity) {
+    return { ok: false as const, error: 'Unauthenticated' }
+  }
+
+  const project = await ctx.db.get(projectId)
+  if (!project) {
+    return { ok: false as const, error: 'Project not found' }
+  }
+
+  const access = await resolveProjectAccess(ctx, project, identity)
+  if (!access || access.isReadOnly) {
+    return {
+      ok: false as const,
+      error: 'Unauthorized: You do not have edit permission for this project',
+    }
+  }
+
+  return {
+    ok: true as const,
+    role: access.role,
+    userId: identity.tokenIdentifier,
+  }
+}
+
+export async function renameProjectRecord(
+  ctx: MutationCtx,
+  projectId: Id<'projects'>,
+  name: string
+) {
+  const trimmed = name.trim()
+  if (!trimmed) {
+    throw new ConvexError('Project name cannot be empty')
+  }
+  await ctx.db.patch(projectId, { name: trimmed, updatedAt: Date.now() })
+  return true
+}
+
+export async function bulkApplyProjectAction(
+  ctx: MutationCtx,
+  identity: UserIdentity,
+  projectIds: readonly Id<'projects'>[],
+  onAuthorized: (projectId: Id<'projects'>) => Promise<void>
+): Promise<{ processed: number; skipped: number }> {
+  let processed = 0
+  let skipped = 0
+  for (const projectId of projectIds) {
+    const project = await ctx.db.get(projectId)
+    if (project && canManageProject(project, identity)) {
+      await onAuthorized(projectId)
+      processed += 1
+    } else {
+      skipped += 1
+    }
+  }
+  return { processed, skipped }
+}
+
+export async function bulkUpdateProjectsStatus(
+  ctx: MutationCtx,
+  identity: UserIdentity,
+  projectIds: readonly Id<'projects'>[],
+  status: 'DRAFT' | 'ARCHIVED' | 'REVIEW'
+) {
+  return bulkApplyProjectAction(ctx, identity, projectIds, async (projectId) => {
+    await ctx.db.patch(projectId, { status, updatedAt: Date.now() })
+  })
+}
+
+export async function bulkDeleteProjects(
+  ctx: MutationCtx,
+  identity: UserIdentity,
+  projectIds: readonly Id<'projects'>[]
+) {
+  return bulkApplyProjectAction(ctx, identity, projectIds, async (projectId) => {
+    await cascadeDeleteProject(ctx, projectId)
+  })
+}
+
+export async function updateProjectTagsRecord(
+  ctx: MutationCtx,
+  projectId: Id<'projects'>,
+  tags: readonly string[]
+) {
+  const sanitizedTags = Array.from(
+    new Set(tags.map((t) => t.trim()).filter((t) => t.length > 0))
+  )
+  await ctx.db.patch(projectId, { tags: sanitizedTags, updatedAt: Date.now() })
+  return true
+}
+
+export async function saveProjectCanvasRecord(
+  ctx: MutationCtx,
+  identity: UserIdentity,
+  project: Doc<'projects'>,
+  args: {
+    canvasJsonPath: string
+    nodeCount?: number
+    edgeCount?: number
+    snapshot?: CanvasSnapshot
+  }
+) {
+  await ctx.db.patch(project._id, {
+    canvasJsonPath: args.canvasJsonPath,
+    nodeCount: args.nodeCount ?? project.nodeCount,
+    edgeCount: args.edgeCount ?? project.edgeCount,
+    canvasSnapshot: args.snapshot ?? project.canvasSnapshot,
+    lastContributorId: identity.tokenIdentifier,
+    updatedAt: Date.now(),
+  })
+
+  return { success: true, canvasJsonPath: args.canvasJsonPath }
 }
