@@ -391,3 +391,14 @@ This document serves as the project's engineering memory, recording mistakes, bu
 - **Mistake**: Assuming array reordering in `setNodes` updates visual layer order across Liveblocks collaborators, or that filtering arrays in `setNodes`/`setEdges` deletes items from Liveblocks storage.
 - **Symptom**: `reorderNodesLayer` had no persistent effect across collaborators because `useLiveblocksFlow` stores nodes in an unordered `LiveMap` (`Object.values(nodesMap)`), and `applyNodeChanges`/`applyEdgeChanges` explicitly ignore `change.type === 'remove'` (deletions only execute via `onDelete` / `deleteElements`).
 - **Solution**: Persist layer order on `node.zIndex` (keeping `frame` nodes in a negative tier below foreground nodes), always delete via React Flow's `deleteElements(...)`, and update reconnected edges in place via `setEdges` preserving the edge `id` (`replace` reconciliation) rather than replacing IDs.
+
+### 16.8 AI Tool Opacity Scale Mismatch & Liveblocks Edge `markerEnd` Clearing
+
+- **Mistake**: `normalizeNode` in `convex/model/aiTools.ts` clamped `opacity` to `[0.1, 1]` while `CanvasNode`, `FrameNode`, and `TextNode` divide `data.opacity` by `100`, and `reconcileLiveEdge` in `src/features/editor/lib/room-flow-storage.ts` skipped updating `markerEnd` when its value became `undefined`.
+- **Symptom**: Any AI-generated node with an explicit `opacity` rendered near-invisible (`0.01`), and updating an edge's `arrowType` to `'none'` left stale `markerEnd` arrowheads in Liveblocks storage.
+- **Solution**: Normalized AI `opacity` to `[10, 100]` (auto-scaling unit decimals `0 < v <= 1` to percentages) and updated `reconcileLiveEdge` to explicitly `existing.delete('markerEnd')` when transitioning from a defined `markerEnd` to `undefined`.
+
+### 16.9 Palette `strokeColor` Precedence & Top-Level `width`/`height` in React Flow Reconciliation
+
+- **Mistake**: `PropertiesPanel.patchColor()` persists both `data.color` and `data.strokeColor` on nodes, and React Flow v12 passes top-level `node.width`/`node.height` (or `measured`) into custom nodes ahead of `node.style.width`. When `update_nodes` in `aiTools.ts` only changed `data.color` and `style.width` without updating `data.strokeColor` or top-level `width`/`height` (and `prepareGraphForAi` stripped `width`/`height`), AI color/resize edits were masked on user-edited nodes.
+- **Solution**: Synced `strokeColor` in `update_nodes` whenever a palette `color` changes without an explicit `strokeColor`, preserved `width`/`height` across `prepareGraphForAi` and `update_nodes`, and normalized implicit default style fields in `computeArchitectureDiffs` so unchanged manual nodes are not falsely flagged as `modified`.
