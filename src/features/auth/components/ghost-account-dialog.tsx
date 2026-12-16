@@ -1,44 +1,40 @@
 'use client'
 
 import React, { useEffect, useId, useRef, useState } from 'react'
+import { useRouter } from 'next/navigation'
 import { useClerk, useSession, useUser } from '@clerk/nextjs'
 import {
   AlertTriangle,
-  Bot,
   CheckCircle2,
-  Download,
   Eye,
   EyeOff,
   KeyRound,
   Laptop,
   Loader2,
   Mail,
-  Palette,
   Plus,
-  RotateCcw,
   Shield,
   ShieldCheck,
-  Sliders,
   Smartphone,
   Trash2,
   Upload,
   User as UserIcon,
-  Volume2,
-  VolumeX,
 } from 'lucide-react'
-import { Dialog, DialogContent } from '@/components/ui/dialog'
+import { toast } from 'sonner'
 import { EditorButton } from '@/components/ui/editor-button'
-import { GhostScrollArea } from '@/components/ui/ghost-scroll-area'
+import { cn, formatRelativeTime } from '@/lib/utils'
 import {
   extractClerkError,
   GhostAvatar,
   ghostAuthInputClass,
   OAuthProviderIcon,
 } from './ghost-clerk-shared'
-import { cn, formatRelativeTime } from '@/lib/utils'
-import { SETTINGS_ACCENT_COLORS } from '@/lib/canvas/types'
-import { toast } from 'sonner'
-import { useAppSettings, GridStyle, ExportScale } from '@/hooks/use-app-settings'
+import {
+  SettingsGroup,
+  SettingsModalShell,
+  type SettingsNavItem,
+  SettingsSectionHeader,
+} from './settings-shell'
 
 interface SessionActivityItem {
   id: string
@@ -56,13 +52,21 @@ interface SessionActivityItem {
   revoke: () => Promise<unknown>
 }
 
-export type SettingsTabId =
-  'profile' | 'security' | 'sessions' | 'canvas' | 'ai' | 'export' | 'preferences'
+export type AccountTabId = 'profile' | 'security'
 
 export interface GhostAccountDialogProps {
   open: boolean
   onOpenChange: (open: boolean) => void
-  initialTab?: SettingsTabId
+  initialTab?: AccountTabId | 'sessions'
+}
+
+const ACCOUNT_NAV_ITEMS: ReadonlyArray<SettingsNavItem<AccountTabId>> = [
+  { id: 'profile', label: 'Profile & sign-in', icon: UserIcon },
+  { id: 'security', label: 'Security & devices', icon: Shield },
+]
+
+function normalizeAccountTab(tab: AccountTabId | 'sessions'): AccountTabId {
+  return tab === 'sessions' ? 'security' : tab
 }
 
 export function GhostAccountDialog({
@@ -70,23 +74,20 @@ export function GhostAccountDialog({
   onOpenChange,
   initialTab = 'profile',
 }: GhostAccountDialogProps) {
+  const router = useRouter()
   const { user, isLoaded } = useUser()
   const { session: activeSession } = useSession()
   const clerk = useClerk()
-  const { settings, updateSetting, resetSettings, clearLocalCache } = useAppSettings()
 
-  // Map legacy 'sessions' tab to 'security'
-  const effectiveInitialTab: SettingsTabId = initialTab === 'sessions' ? 'security' : initialTab
+  const [activeTab, setActiveTab] = useState<AccountTabId>(() => normalizeAccountTab(initialTab))
 
-  const [activeTab, setActiveTab] = useState<SettingsTabId>(effectiveInitialTab)
-
-  // Profile Form state
+  // Profile form state
   const [firstName, setFirstName] = useState('')
   const [lastName, setLastName] = useState('')
   const [savingProfile, setSavingProfile] = useState(false)
   const [updatingAvatar, setUpdatingAvatar] = useState(false)
 
-  // Password state
+  // Password form state
   const [currentPassword, setCurrentPassword] = useState('')
   const [newPassword, setNewPassword] = useState('')
   const [showCurrentPw, setShowCurrentPw] = useState(false)
@@ -99,7 +100,7 @@ export function GhostAccountDialog({
   const [loadingSessions, setLoadingSessions] = useState(false)
   const [revokingId, setRevokingId] = useState<string | null>(null)
 
-  // Delete account confirmation
+  // Delete confirmation
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false)
   const [deletingAccount, setDeletingAccount] = useState(false)
 
@@ -108,13 +109,15 @@ export function GhostAccountDialog({
   const lastNameId = useId()
   const currentPwId = useId()
   const newPwId = useId()
+  const signOutOthersId = useId()
 
   useEffect(() => {
     if (!open || !user) return
     const frame = requestAnimationFrame(() => {
-      setActiveTab(initialTab === 'sessions' ? 'security' : initialTab)
+      setActiveTab(normalizeAccountTab(initialTab))
       setFirstName(user.firstName || '')
       setLastName(user.lastName || '')
+      setShowDeleteConfirm(false)
     })
     return () => cancelAnimationFrame(frame)
   }, [open, initialTab, user])
@@ -128,7 +131,7 @@ export function GhostAccountDialog({
         const list = await user.getSessions()
         if (active) setSessions(list as SessionActivityItem[])
       } catch {
-        if (active) toast.error('Could not load active sessions')
+        if (active) toast.error('Could not load active devices')
       } finally {
         if (active) setLoadingSessions(false)
       }
@@ -144,11 +147,19 @@ export function GhostAccountDialog({
 
   if (!isLoaded || !user) return null
 
-  const displayName = user.fullName || user.username || 'Ghost Builder'
+  const displayName = user.fullName || user.username || 'Account'
   const primaryEmail = user.primaryEmailAddress?.emailAddress || 'No primary email'
+  const isProfileDirty =
+    firstName.trim() !== (user.firstName || '') || lastName.trim() !== (user.lastName || '')
+
+  const handleOpenClerkProfile = () => {
+    onOpenChange(false)
+    clerk.openUserProfile()
+  }
 
   const handleSaveProfile = async (e: React.FormEvent) => {
     e.preventDefault()
+    if (!isProfileDirty) return
     setSavingProfile(true)
     try {
       await user.update({
@@ -217,7 +228,7 @@ export function GhostAccountDialog({
     try {
       await target.revoke()
       setSessions((prev) => prev.filter((s) => s.id !== sessionId))
-      toast.success('Device session signed out')
+      toast.success('Device signed out')
     } catch (err) {
       toast.error(extractClerkError(err, 'Could not sign out device'))
     } finally {
@@ -231,7 +242,7 @@ export function GhostAccountDialog({
       await user.delete()
       toast.success('Account deleted')
       onOpenChange(false)
-      window.location.href = '/'
+      router.replace('/')
     } catch (err) {
       toast.error(extractClerkError(err, 'Could not delete account'))
     } finally {
@@ -239,1244 +250,487 @@ export function GhostAccountDialog({
     }
   }
 
-  const navItems = [
-    { id: 'profile' as const, label: 'Profile', icon: UserIcon },
-    { id: 'security' as const, label: 'Security', icon: Shield },
-    { id: 'canvas' as const, label: 'Canvas', icon: Palette },
-    { id: 'ai' as const, label: 'AI Architect', icon: Bot },
-    { id: 'export' as const, label: 'Exports', icon: Download },
-    { id: 'preferences' as const, label: 'Interface & audio', icon: Sliders },
-  ]
-
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent
-        showCloseButton
-        className="w-[calc(100vw-1.5rem)] sm:max-w-[960px] h-[min(88vh,760px)] p-0 gap-0 overflow-hidden bg-bg-base border border-border-default shadow-2xl"
-      >
-        <div className="flex h-full w-full flex-col overflow-hidden sm:flex-row">
-          {/* Left Navigation Sidebar */}
-          <aside className="flex shrink-0 flex-col justify-between border-b border-border-default bg-bg-surface p-3 sm:w-52 sm:border-b-0 sm:border-r sm:p-4">
-            <div className="space-y-3 sm:space-y-6">
-              {/* Account Branding / Summary */}
-              <div>
-                <div className="text-[10px] font-medium uppercase tracking-[0.18em] text-text-muted">Ghost AI</div>
-                <h2 className="text-lg font-semibold text-text-primary tracking-tight mt-1">Settings</h2>
-                <p className="text-xs text-text-muted mt-1">Shape your workspace</p>
+    <SettingsModalShell
+      open={open}
+      onOpenChange={onOpenChange}
+      title="Account"
+      subtitle="Identity, sign-in & security"
+      navLabel="Account settings"
+      navItems={ACCOUNT_NAV_ITEMS}
+      activeTab={activeTab}
+      onSelectTab={setActiveTab}
+      maxWidthClassName="sm:max-w-[780px]"
+      sidebarFooter={
+        <div className="flex items-center gap-2.5">
+          <GhostAvatar
+            imageUrl={user.imageUrl}
+            hasImage={user.hasImage}
+            name={displayName}
+            size="xs"
+            shape="circle"
+          />
+          <div className="min-w-0 flex-1">
+            <div className="truncate text-xs font-medium text-text-primary">{displayName}</div>
+            <div className="truncate text-[10px] text-text-muted">{primaryEmail}</div>
+          </div>
+        </div>
+      }
+    >
+      {activeTab === 'profile' && (
+        <>
+          <SettingsSectionHeader
+            title="Profile & sign-in"
+            description="Manage your name, photo, email addresses, and linked providers."
+          />
+
+          <SettingsGroup title="Identity">
+            <div className="flex items-center justify-between gap-4 p-4">
+              <div className="flex items-center gap-3.5 min-w-0">
+                <GhostAvatar
+                  imageUrl={user.imageUrl}
+                  hasImage={user.hasImage}
+                  name={displayName}
+                  size="lg"
+                  shape="circle"
+                  className="ring-2 ring-accent-primary/30"
+                />
+                <div className="min-w-0">
+                  <div className="text-xs font-medium text-text-primary">Avatar</div>
+                  <div className="text-[11px] text-text-muted">
+                    Visible on collaborative cursors and comments.
+                  </div>
+                </div>
               </div>
 
-              {/* Vertical Navigation Tabs */}
-              <nav role="tablist" aria-label="Settings categories" className="flex gap-1.5 overflow-x-auto sm:flex-col sm:gap-1.5">
-                {navItems.map((item) => {
-                  const Icon = item.icon
-                  const isActive = activeTab === item.id
-                  return (
-                    <button
-                      key={item.id}
-                      type="button"
-                      role="tab"
-                      aria-selected={isActive}
-                      onClick={() => setActiveTab(item.id)}
-                      className={cn(
-                        'flex shrink-0 items-center gap-2 rounded-xl px-3 py-2.5 text-left text-xs font-medium transition-colors cursor-pointer sm:w-full sm:gap-3',
-                        isActive
-                          ? 'bg-accent-primary-dim text-accent-primary'
-                          : 'text-text-muted hover:text-text-primary hover:bg-bg-elevated'
-                      )}
-                    >
-                      <Icon
-                        className={cn(
-                          'h-4 w-4 shrink-0',
-                          isActive ? 'text-accent-primary' : 'text-text-muted'
-                        )}
-                      />
-                      <span className="truncate">{item.label}</span>
-                    </button>
-                  )
-                })}
-              </nav>
+              <div className="flex shrink-0 items-center gap-2">
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  accept="image/*"
+                  onChange={handleAvatarChange}
+                  className="hidden"
+                />
+                <EditorButton
+                  type="button"
+                  tone="socket"
+                  size="xs"
+                  disabled={updatingAvatar}
+                  onClick={() => fileInputRef.current?.click()}
+                >
+                  {updatingAvatar ? (
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  ) : (
+                    <Upload className="h-3.5 w-3.5" />
+                  )}
+                  <span>Upload</span>
+                </EditorButton>
+                {user.hasImage && (
+                  <EditorButton
+                    type="button"
+                    tone="ghost3d"
+                    size="icon-sm"
+                    disabled={updatingAvatar}
+                    aria-label="Remove profile photo"
+                    title="Remove photo"
+                    onClick={handleRemoveAvatar}
+                    className="text-text-muted hover:text-state-error"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                  </EditorButton>
+                )}
+              </div>
             </div>
 
-            {/* Current Signed-In Identity footer */}
-            <div className="hidden pt-4 border-t border-border-default sm:flex sm:items-center sm:gap-2.5">
-              <GhostAvatar
-                imageUrl={user.imageUrl}
-                hasImage={user.hasImage}
-                name={displayName}
+            <form onSubmit={handleSaveProfile} className="space-y-4 p-4">
+              <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
+                <div className="space-y-1.5">
+                  <label htmlFor={firstNameId} className="text-xs font-medium text-text-secondary">
+                    First name
+                  </label>
+                  <input
+                    id={firstNameId}
+                    type="text"
+                    autoComplete="given-name"
+                    value={firstName}
+                    onChange={(e) => setFirstName(e.target.value)}
+                    placeholder="First name"
+                    className={ghostAuthInputClass}
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <label htmlFor={lastNameId} className="text-xs font-medium text-text-secondary">
+                    Last name
+                  </label>
+                  <input
+                    id={lastNameId}
+                    type="text"
+                    autoComplete="family-name"
+                    value={lastName}
+                    onChange={(e) => setLastName(e.target.value)}
+                    placeholder="Last name"
+                    className={ghostAuthInputClass}
+                  />
+                </div>
+              </div>
+              <div className="flex justify-end">
+                <EditorButton
+                  type="submit"
+                  tone="primary"
+                  size="sm"
+                  disabled={savingProfile || !isProfileDirty}
+                >
+                  {savingProfile && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+                  <span>Save name</span>
+                </EditorButton>
+              </div>
+            </form>
+
+            <div className="flex items-center justify-between gap-4 p-4">
+              <div className="min-w-0">
+                <div className="text-xs font-medium text-text-primary">Username</div>
+                <div className="mt-0.5 truncate font-mono text-[11px] text-text-muted">
+                  {user.username ? `@${user.username}` : 'Not set'}
+                </div>
+              </div>
+              <EditorButton
+                type="button"
+                tone="socket"
                 size="xs"
-                shape="circle"
-              />
-              <div className="min-w-0 flex-1">
-                <div className="text-xs font-medium text-text-primary truncate">
-                  {displayName}
-                </div>
-                <div className="text-[10px] text-text-muted truncate">{primaryEmail}</div>
-              </div>
+                onClick={handleOpenClerkProfile}
+              >
+                <span>Edit</span>
+              </EditorButton>
             </div>
-          </aside>
+          </SettingsGroup>
 
-          {/* Right Main Content Pane */}
-          <main className="min-h-0 min-w-0 flex-1 overflow-hidden">
-            <GhostScrollArea
-              orientation="vertical"
-              className="h-full"
-              viewportClassName="px-4 py-5 sm:px-7 sm:py-6"
-            >
-              <div className="space-y-6">
-            {/* 1. PROFILE TAB */}
-            {activeTab === 'profile' && (
-              <div className="space-y-6 animate-in fade-in duration-150">
-                <div>
-                  <h3 className="text-base font-semibold text-text-primary">Profile Details</h3>
-                  <p className="text-xs text-text-muted mt-0.5">
-                    Manage your profile and linked accounts.
-                  </p>
+          <SettingsGroup
+            title="Email addresses"
+            action={
+              <button
+                type="button"
+                onClick={handleOpenClerkProfile}
+                className="inline-flex items-center gap-1 text-xs font-medium text-accent-primary hover:underline cursor-pointer"
+              >
+                <Plus className="h-3 w-3" />
+                <span>Add email</span>
+              </button>
+            }
+          >
+            {user.emailAddresses.map((email) => {
+              const isPrimary = email.id === user.primaryEmailAddressId
+              const isVerified = email.verification?.status === 'verified'
+              return (
+                <div
+                  key={email.id}
+                  className="flex items-center justify-between gap-3 px-4 py-3 text-xs"
+                >
+                  <div className="flex min-w-0 items-center gap-2.5">
+                    <Mail className="h-3.5 w-3.5 shrink-0 text-text-muted" />
+                    <span className="truncate text-text-primary">{email.emailAddress}</span>
+                  </div>
+                  <div className="flex shrink-0 items-center gap-1.5">
+                    {isVerified && (
+                      <span className="inline-flex items-center gap-1 rounded-md bg-state-success/15 px-1.5 py-0.5 text-[10px] font-medium text-state-success">
+                        <CheckCircle2 className="h-3 w-3" />
+                        Verified
+                      </span>
+                    )}
+                    {isPrimary && (
+                      <span className="rounded-md bg-accent-primary-dim px-1.5 py-0.5 text-[10px] font-medium text-accent-primary">
+                        Primary
+                      </span>
+                    )}
+                  </div>
                 </div>
+              )
+            })}
+          </SettingsGroup>
 
-                {/* Profile Photo */}
-                <div className="flex items-center justify-between gap-4 rounded-2xl bg-white/[0.025] border border-white/[0.06] p-4">
-                  <div className="flex items-center gap-3.5">
-                    <GhostAvatar
-                      imageUrl={user.imageUrl}
-                      hasImage={user.hasImage}
-                      name={displayName}
-                      size="lg"
-                      shape="circle"
-                      className="ring-2 ring-accent-primary/30"
+          <SettingsGroup
+            title="Connected accounts"
+            action={
+              <button
+                type="button"
+                onClick={handleOpenClerkProfile}
+                className="inline-flex items-center gap-1 text-xs font-medium text-accent-primary hover:underline cursor-pointer"
+              >
+                <Plus className="h-3 w-3" />
+                <span>Connect</span>
+              </button>
+            }
+          >
+            {user.externalAccounts.length === 0 ? (
+              <div className="px-4 py-3 text-xs text-text-muted">No social logins connected.</div>
+            ) : (
+              user.externalAccounts.map((acc) => (
+                <div
+                  key={acc.id}
+                  className="flex items-center justify-between gap-3 px-4 py-3 text-xs"
+                >
+                  <div className="flex min-w-0 items-center gap-2.5">
+                    <OAuthProviderIcon strategy={`oauth_${acc.provider}`} />
+                    <span className="font-medium capitalize text-text-primary">{acc.provider}</span>
+                    <span className="truncate text-text-muted">
+                      {acc.emailAddress || acc.username || 'Linked'}
+                    </span>
+                  </div>
+                  <span className="rounded-md bg-bg-elevated px-1.5 py-0.5 text-[10px] font-medium text-text-secondary">
+                    Connected
+                  </span>
+                </div>
+              ))
+            )}
+          </SettingsGroup>
+        </>
+      )}
+
+      {activeTab === 'security' && (
+        <>
+          <SettingsSectionHeader
+            title="Security & devices"
+            description="Update your password, multi-factor methods, and active sessions."
+          />
+
+          <SettingsGroup title="Password & 2FA">
+            <form onSubmit={handleUpdatePassword} className="space-y-4 p-4">
+              <div className="flex items-center gap-2 text-xs font-medium text-text-primary">
+                <KeyRound className="h-4 w-4 text-accent-primary" />
+                <span>{user.passwordEnabled ? 'Change password' : 'Set password'}</span>
+              </div>
+
+              {user.passwordEnabled && (
+                <div className="space-y-1.5">
+                  <label htmlFor={currentPwId} className="text-xs font-medium text-text-secondary">
+                    Current password
+                  </label>
+                  <div className="relative">
+                    <input
+                      id={currentPwId}
+                      type={showCurrentPw ? 'text' : 'password'}
+                      autoComplete="current-password"
+                      required
+                      value={currentPassword}
+                      onChange={(e) => setCurrentPassword(e.target.value)}
+                      className={cn(ghostAuthInputClass, 'pr-10')}
+                      placeholder="Current password"
                     />
-                    <div>
-                      <div className="text-xs font-medium text-text-primary">Profile Photo</div>
-                      <div className="text-[11px] text-text-muted">
-                        Shown on collaborators&apos; cursors
+                    <button
+                      type="button"
+                      onClick={() => setShowCurrentPw((v) => !v)}
+                      aria-label={showCurrentPw ? 'Hide password' : 'Show password'}
+                      className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-text-muted hover:text-text-primary cursor-pointer"
+                    >
+                      {showCurrentPw ? (
+                        <EyeOff className="h-4 w-4" />
+                      ) : (
+                        <Eye className="h-4 w-4" />
+                      )}
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              <div className="space-y-1.5">
+                <label htmlFor={newPwId} className="text-xs font-medium text-text-secondary">
+                  New password
+                </label>
+                <div className="relative">
+                  <input
+                    id={newPwId}
+                    type={showNewPw ? 'text' : 'password'}
+                    autoComplete="new-password"
+                    required
+                    value={newPassword}
+                    onChange={(e) => setNewPassword(e.target.value)}
+                    className={cn(ghostAuthInputClass, 'pr-10')}
+                    placeholder="New password"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowNewPw((v) => !v)}
+                    aria-label={showNewPw ? 'Hide password' : 'Show password'}
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-text-muted hover:text-text-primary cursor-pointer"
+                  >
+                    {showNewPw ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                  </button>
+                </div>
+              </div>
+
+              <div className="flex flex-col gap-3 pt-1 sm:flex-row sm:items-center sm:justify-between">
+                <label
+                  htmlFor={signOutOthersId}
+                  className="flex cursor-pointer items-center gap-2 text-xs text-text-secondary"
+                >
+                  <input
+                    id={signOutOthersId}
+                    type="checkbox"
+                    checked={signOutOthers}
+                    onChange={(e) => setSignOutOthers(e.target.checked)}
+                    className="rounded border-border-subtle bg-bg-base accent-accent-primary"
+                  />
+                  <span>Sign out other devices</span>
+                </label>
+
+                <EditorButton
+                  type="submit"
+                  tone="primary"
+                  size="sm"
+                  disabled={savingPassword || !newPassword.trim()}
+                >
+                  {savingPassword && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+                  <span>Update password</span>
+                </EditorButton>
+              </div>
+            </form>
+
+            <div className="flex items-center justify-between gap-4 p-4">
+              <div className="flex items-center gap-3 min-w-0">
+                <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-accent-primary-dim text-accent-primary">
+                  <ShieldCheck className="h-4 w-4" />
+                </div>
+                <div className="min-w-0">
+                  <div className="text-xs font-medium text-text-primary">
+                    Two-factor &amp; passkeys
+                  </div>
+                  <div className="mt-0.5 text-[11px] text-text-muted">
+                    Authenticator apps, backup codes, and biometric passkeys.
+                  </div>
+                </div>
+              </div>
+              <EditorButton
+                type="button"
+                tone="socket"
+                size="xs"
+                onClick={handleOpenClerkProfile}
+              >
+                <span>Manage</span>
+              </EditorButton>
+            </div>
+          </SettingsGroup>
+
+          <SettingsGroup title="Active sessions">
+            {loadingSessions ? (
+              <div className="flex items-center justify-center gap-2 py-8 text-xs text-text-muted">
+                <Loader2 className="h-4 w-4 animate-spin text-accent-primary" />
+                <span>Loading devices...</span>
+              </div>
+            ) : sessions.length === 0 ? (
+              <div className="p-4 text-center text-xs text-text-muted">
+                No active sessions found.
+              </div>
+            ) : (
+              sessions.map((s) => {
+                const isCurrent = s.id === activeSession?.id
+                const activity = s.latestActivity
+                const DeviceIcon = activity?.isMobile ? Smartphone : Laptop
+                const deviceLabel =
+                  [activity?.browserName, activity?.deviceType].filter(Boolean).join(' on ') ||
+                  'Web session'
+                const locationLabel = [activity?.city, activity?.country, activity?.ipAddress]
+                  .filter(Boolean)
+                  .join(' · ')
+
+                return (
+                  <div key={s.id} className="flex items-center justify-between gap-3 px-4 py-3">
+                    <div className="flex min-w-0 items-center gap-3">
+                      <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-bg-elevated text-accent-primary">
+                        <DeviceIcon className="h-4 w-4" />
+                      </div>
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-2">
+                          <span className="truncate text-xs font-medium text-text-primary">
+                            {deviceLabel}
+                          </span>
+                          {isCurrent && (
+                            <span className="rounded-md bg-accent-primary-dim px-1.5 py-0.5 text-[10px] font-medium text-accent-primary">
+                              Current
+                            </span>
+                          )}
+                        </div>
+                        <div className="truncate text-[11px] text-text-muted">
+                          {locationLabel ? `${locationLabel} · ` : ''}
+                          {formatRelativeTime(s.lastActiveAt, {
+                            justNowLabel: 'Active now',
+                            alwaysShortDays: true,
+                          })}
+                        </div>
                       </div>
                     </div>
-                  </div>
-                  <div className="flex items-center gap-2 shrink-0">
-                    <input
-                      ref={fileInputRef}
-                      type="file"
-                      accept="image/*"
-                      onChange={handleAvatarChange}
-                      className="hidden"
-                    />
-                    <EditorButton
-                      type="button"
-                      tone="socket"
-                      size="xs"
-                      disabled={updatingAvatar}
-                      onClick={() => fileInputRef.current?.click()}
-                    >
-                      {updatingAvatar ? (
-                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                      ) : (
-                        <Upload className="h-3.5 w-3.5" />
-                      )}
-                      <span>Update photo</span>
-                    </EditorButton>
-                    {user.hasImage && (
+
+                    {!isCurrent && (
                       <EditorButton
                         type="button"
                         tone="ghost3d"
-                        size="icon-sm"
-                        disabled={updatingAvatar}
-                        aria-label="Remove profile photo"
-                        onClick={handleRemoveAvatar}
-                        className="text-text-muted hover:text-state-error"
-                      >
-                        <Trash2 className="h-3.5 w-3.5" />
-                      </EditorButton>
-                    )}
-                  </div>
-                </div>
-
-                {/* Name Form */}
-                <form onSubmit={handleSaveProfile} className="space-y-4">
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-                    <div className="space-y-1.5">
-                      <label
-                        htmlFor={firstNameId}
-                        className="text-[11px] font-medium uppercase tracking-wider text-text-muted"
-                      >
-                        First Name
-                      </label>
-                      <input
-                        id={firstNameId}
-                        type="text"
-                        autoComplete="given-name"
-                        value={firstName}
-                        onChange={(e) => setFirstName(e.target.value)}
-                        placeholder="First name"
-                        className={ghostAuthInputClass}
-                      />
-                    </div>
-                    <div className="space-y-1.5">
-                      <label
-                        htmlFor={lastNameId}
-                        className="text-[11px] font-medium uppercase tracking-wider text-text-muted"
-                      >
-                        Last Name
-                      </label>
-                      <input
-                        id={lastNameId}
-                        type="text"
-                        autoComplete="family-name"
-                        value={lastName}
-                        onChange={(e) => setLastName(e.target.value)}
-                        placeholder="Last name"
-                        className={ghostAuthInputClass}
-                      />
-                    </div>
-                  </div>
-                  <div className="flex justify-end">
-                    <EditorButton type="submit" tone="primary" size="sm" disabled={savingProfile}>
-                      {savingProfile && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
-                      <span>Save Changes</span>
-                    </EditorButton>
-                  </div>
-                </form>
-
-                {/* Username */}
-                <div className="rounded-2xl bg-white/[0.025] border border-white/[0.06] p-4 flex items-center justify-between">
-                  <div>
-                    <div className="text-xs font-medium text-text-primary">Username</div>
-                    <div className="text-[11px] text-text-muted font-mono mt-0.5">
-                      {user.username ? `@${user.username}` : 'No username set'}
-                    </div>
-                  </div>
-                  <EditorButton
-                    type="button"
-                    tone="socket"
-                    size="xs"
-                    onClick={() => {
-                      onOpenChange(false)
-                      clerk.openUserProfile()
-                    }}
-                  >
-                    <span>Update username</span>
-                  </EditorButton>
-                </div>
-
-                {/* Email Addresses */}
-                <div className="space-y-2.5">
-                  <div className="flex items-center justify-between">
-                    <span className="text-[11px] font-medium uppercase tracking-wider text-text-muted">
-                      Email Addresses
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        onOpenChange(false)
-                        clerk.openUserProfile()
-                      }}
-                      className="text-xs text-accent-primary hover:underline flex items-center gap-1 cursor-pointer"
-                    >
-                      <Plus className="h-3 w-3" />
-                      <span>Add email</span>
-                    </button>
-                  </div>
-                  <div className="space-y-1.5">
-                    {user.emailAddresses.map((email) => {
-                      const isPrimary = email.id === user.primaryEmailAddressId
-                      const isVerified = email.verification?.status === 'verified'
-                      return (
-                        <div
-                          key={email.id}
-                          className="flex items-center justify-between gap-2 rounded-xl bg-white/[0.025] border border-white/[0.06] px-3.5 py-2.5 text-xs"
-                        >
-                          <div className="flex items-center gap-2.5 min-w-0">
-                            <Mail className="h-3.5 w-3.5 text-text-muted shrink-0" />
-                            <span className="truncate text-text-primary">{email.emailAddress}</span>
-                          </div>
-                          <div className="flex items-center gap-2 shrink-0">
-                            {isVerified && (
-                              <span className="inline-flex items-center gap-1 rounded-md bg-state-success/15 px-1.5 py-0.5 text-[10px] font-medium text-state-success">
-                                <CheckCircle2 className="h-3 w-3" />
-                                Verified
-                              </span>
-                            )}
-                            {isPrimary && (
-                              <span className="rounded-md bg-[#7ecbd4]/15 px-1.5 py-0.5 text-[10px] font-medium text-accent-primary">
-                                Primary
-                              </span>
-                            )}
-                          </div>
-                        </div>
-                      )
-                    })}
-                  </div>
-                </div>
-
-                {/* Connected Accounts */}
-                <div className="space-y-2.5">
-                  <div className="flex items-center justify-between">
-                    <span className="text-[11px] font-medium uppercase tracking-wider text-text-muted">
-                      Connected Accounts
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        onOpenChange(false)
-                        clerk.openUserProfile()
-                      }}
-                      className="text-xs text-accent-primary hover:underline flex items-center gap-1 cursor-pointer"
-                    >
-                      <Plus className="h-3 w-3" />
-                      <span>Connect account</span>
-                    </button>
-                  </div>
-                  <div className="space-y-1.5">
-                    {user.externalAccounts.length === 0 ? (
-                      <div className="rounded-xl bg-white/[0.02] border border-white/[0.05] p-3 text-xs text-text-muted">
-                        No external social accounts linked yet.
-                      </div>
-                    ) : (
-                      user.externalAccounts.map((acc) => (
-                        <div
-                          key={acc.id}
-                          className="flex items-center justify-between gap-2 rounded-xl bg-white/[0.025] border border-white/[0.06] px-3.5 py-2.5 text-xs"
-                        >
-                          <div className="flex items-center gap-2.5 min-w-0">
-                            <OAuthProviderIcon strategy={`oauth_${acc.provider}`} />
-                            <span className="capitalize font-medium text-text-primary">
-                              {acc.provider}
-                            </span>
-                            <span className="text-text-muted truncate">
-                              {acc.emailAddress || acc.username || 'Linked'}
-                            </span>
-                          </div>
-                          <span className="rounded-md bg-white/[0.06] px-1.5 py-0.5 text-[10px] text-text-secondary">
-                            Connected
-                          </span>
-                        </div>
-                      ))
-                    )}
-                  </div>
-                </div>
-              </div>
-            )}
-
-            {/* 2. SECURITY & DEVICES TAB */}
-            {activeTab === 'security' && (
-              <div className="space-y-6 animate-in fade-in duration-150">
-                <div>
-                  <h3 className="text-base font-semibold text-text-primary">
-                    Security &amp; Devices
-                  </h3>
-                  <p className="text-xs text-text-muted mt-0.5">
-                    Manage your password and active sessions.
-                  </p>
-                </div>
-
-                {/* Password Form */}
-                <form
-                  onSubmit={handleUpdatePassword}
-                  className="space-y-4 rounded-2xl bg-white/[0.025] border border-white/[0.06] p-4"
-                >
-                  <div className="flex items-center gap-2 text-xs font-semibold text-text-primary">
-                    <KeyRound className="h-4 w-4 text-accent-primary" />
-                    <span>{user.passwordEnabled ? 'Change Password' : 'Set a Password'}</span>
-                  </div>
-
-                  {user.passwordEnabled && (
-                    <div className="space-y-1.5">
-                      <label
-                        htmlFor={currentPwId}
-                        className="text-[11px] font-medium uppercase tracking-wider text-text-muted"
-                      >
-                        Current Password
-                      </label>
-                      <div className="relative">
-                        <input
-                          id={currentPwId}
-                          type={showCurrentPw ? 'text' : 'password'}
-                          autoComplete="current-password"
-                          required
-                          value={currentPassword}
-                          onChange={(e) => setCurrentPassword(e.target.value)}
-                          className={cn(ghostAuthInputClass, 'pr-10')}
-                          placeholder="Enter current password"
-                        />
-                        <button
-                          type="button"
-                          onClick={() => setShowCurrentPw((v) => !v)}
-                          aria-label={showCurrentPw ? 'Hide password' : 'Show password'}
-                          className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-text-muted hover:text-text-primary"
-                        >
-                          {showCurrentPw ? (
-                            <EyeOff className="h-4 w-4" />
-                          ) : (
-                            <Eye className="h-4 w-4" />
-                          )}
-                        </button>
-                      </div>
-                    </div>
-                  )}
-
-                  <div className="space-y-1.5">
-                    <label
-                      htmlFor={newPwId}
-                      className="text-[11px] font-medium uppercase tracking-wider text-text-muted"
-                    >
-                      New Password
-                    </label>
-                    <div className="relative">
-                      <input
-                        id={newPwId}
-                        type={showNewPw ? 'text' : 'password'}
-                        autoComplete="new-password"
-                        required
-                        value={newPassword}
-                        onChange={(e) => setNewPassword(e.target.value)}
-                        className={cn(ghostAuthInputClass, 'pr-10')}
-                        placeholder="Enter new password"
-                      />
-                      <button
-                        type="button"
-                        onClick={() => setShowNewPw((v) => !v)}
-                        aria-label={showNewPw ? 'Hide password' : 'Show password'}
-                        className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-text-muted hover:text-text-primary"
-                      >
-                        {showNewPw ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-                      </button>
-                    </div>
-                  </div>
-
-                  <label className="flex items-center gap-2.5 text-xs text-text-secondary cursor-pointer">
-                    <input
-                      type="checkbox"
-                      checked={signOutOthers}
-                      onChange={(e) => setSignOutOthers(e.target.checked)}
-                      className="rounded border-white/20 bg-bg-base accent-accent-primary"
-                    />
-                    <span>Sign out of all other active sessions</span>
-                  </label>
-
-                  <div className="flex justify-end pt-1">
-                    <EditorButton
-                      type="submit"
-                      tone="primary"
-                      size="sm"
-                      disabled={savingPassword || !newPassword}
-                    >
-                      {savingPassword && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
-                      <span>Update Password</span>
-                    </EditorButton>
-                  </div>
-                </form>
-
-                {/* 2FA & Passkeys */}
-                <div className="rounded-2xl bg-white/[0.025] border border-white/[0.06] p-4 flex items-center justify-between">
-                  <div className="flex items-center gap-3">
-                    <div className="h-8 w-8 rounded-xl bg-accent-primary/10 flex items-center justify-center text-accent-primary">
-                      <ShieldCheck className="h-4 w-4" />
-                    </div>
-                    <div>
-                      <div className="text-xs font-medium text-text-primary">
-                        Two-Factor Authentication &amp; Passkeys
-                      </div>
-                      <div className="text-[11px] text-text-muted">
-                        Secure your account with authenticator apps or biometric passkeys
-                      </div>
-                    </div>
-                  </div>
-                  <EditorButton
-                    type="button"
-                    tone="socket"
-                    size="xs"
-                    onClick={() => {
-                      onOpenChange(false)
-                      clerk.openUserProfile()
-                    }}
-                  >
-                    <span>Manage 2FA</span>
-                  </EditorButton>
-                </div>
-
-                {/* Active Sessions List */}
-                <div className="space-y-3">
-                  <span className="text-[11px] font-medium uppercase tracking-wider text-text-muted">
-                    Active Devices
-                  </span>
-
-                  {loadingSessions ? (
-                    <div className="py-8 flex items-center justify-center gap-2 text-xs text-text-muted">
-                      <Loader2 className="h-4 w-4 animate-spin text-accent-primary" />
-                      <span>Loading active devices...</span>
-                    </div>
-                  ) : sessions.length === 0 ? (
-                    <div className="rounded-2xl bg-white/[0.025] border border-white/[0.06] p-4 text-center text-xs text-text-muted">
-                      No additional device sessions detected.
-                    </div>
-                  ) : (
-                    <div className="space-y-2">
-                      {sessions.map((s) => {
-                        const isCurrent = s.id === activeSession?.id
-                        const activity = s.latestActivity
-                        const DeviceIcon = activity?.isMobile ? Smartphone : Laptop
-                        const deviceLabel =
-                          [activity?.browserName, activity?.deviceType]
-                            .filter(Boolean)
-                            .join(' on ') || 'Web session'
-                        const locationLabel = [
-                          activity?.city,
-                          activity?.country,
-                          activity?.ipAddress,
-                        ]
-                          .filter(Boolean)
-                          .join(' · ')
-
-                        return (
-                          <div
-                            key={s.id}
-                            className="flex items-center justify-between gap-3 rounded-2xl bg-white/[0.025] border border-white/[0.06] px-4 py-3"
-                          >
-                            <div className="flex items-center gap-3 min-w-0">
-                              <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-white/[0.05] text-accent-primary">
-                                <DeviceIcon className="h-4 w-4" />
-                              </div>
-                              <div className="min-w-0">
-                                <div className="flex items-center gap-2">
-                                  <span className="text-xs font-medium text-text-primary truncate">
-                                    {deviceLabel}
-                                  </span>
-                                  {isCurrent && (
-                                    <span className="rounded-md bg-accent-primary/15 px-1.5 py-0.5 text-[10px] font-medium text-accent-primary">
-                                      This device
-                                    </span>
-                                  )}
-                                </div>
-                                <div className="text-[11px] text-text-muted truncate">
-                                  {locationLabel ? `${locationLabel} · ` : ''}
-                                  {formatRelativeTime(s.lastActiveAt, { justNowLabel: 'Active right now', alwaysShortDays: true })}
-                                </div>
-                              </div>
-                            </div>
-
-                            {!isCurrent && (
-                              <EditorButton
-                                type="button"
-                                tone="ghost3d"
-                                size="xs"
-                                disabled={revokingId === s.id}
-                                onClick={() => handleRevokeSession(s.id)}
-                                className="text-state-error hover:text-state-error shrink-0"
-                              >
-                                {revokingId === s.id ? (
-                                  <Loader2 className="h-3 w-3 animate-spin" />
-                                ) : (
-                                  'Revoke'
-                                )}
-                              </EditorButton>
-                            )}
-                          </div>
-                        )
-                      })}
-                    </div>
-                  )}
-                </div>
-
-                {/* Danger Zone: Delete Account */}
-                <div className="pt-4 border-t border-white/[0.06]">
-                  <div className="rounded-2xl border border-state-error/20 bg-state-error/5 p-4 flex items-center justify-between gap-4">
-                    <div>
-                      <div className="text-xs font-semibold text-state-error flex items-center gap-1.5">
-                        <AlertTriangle className="h-4 w-4" />
-                        <span>Delete Account</span>
-                      </div>
-                      <div className="text-[11px] text-text-muted mt-0.5">
-                        Permanently remove your personal workspace and cloud credentials.
-                      </div>
-                    </div>
-                    {showDeleteConfirm ? (
-                      <div className="flex items-center gap-2">
-                        <EditorButton
-                          type="button"
-                          tone="ghost3d"
-                          size="xs"
-                          onClick={() => setShowDeleteConfirm(false)}
-                        >
-                          Cancel
-                        </EditorButton>
-                        <EditorButton
-                          type="button"
-                          tone="destructive"
-                          size="xs"
-                          disabled={deletingAccount}
-                          onClick={handleDeleteAccount}
-                        >
-                          {deletingAccount ? (
-                            <Loader2 className="h-3 w-3 animate-spin" />
-                          ) : (
-                            'Confirm Delete'
-                          )}
-                        </EditorButton>
-                      </div>
-                    ) : (
-                      <EditorButton
-                        type="button"
-                        tone="destructive"
                         size="xs"
-                        onClick={() => setShowDeleteConfirm(true)}
+                        disabled={revokingId === s.id}
+                        onClick={() => handleRevokeSession(s.id)}
+                        className="shrink-0 text-state-error hover:text-state-error"
                       >
-                        <span>Delete account</span>
-                      </EditorButton>
-                    )}
-                  </div>
-                </div>
-              </div>
-            )}
-
-            {/* 3. CANVAS & COLLABORATION TAB */}
-            {activeTab === 'canvas' && (
-              <div className="space-y-6 animate-in fade-in duration-150">
-                <div>
-                  <h3 className="text-base font-semibold text-text-primary">
-                    Canvas &amp; Collaboration
-                  </h3>
-                  <p className="text-xs text-text-muted mt-0.5">
-                    Set grid, theme, and cursor options.
-                  </p>
-                </div>
-
-                {/* Collaboration & Live Cursors Group */}
-                <div className="space-y-3">
-                  <span className="text-[11px] font-medium uppercase tracking-wider text-text-muted">
-                    Live Collaboration &amp; Cursors
-                  </span>
-
-                  <div className="rounded-2xl bg-white/[0.025] border border-white/[0.06] divide-y divide-white/[0.06]">
-                    {/* Toggle: Cursor Profile Icon */}
-                    <div className="p-4 flex items-center justify-between gap-4">
-                      <div>
-                        <div className="text-xs font-medium text-text-primary">
-                          Cursor avatars
-                        </div>
-                        <div className="text-[11px] text-text-muted mt-0.5">
-                          Show collaborators&apos; profile photos by their cursors.
-                        </div>
-                      </div>
-                      <label className="relative inline-flex items-center cursor-pointer">
-                        <input
-                          type="checkbox"
-                          checked={settings.showCursorAvatars}
-                          onChange={(e) => updateSetting('showCursorAvatars', e.target.checked)}
-                          className="sr-only peer"
-                        />
-                        <div className="w-11 h-6 bg-white/[0.1] peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-[#00a3ad]" />
-                      </label>
-                    </div>
-
-                    {/* Toggle: Cursor Name Labels */}
-                    <div className="p-4 flex items-center justify-between gap-4">
-                      <div>
-                        <div className="text-xs font-medium text-text-primary">
-                          Cursor names
-                        </div>
-                        <div className="text-[11px] text-text-muted mt-0.5">
-                          Show names beside cursors.
-                        </div>
-                      </div>
-                      <label className="relative inline-flex items-center cursor-pointer">
-                        <input
-                          type="checkbox"
-                          checked={settings.showCursorLabels}
-                          onChange={(e) => updateSetting('showCursorLabels', e.target.checked)}
-                          className="sr-only peer"
-                        />
-                        <div className="w-11 h-6 bg-white/[0.1] peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-[#00a3ad]" />
-                      </label>
-                    </div>
-
-                    {/* Toggle: Presence Avatars Dock */}
-                    <div className="p-4 flex items-center justify-between gap-4">
-                      <div>
-                        <div className="text-xs font-medium text-text-primary">
-                          Presence avatars
-                        </div>
-                        <div className="text-[11px] text-text-muted mt-0.5">
-                          Show active collaborators in the canvas corner.
-                        </div>
-                      </div>
-                      <label className="relative inline-flex items-center cursor-pointer">
-                        <input
-                          type="checkbox"
-                          checked={settings.showPresenceAvatars}
-                          onChange={(e) => updateSetting('showPresenceAvatars', e.target.checked)}
-                          className="sr-only peer"
-                        />
-                        <div className="w-11 h-6 bg-white/[0.1] peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-[#00a3ad]" />
-                      </label>
-                    </div>
-                  </div>
-                </div>
-
-                {/* Grid & Snapping Group */}
-                <div className="space-y-3">
-                  <span className="text-[11px] font-medium uppercase tracking-wider text-text-muted">
-                    Grid &amp; Navigation
-                  </span>
-
-                  <div className="rounded-2xl bg-white/[0.025] border border-white/[0.06] divide-y divide-white/[0.06]">
-                    {/* Snap to Grid */}
-                    <div className="p-4 flex items-center justify-between gap-4">
-                      <div>
-                        <div className="text-xs font-medium text-text-primary">Snap to Grid</div>
-                        <div className="text-[11px] text-text-muted mt-0.5">
-                          Align nodes to a 15 px grid.
-                        </div>
-                      </div>
-                      <label className="relative inline-flex items-center cursor-pointer">
-                        <input
-                          type="checkbox"
-                          checked={settings.snapToGrid}
-                          onChange={(e) => updateSetting('snapToGrid', e.target.checked)}
-                          className="sr-only peer"
-                        />
-                        <div className="w-11 h-6 bg-white/[0.1] peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-[#00a3ad]" />
-                      </label>
-                    </div>
-
-                    {/* Show MiniMap */}
-                    <div className="p-4 flex items-center justify-between gap-4">
-                      <div>
-                        <div className="text-xs font-medium text-text-primary">Canvas MiniMap</div>
-                        <div className="text-[11px] text-text-muted mt-0.5">
-                          Show interactive bird-eye navigation overview in bottom-right.
-                        </div>
-                      </div>
-                      <label className="relative inline-flex items-center cursor-pointer">
-                        <input
-                          type="checkbox"
-                          checked={settings.showMinimap}
-                          onChange={(e) => updateSetting('showMinimap', e.target.checked)}
-                          className="sr-only peer"
-                        />
-                        <div className="w-11 h-6 bg-white/[0.1] peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-[#00a3ad]" />
-                      </label>
-                    </div>
-
-                    {/* Grid Pattern */}
-                    <div className="p-4 space-y-2.5">
-                      <div className="text-xs font-medium text-text-primary">Grid Pattern</div>
-                      <div className="grid grid-cols-4 gap-2">
-                        {(['dots', 'lines', 'crosses', 'none'] as GridStyle[]).map((style) => (
-                          <button
-                            key={style}
-                            type="button"
-                            onClick={() => updateSetting('gridStyle', style)}
-                            className={cn(
-                              'px-3 py-2 rounded-xl text-xs font-medium capitalize border transition-all cursor-pointer text-center',
-                              settings.gridStyle === style
-                                ? 'bg-[#182d3b] text-accent-primary border-[#7ecbd4]/40 shadow-[inset_0_1px_0_rgba(255,255,255,0.1)]'
-                                : 'bg-white/[0.04] text-text-secondary border-transparent hover:bg-white/[0.07]'
-                            )}
-                          >
-                            {style}
-                          </button>
-                        ))}
-                      </div>
-                    </div>
-
-                    {/* Canvas Theme */}
-                    <div className="p-4 space-y-2.5">
-                      <div className="text-xs font-medium text-text-primary">Canvas Theme</div>
-                      <div className="grid grid-cols-3 gap-2">
-                        {[
-                          { id: 'obsidian' as const, label: 'Obsidian Night', color: '#080809' },
-                          { id: 'blueprint' as const, label: 'Blueprint Navy', color: '#091422' },
-                          { id: 'midnight' as const, label: 'Midnight Void', color: '#070b14' },
-                        ].map((theme) => (
-                          <button
-                            key={theme.id}
-                            type="button"
-                            onClick={() => updateSetting('canvasTheme', theme.id)}
-                            className={cn(
-                              'p-3 rounded-xl text-xs font-medium border text-left flex flex-col gap-1.5 transition-all cursor-pointer',
-                              settings.canvasTheme === theme.id
-                                ? 'border-[#7ecbd4]/50 bg-white/[0.06] text-accent-primary'
-                                : 'border-transparent bg-white/[0.03] text-text-secondary hover:bg-white/[0.06]'
-                            )}
-                          >
-                            <div
-                              className="h-4 w-full rounded-md border border-white/10"
-                              style={{ backgroundColor: theme.color }}
-                            />
-                            <span className="truncate">{theme.label}</span>
-                          </button>
-                        ))}
-                      </div>
-                    </div>
-                  </div>
-                </div>
-
-                {/* Drawing & Connection Defaults */}
-                <div className="space-y-3">
-                  <span className="text-[11px] font-medium uppercase tracking-wider text-text-muted">
-                    Drawing &amp; Connector Defaults
-                  </span>
-
-                  <div className="rounded-2xl bg-white/[0.03] divide-y divide-white/[0.06]">
-                    {/* Default Connector */}
-                    <div className="p-4 space-y-2.5">
-                      <div className="text-xs font-medium text-text-primary">
-                        Default Edge Connector
-                      </div>
-                      <div className="grid grid-cols-3 gap-2">
-                        {[
-                          { id: 'bezier' as const, label: 'Smooth Bezier' },
-                          { id: 'straight' as const, label: 'Straight' },
-                          { id: 'step' as const, label: 'Orthogonal Step' },
-                        ].map((conn) => (
-                          <button
-                            key={conn.id}
-                            type="button"
-                            onClick={() => updateSetting('defaultConnectorStyle', conn.id)}
-                            className={cn(
-                              'px-3 py-2 rounded-xl text-xs font-medium border transition-all cursor-pointer text-center',
-                              settings.defaultConnectorStyle === conn.id
-                                ? 'bg-[#182d3b] text-accent-primary border-[#7ecbd4]/40'
-                                : 'bg-white/[0.04] text-text-secondary border-transparent hover:bg-white/[0.07]'
-                            )}
-                          >
-                            {conn.label}
-                          </button>
-                        ))}
-                      </div>
-                    </div>
-
-                    {/* Default Arrowhead */}
-                    <div className="p-4 space-y-2.5">
-                      <div className="text-xs font-medium text-text-primary">Default Arrowhead</div>
-                      <div className="grid grid-cols-4 gap-2">
-                        {[
-                          { id: 'arrow' as const, label: 'Standard' },
-                          { id: 'open' as const, label: 'Open' },
-                          { id: 'both' as const, label: 'Both' },
-                          { id: 'none' as const, label: 'None' },
-                        ].map((arrow) => (
-                          <button
-                            key={arrow.id}
-                            type="button"
-                            onClick={() => updateSetting('defaultArrowhead', arrow.id)}
-                            className={cn(
-                              'px-3 py-2 rounded-xl text-xs font-medium border transition-all cursor-pointer text-center',
-                              settings.defaultArrowhead === arrow.id
-                                ? 'bg-[#182d3b] text-accent-primary border-[#7ecbd4]/40'
-                                : 'bg-white/[0.04] text-text-secondary border-transparent hover:bg-white/[0.07]'
-                            )}
-                          >
-                            {arrow.label}
-                          </button>
-                        ))}
-                      </div>
-                    </div>
-
-                    {/* Default Shape Accent Color */}
-                    <div className="p-4 space-y-2.5">
-                      <div className="text-xs font-medium text-text-primary">
-                        Default Shape Accent
-                      </div>
-                      <div className="flex items-center gap-3">
-                        {SETTINGS_ACCENT_COLORS.map((color) => (
-                          <button
-                            key={color.value}
-                            type="button"
-                            title={color.name}
-                            onClick={() => updateSetting('defaultShapeColor', color.value)}
-                            className={cn(
-                              'h-7 w-7 rounded-full border-2 transition-transform cursor-pointer hover:scale-110',
-                              settings.defaultShapeColor === color.value
-                                ? 'border-white scale-110 shadow-[0_0_10px_rgba(255,255,255,0.4)]'
-                                : 'border-transparent'
-                            )}
-                            style={{ backgroundColor: color.value }}
-                          />
-                        ))}
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            )}
-
-            {/* 4. AI ARCHITECT TAB */}
-            {activeTab === 'ai' && (
-              <div className="space-y-6 animate-in fade-in duration-150">
-                <div>
-                  <h3 className="text-base font-semibold text-text-primary">AI Architect</h3>
-                  <p className="text-xs text-text-muted mt-0.5">
-                    Set the AI model and response detail.
-                  </p>
-                </div>
-
-                <div className="rounded-2xl bg-white/[0.03] divide-y divide-white/[0.06]">
-                  {/* AI Model Selection */}
-                  <div className="p-4 space-y-3">
-                    <div className="text-xs font-medium text-text-primary">Reasoning Engine</div>
-                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-                      {[
-                        {
-                          id: 'nim-smart' as const,
-                          name: 'Ghost AI Smart',
-                          desc: 'Tool-calling architecture & complex system design',
-                        },
-                        {
-                          id: 'nim-fast' as const,
-                          name: 'Ghost AI Fast',
-                          desc: 'Fast diagram edits & quick iterations',
-                        },
-                        {
-                          id: 'nim-spec' as const,
-                          name: 'Ghost AI Spec',
-                          desc: 'Long-form technical Markdown specifications',
-                        },
-                      ].map((model) => (
-                        <button
-                          key={model.id}
-                          type="button"
-                          onClick={() => updateSetting('aiModel', model.id)}
-                          className={cn(
-                            'p-3 rounded-xl border text-left flex flex-col justify-between transition-all cursor-pointer',
-                            settings.aiModel === model.id
-                              ? 'bg-[#182d3b] border-[#7ecbd4]/50 shadow-[inset_0_1px_0_rgba(255,255,255,0.1)]'
-                              : 'bg-white/[0.04] border-transparent hover:bg-white/[0.07]'
-                          )}
-                        >
-                          <div>
-                            <div
-                              className={cn(
-                                'text-xs font-semibold',
-                                settings.aiModel === model.id
-                                  ? 'text-accent-primary'
-                                  : 'text-text-primary'
-                              )}
-                            >
-                              {model.name}
-                            </div>
-                            <div className="text-[10px] text-text-muted mt-1 leading-normal">
-                              {model.desc}
-                            </div>
-                          </div>
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-
-                  {/* Architecture Detail Level */}
-                  <div className="p-4 space-y-3">
-                    <div className="text-xs font-medium text-text-primary">
-                      Diagram Architecture Fidelity
-                    </div>
-                    <div className="grid grid-cols-3 gap-2">
-                      {[
-                        { id: 'concise' as const, label: 'Concise (Tier High-Level)' },
-                        { id: 'balanced' as const, label: 'Balanced (Standard)' },
-                        { id: 'comprehensive' as const, label: 'In-Depth (Microservices & DBs)' },
-                      ].map((lvl) => (
-                        <button
-                          key={lvl.id}
-                          type="button"
-                          onClick={() => updateSetting('aiDetailLevel', lvl.id)}
-                          className={cn(
-                            'px-3 py-2 rounded-xl text-xs font-medium border transition-all cursor-pointer text-center',
-                            settings.aiDetailLevel === lvl.id
-                              ? 'bg-[#182d3b] text-accent-primary border-[#7ecbd4]/40'
-                              : 'bg-white/[0.04] text-text-secondary border-transparent hover:bg-white/[0.07]'
-                          )}
-                        >
-                          {lvl.label}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-
-                  {/* Auto-Layout After Generation */}
-                  <div className="p-4 flex items-center justify-between gap-4">
-                    <div>
-                      <div className="text-xs font-medium text-text-primary">
-                        Auto-Format Graph Layout
-                      </div>
-                      <div className="text-[11px] text-text-muted mt-0.5">
-                        Automatically arranges generated architecture nodes into hierarchical order.
-                      </div>
-                    </div>
-                    <label className="relative inline-flex items-center cursor-pointer">
-                      <input
-                        type="checkbox"
-                        checked={settings.aiAutoFormat}
-                        onChange={(e) => updateSetting('aiAutoFormat', e.target.checked)}
-                        className="sr-only peer"
-                      />
-                      <div className="w-11 h-6 bg-white/[0.1] peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-[#00a3ad]" />
-                    </label>
-                  </div>
-
-                  {/* Streaming Responses */}
-                  <div className="p-4 flex items-center justify-between gap-4">
-                    <div>
-                      <div className="text-xs font-medium text-text-primary">
-                        Stream Generation in Real-Time
-                      </div>
-                      <div className="text-[11px] text-text-muted mt-0.5">
-                        Progressively renders AI thoughts and system topology as they are produced.
-                      </div>
-                    </div>
-                    <label className="relative inline-flex items-center cursor-pointer">
-                      <input
-                        type="checkbox"
-                        checked={settings.aiStreamResponse}
-                        onChange={(e) => updateSetting('aiStreamResponse', e.target.checked)}
-                        className="sr-only peer"
-                      />
-                      <div className="w-11 h-6 bg-white/[0.1] peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-[#00a3ad]" />
-                    </label>
-                  </div>
-                </div>
-              </div>
-            )}
-
-            {/* 5. EXPORT & ASSETS TAB */}
-            {activeTab === 'export' && (
-              <div className="space-y-6 animate-in fade-in duration-150">
-                <div>
-                  <h3 className="text-base font-semibold text-text-primary">Export &amp; Assets</h3>
-                  <p className="text-xs text-text-muted mt-0.5">
-                    Set export quality and background.
-                  </p>
-                </div>
-
-                <div className="rounded-2xl bg-white/[0.03] divide-y divide-white/[0.06]">
-                  {/* Export Scale */}
-                  <div className="p-4 space-y-2.5">
-                    <div className="text-xs font-medium text-text-primary">
-                      Default Resolution Scale
-                    </div>
-                    <div className="grid grid-cols-3 gap-2">
-                      {[
-                        { scale: 1 as ExportScale, label: '1x Standard', desc: 'Web & Discord' },
-                        {
-                          scale: 2 as ExportScale,
-                          label: '2x Retina HD',
-                          desc: 'Slide decks & Docs',
-                        },
-                        {
-                          scale: 3 as ExportScale,
-                          label: '3x Ultra HD',
-                          desc: 'Crisp Print & Zoom',
-                        },
-                      ].map((item) => (
-                        <button
-                          key={item.scale}
-                          type="button"
-                          onClick={() => updateSetting('exportScale', item.scale)}
-                          className={cn(
-                            'p-3 rounded-xl border text-center transition-all cursor-pointer',
-                            settings.exportScale === item.scale
-                              ? 'bg-[#182d3b] border-[#7ecbd4]/50 text-accent-primary'
-                              : 'bg-white/[0.04] border-transparent text-text-secondary hover:bg-white/[0.07]'
-                          )}
-                        >
-                          <div className="text-xs font-semibold">{item.label}</div>
-                          <div className="text-[10px] text-text-muted mt-0.5">{item.desc}</div>
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-
-                  {/* Export Background */}
-                  <div className="p-4 space-y-2.5">
-                    <div className="text-xs font-medium text-text-primary">Export Background</div>
-                    <div className="grid grid-cols-2 gap-2">
-                      {[
-                        { id: 'dark' as const, label: 'Dark Canvas Theme' },
-                        { id: 'transparent' as const, label: 'Transparent PNG' },
-                      ].map((bg) => (
-                        <button
-                          key={bg.id}
-                          type="button"
-                          onClick={() => updateSetting('exportBackground', bg.id)}
-                          className={cn(
-                            'px-3 py-2 rounded-xl text-xs font-medium border transition-all cursor-pointer text-center',
-                            settings.exportBackground === bg.id
-                              ? 'bg-[#182d3b] text-accent-primary border-[#7ecbd4]/40'
-                              : 'bg-white/[0.04] text-text-secondary border-transparent hover:bg-white/[0.07]'
-                          )}
-                        >
-                          {bg.label}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-
-                  {/* Ghost AI Watermark */}
-                  <div className="p-4 flex items-center justify-between gap-4">
-                    <div>
-                      <div className="text-xs font-medium text-text-primary">
-                        Add watermark
-                      </div>
-                      <div className="text-[11px] text-text-muted mt-0.5">
-                        Add &quot;Designed with Ghost AI&quot; to PNG exports.
-                      </div>
-                    </div>
-                    <label className="relative inline-flex items-center cursor-pointer">
-                      <input
-                        type="checkbox"
-                        checked={settings.exportIncludeWatermark}
-                        onChange={(e) => updateSetting('exportIncludeWatermark', e.target.checked)}
-                        className="sr-only peer"
-                      />
-                      <div className="w-11 h-6 bg-white/[0.1] peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-[#00a3ad]" />
-                    </label>
-                  </div>
-                </div>
-              </div>
-            )}
-
-            {/* 6. PREFERENCES & AUDIO TAB */}
-            {activeTab === 'preferences' && (
-              <div className="space-y-6 animate-in fade-in duration-150">
-                <div>
-                  <h3 className="text-base font-semibold text-text-primary">
-                    Preferences &amp; Audio
-                  </h3>
-                  <p className="text-xs text-text-muted mt-0.5">
-                    Set sound and interface options.
-                  </p>
-                </div>
-
-                <div className="rounded-2xl bg-white/[0.025] border border-white/[0.06] divide-y divide-white/[0.06]">
-                  {/* Tactile Audio Feedback */}
-                  <div className="p-4 flex items-center justify-between gap-4">
-                    <div className="flex items-center gap-3">
-                      <div className="h-8 w-8 rounded-xl bg-white/[0.05] flex items-center justify-center text-accent-primary">
-                        {settings.soundEffects ? (
-                          <Volume2 className="h-4 w-4" />
+                        {revokingId === s.id ? (
+                          <Loader2 className="h-3 w-3 animate-spin" />
                         ) : (
-                          <VolumeX className="h-4 w-4" />
+                          'Revoke'
                         )}
-                      </div>
-                      <div>
-                        <div className="text-xs font-medium text-text-primary">
-                          Tactile Sound Effects
-                        </div>
-                        <div className="text-[11px] text-text-muted mt-0.5">
-                          Subtle mechanical clicks on tool selection, connections, and placement.
-                        </div>
-                      </div>
-                    </div>
-                    <label className="relative inline-flex items-center cursor-pointer">
-                      <input
-                        type="checkbox"
-                        checked={settings.soundEffects}
-                        onChange={(e) => updateSetting('soundEffects', e.target.checked)}
-                        className="sr-only peer"
-                      />
-                      <div className="w-11 h-6 bg-white/[0.1] peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-[#00a3ad]" />
-                    </label>
-                  </div>
-
-                  {/* Hotkey Tooltips */}
-                  <div className="p-4 flex items-center justify-between gap-4">
-                    <div>
-                      <div className="text-xs font-medium text-text-primary">
-                        Keyboard Shortcut Tooltips
-                      </div>
-                      <div className="text-[11px] text-text-muted mt-0.5">
-                        Displays hotkey badges (V, H, R, D, Esc) when hovering toolbar tools.
-                      </div>
-                    </div>
-                    <label className="relative inline-flex items-center cursor-pointer">
-                      <input
-                        type="checkbox"
-                        checked={settings.showTooltips}
-                        onChange={(e) => updateSetting('showTooltips', e.target.checked)}
-                        className="sr-only peer"
-                      />
-                      <div className="w-11 h-6 bg-white/[0.1] peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-[#00a3ad]" />
-                    </label>
-                  </div>
-
-                  {/* Compact Toolbar */}
-                  <div className="p-4 flex items-center justify-between gap-4">
-                    <div>
-                      <div className="text-xs font-medium text-text-primary">Compact Toolbar</div>
-                      <div className="text-[11px] text-text-muted mt-0.5">
-                        Reduce toolbar button spacing.
-                      </div>
-                    </div>
-                    <label className="relative inline-flex items-center cursor-pointer">
-                      <input
-                        type="checkbox"
-                        checked={settings.compactToolbar}
-                        onChange={(e) => updateSetting('compactToolbar', e.target.checked)}
-                        className="sr-only peer"
-                      />
-                      <div className="w-11 h-6 bg-white/[0.1] peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-[#00a3ad]" />
-                    </label>
-                  </div>
-                </div>
-
-                {/* Local Storage & Cache Controls */}
-                <div className="space-y-3">
-                  <span className="text-[11px] font-medium uppercase tracking-wider text-text-muted">
-                    Data &amp; Local Storage
-                  </span>
-
-                  <div className="rounded-2xl bg-white/[0.025] border border-white/[0.06] divide-y divide-white/[0.06]">
-                    <div className="p-4 flex items-center justify-between gap-4">
-                      <div>
-                        <div className="text-xs font-medium text-text-primary">
-                          Clear Canvas Local Cache
-                        </div>
-                        <div className="text-[11px] text-text-muted mt-0.5">
-                          Removes drafts and cached canvas data from this browser.
-                        </div>
-                      </div>
-                      <EditorButton
-                        type="button"
-                        tone="socket"
-                        size="xs"
-                        onClick={() => {
-                          clearLocalCache()
-                          toast.success('Local canvas drafts cleared')
-                        }}
-                      >
-                        <Trash2 className="h-3.5 w-3.5" />
-                        <span>Clear Cache</span>
                       </EditorButton>
-                    </div>
-
-                    <div className="p-4 flex items-center justify-between gap-4">
-                      <div>
-                        <div className="text-xs font-medium text-text-primary">
-                          Reset All Preferences
-                        </div>
-                        <div className="text-[11px] text-text-muted mt-0.5">
-                          Restore canvas, AI, and interface defaults.
-                        </div>
-                      </div>
-                      <EditorButton
-                        type="button"
-                        tone="socket"
-                        size="xs"
-                        onClick={() => {
-                          resetSettings()
-                          toast.success('Settings reset')
-                        }}
-                      >
-                        <RotateCcw className="h-3.5 w-3.5" />
-                        <span>Reset Defaults</span>
-                      </EditorButton>
-                    </div>
+                    )}
                   </div>
-                </div>
-              </div>
+                )
+              })
             )}
+          </SettingsGroup>
+
+          <section className="rounded-2xl border border-state-error/25 bg-state-error/5 p-4">
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+              <div>
+                <div className="flex items-center gap-1.5 text-xs font-semibold text-state-error">
+                  <AlertTriangle className="h-4 w-4" />
+                  <span>Delete account</span>
+                </div>
+                <div className="mt-0.5 text-[11px] text-text-muted">
+                  Permanently remove your account and sign-in credentials.
+                </div>
               </div>
-            </GhostScrollArea>
-          </main>
-        </div>
-      </DialogContent>
-    </Dialog>
+
+              {showDeleteConfirm ? (
+                <div className="flex shrink-0 items-center gap-2">
+                  <EditorButton
+                    type="button"
+                    tone="ghost3d"
+                    size="xs"
+                    onClick={() => setShowDeleteConfirm(false)}
+                  >
+                    Cancel
+                  </EditorButton>
+                  <EditorButton
+                    type="button"
+                    tone="destructive"
+                    size="xs"
+                    disabled={deletingAccount}
+                    onClick={handleDeleteAccount}
+                  >
+                    {deletingAccount ? (
+                      <Loader2 className="h-3 w-3 animate-spin" />
+                    ) : (
+                      'Delete permanently'
+                    )}
+                  </EditorButton>
+                </div>
+              ) : (
+                <EditorButton
+                  type="button"
+                  tone="destructive"
+                  size="xs"
+                  onClick={() => setShowDeleteConfirm(true)}
+                  className="shrink-0"
+                >
+                  <span>Delete account</span>
+                </EditorButton>
+              )}
+            </div>
+          </section>
+        </>
+      )}
+    </SettingsModalShell>
   )
 }
