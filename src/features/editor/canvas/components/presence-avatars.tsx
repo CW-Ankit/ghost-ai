@@ -89,7 +89,7 @@ export function PresenceAvatars() {
   return (
     <div
       data-canvas-chrome="true"
-      className="absolute top-4 right-4 z-30 flex items-center gap-2 p-1.5 bg-bg-surface/85 backdrop-blur-md border border-border-default rounded-2xl shadow-xl animate-in fade-in zoom-in-95 duration-150"
+      className="absolute top-4 right-4 z-30 flex items-center gap-2 p-1.5 bg-bg-surface/85 backdrop-blur-md rounded-2xl shadow-xl animate-in fade-in zoom-in-95 duration-150"
     >
       {/* Collaborator Avatars */}
       <div className="flex items-center -space-x-2">
@@ -114,18 +114,18 @@ export function PresenceAvatars() {
                 <img
                   src={collab.avatar}
                   alt={collab.name}
-                  className={`h-8 w-8 rounded-full object-cover ring-2 ring-bg-surface border ${
+                  className={`h-8 w-8 rounded-full object-cover ring-2 ring-bg-surface ${
                     collab.isThinking
-                      ? 'border-accent-ai shadow-[0_0_8px_rgba(168,85,247,0.5)]'
-                      : 'border-border-subtle'
+                      ? 'border border-accent-ai shadow-[0_0_8px_rgba(168,85,247,0.5)]'
+                      : ''
                   }`}
                 />
               ) : (
                 <div
-                  className={`h-8 w-8 rounded-full flex items-center justify-center text-xs font-semibold text-bg-base ring-2 ring-bg-surface border ${
+                  className={`h-8 w-8 rounded-full flex items-center justify-center text-xs font-semibold text-bg-base ring-2 ring-bg-surface ${
                     collab.isThinking
-                      ? 'border-accent-ai shadow-[0_0_8px_rgba(168,85,247,0.5)]'
-                      : 'border-border-subtle'
+                      ? 'border border-accent-ai shadow-[0_0_8px_rgba(168,85,247,0.5)]'
+                      : ''
                   }`}
                   style={{ backgroundColor: collab.color }}
                 >
@@ -148,7 +148,7 @@ export function PresenceAvatars() {
 
         {overflowCount > 0 && (
           <div
-            className="h-8 w-8 rounded-full bg-bg-elevated border border-border-subtle flex items-center justify-center text-xs font-medium text-text-secondary ring-2 ring-bg-surface select-none"
+            className="h-8 w-8 rounded-full bg-bg-elevated flex items-center justify-center text-xs font-medium text-text-secondary ring-2 ring-bg-surface select-none"
             title={`${overflowCount} more collaborator${overflowCount > 1 ? 's' : ''}`}
           >
             +{overflowCount}

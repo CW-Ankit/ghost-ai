@@ -20,7 +20,7 @@ export function CanvasPreview({ snapshot, compact = false, className }: CanvasPr
       <div
         style={gridStyle}
         className={cn(
-          'w-full h-full flex items-center justify-center bg-bg-base rounded-xl border border-border-default text-text-faint',
+          'w-full h-full flex items-center justify-center bg-bg-base rounded-xl text-text-faint',
           className
         )}
       >
@@ -50,7 +50,7 @@ export function CanvasPreview({ snapshot, compact = false, className }: CanvasPr
     <div
       style={gridStyle}
       className={cn(
-        'w-full h-full bg-bg-base rounded-xl border border-border-default overflow-hidden relative',
+        'w-full h-full bg-bg-base rounded-xl overflow-hidden relative',
         className
       )}
     >

@@ -963,7 +963,7 @@ export function StarterTemplatesModal({
                     Array.from({ length: 4 }).map((_, idx) => (
                       <div
                         key={idx}
-                        className="flex flex-col justify-between p-4 rounded-2xl bg-white/[0.03] border border-white/[0.07] space-y-3"
+                        className="flex flex-col justify-between p-4 rounded-2xl bg-white/[0.03] space-y-3"
                       >
                         <div className="space-y-2">
                           <div className="h-5 w-1/2 rounded-md bg-white/[0.06] animate-pulse" />
@@ -980,7 +980,7 @@ export function StarterTemplatesModal({
                       return (
                         <div
                           key={template.slug}
-                          className="flex flex-col justify-between p-4 rounded-2xl bg-white/[0.03] border border-white/[0.07] hover:border-accent-primary/45 transition-all group"
+                          className="flex flex-col justify-between p-4 rounded-2xl bg-white/[0.03] hover:bg-white/[0.06] transition-all group"
                         >
                           <div>
                             <div className="flex items-center justify-between gap-2 mb-1.5">
@@ -988,10 +988,10 @@ export function StarterTemplatesModal({
                                 {template.name}
                               </h3>
                               <div className="flex items-center gap-1.5 shrink-0">
-                                <span className="text-[10px] uppercase tracking-wider px-2 py-0.5 rounded-md bg-white/[0.04] text-text-muted border border-white/[0.08]">
+                                <span className="text-[10px] uppercase tracking-wider px-2 py-0.5 rounded-md bg-white/[0.05] text-text-muted">
                                   {COMPLEXITY_LABELS[template.complexity] || template.complexity}
                                 </span>
-                                <span className="text-[11px] px-2 py-0.5 rounded-md bg-accent-primary-dim text-accent-primary border border-accent-primary/25">
+                                <span className="text-[11px] px-2 py-0.5 rounded-md bg-accent-primary-dim text-accent-primary">
                                   {template.category}
                                 </span>
                               </div>
@@ -1005,7 +1005,7 @@ export function StarterTemplatesModal({
                                 {template.tags.slice(0, 4).map((tag) => (
                                   <span
                                     key={tag}
-                                    className="text-[10px] font-mono px-1.5 py-0.5 rounded-md bg-white/[0.03] text-text-muted border border-white/[0.06]"
+                                    className="text-[10px] font-mono px-1.5 py-0.5 rounded-md bg-white/[0.04] text-text-muted"
                                   >
                                     #{tag}
                                   </span>

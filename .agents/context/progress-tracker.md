@@ -359,6 +359,7 @@ Update this file whenever the current phase, active feature, or implementation s
     - Overhauled Specs workflow (`ai-sidebar.tsx`, `prompt-bar.tsx`, `spec-preview-dialog.tsx`, `convex/lib/specTemplates.ts`, `convex/specs.ts`, `/api/specs/[specId]`): single generation loading state, clean spec cards, bottom Specs composer with custom instructions + Templates picker, GFM Markdown preview (`remark-gfm`), and in-app Preview/Edit/Split Markdown editor.
     - Fixed `ShareDialog` duplicate Close button and fixed collaborator + organization invite notifications (`convex/notifications.ts`, `convex/projects.ts`, `/api/projects/[projectId]/collaborators`, `/api/organizations/notify`, `/api/notifications/sync`) using Clerk `recipientUserId` fallback matching and inline org-invite acceptance in `NotificationsPanel`.
     - Redesigned dashboard/editor Grid & List views (`editor-layout.tsx`, `canvas-preview.tsx`, `project-sidebar.tsx`, `project-dashboard.tsx`, `project-dialogs.tsx`, `use-project-actions.ts`), removed hover-only action buttons, added Archive and Trash views (7-day auto-purge cron `purgeExpiredTrash`, restore, duplicate, retention tier comparison), fixed Pinning & Tags management, and replaced user-facing `NVIDIA NIM` strings with `Ghost AI`.
+    - Removed unnecessary outlines and nested borders across UI primitives, dashboard cards/lists/banners, AI specs cards & preview/editor panes, dialogs, and canvas property tiles while keeping borders on form inputs, active selections, floating overlays, and diagram shapes.
 
 ## Next Up
 

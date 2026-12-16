@@ -22,7 +22,6 @@ import {
   PinOff,
   RotateCcw,
   Share2,
-  ShieldCheck,
   Tag,
   Trash2,
   Users,
@@ -32,14 +31,6 @@ import { editorButtonClass } from '@/components/ui/editor-button-styles'
 import { AnchoredPopup } from '@/components/ui/anchored-popup'
 import { GhostScrollArea } from '@/components/ui/ghost-scroll-area'
 import { Checkbox } from '@/components/ui/checkbox'
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog'
 import { cn, formatRelativeTime } from '@/lib/utils'
 import { CanvasPreview } from './canvas-preview'
 import { useQuery } from 'convex/react'
@@ -51,7 +42,7 @@ import {
   type ProjectSortOrder,
   type SearchableProject,
 } from '@/lib/search/search-engine'
-import { TRASH_RETENTION_TIERS } from '@/convex/lib/specTemplates'
+import { DEFAULT_TRASH_RETENTION_DAYS } from '@/convex/lib/specTemplates'
 import { EmptyStateIllustration } from '@/components/layouts/empty-state-illustration'
 import type { WorkspaceCollectionView } from './editor-shell'
 
@@ -85,10 +76,10 @@ function StatusBadge({ status }: { status: string }) {
   return (
     <span
       className={cn(
-        'inline-flex items-center rounded-md px-2 py-0.5 text-[10px] font-medium uppercase tracking-wider border',
-        status === 'DRAFT' && 'bg-bg-elevated/90 border-border-default text-text-secondary',
-        status === 'REVIEW' && 'bg-accent-primary-dim border-accent-primary/35 text-accent-primary',
-        status === 'ARCHIVED' && 'bg-bg-subtle/90 border-border-subtle text-text-muted'
+        'inline-flex items-center rounded-md px-2 py-0.5 text-[10px] font-medium uppercase tracking-wider',
+        status === 'DRAFT' && 'bg-bg-elevated/90 text-text-secondary',
+        status === 'REVIEW' && 'bg-accent-primary-dim text-accent-primary',
+        status === 'ARCHIVED' && 'bg-bg-subtle/90 text-text-muted'
       )}
     >
       {status === 'REVIEW' ? 'In Review' : status === 'ARCHIVED' ? 'Archived' : 'Draft'}
@@ -373,9 +364,9 @@ function ProjectCard({
       onMouseEnter={isTrash ? undefined : () => router.prefetch(`/editor/${project.roomId}`)}
       className={cn(
         'relative flex flex-col rounded-2xl p-3.5 transition-colors duration-150 outline-none',
-        'bg-bg-surface border border-border-default',
+        'bg-bg-surface',
         !isTrash &&
-          'cursor-pointer hover:border-accent-primary/45 hover:bg-bg-elevated focus-visible:ring-2 focus-visible:ring-accent-primary/60'
+          'cursor-pointer hover:bg-bg-elevated focus-visible:ring-2 focus-visible:ring-accent-primary/60'
       )}
     >
       {/* Visual Preview Banner */}
@@ -385,14 +376,14 @@ function ProjectCard({
         {/* Top-left Status & Live Presence */}
         <div className="absolute top-2.5 left-2.5 flex items-center gap-1.5 pointer-events-none">
           {isTrash ? (
-            <span className="inline-flex items-center rounded-md px-2 py-0.5 text-[10px] font-medium border bg-state-error/10 border-state-error/30 text-state-error">
+            <span className="inline-flex items-center rounded-md px-2 py-0.5 text-[10px] font-medium bg-state-error/15 text-state-error">
               {formatTrashCountdown(project.trashExpiresAt)}
             </span>
           ) : (
             <StatusBadge status={project.status} />
           )}
           {!isTrash && (project.activeUsers ?? 0) > 0 && (
-            <span className="inline-flex items-center gap-1 rounded-md bg-bg-base/90 border border-border-default px-1.5 py-0.5 text-[10px] font-medium text-state-success">
+            <span className="inline-flex items-center gap-1 rounded-md bg-bg-base/90 px-1.5 py-0.5 text-[10px] font-medium text-state-success">
               <span className="h-1.5 w-1.5 rounded-sm bg-state-success animate-pulse" />
               {project.activeUsers} live
             </span>
@@ -485,10 +476,10 @@ function ProjectCard({
                 type="button"
                 onClick={() => onSelectTag(tag)}
                 className={cn(
-                  'inline-flex items-center rounded-md px-1.5 py-0.5 text-[10px] font-medium border transition-colors cursor-pointer',
+                  'inline-flex items-center rounded-md px-1.5 py-0.5 text-[10px] font-medium transition-colors cursor-pointer',
                   selected
-                    ? 'bg-accent-primary-dim border-accent-primary/45 text-accent-primary'
-                    : 'bg-bg-elevated border-border-default text-text-secondary hover:border-border-subtle hover:text-text-primary'
+                    ? 'bg-accent-primary-dim text-accent-primary'
+                    : 'bg-bg-elevated text-text-secondary hover:bg-bg-subtle hover:text-text-primary'
                 )}
               >
                 #{tag}
@@ -514,7 +505,7 @@ function ProjectCard({
 
       {/* Footer Meta or Trash Quick Actions */}
       {isTrash ? (
-        <div className="mt-3 pt-2.5 border-t border-border-default flex items-center justify-between gap-2">
+        <div className="mt-3 pt-2.5 flex items-center justify-between gap-2">
           <EditorButton
             tone="surface"
             size="xs"
@@ -535,7 +526,7 @@ function ProjectCard({
           </EditorButton>
         </div>
       ) : (
-        <div className="mt-3 pt-2.5 border-t border-border-default flex items-center justify-between text-[11px] text-text-muted">
+        <div className="mt-3 pt-2 flex items-center justify-between text-[11px] text-text-muted">
           <span>
             {project.nodeCount
               ? `${project.nodeCount} node${project.nodeCount === 1 ? '' : 's'}${
@@ -598,8 +589,8 @@ function ProjectListView({
     allManageableIds.length > 0 && allManageableIds.every((id) => selectedProjects.includes(id))
 
   return (
-    <div className="rounded-2xl bg-bg-surface border border-border-default overflow-hidden">
-      <div className="grid grid-cols-12 items-center gap-2 px-4 sm:px-5 py-2.5 bg-bg-elevated/80 border-b border-border-default text-[10px] font-semibold text-text-muted uppercase tracking-[0.12em]">
+    <div className="rounded-2xl bg-bg-surface overflow-hidden">
+      <div className="grid grid-cols-12 items-center gap-2 px-4 sm:px-5 py-2.5 bg-bg-elevated/80 border-b border-white/[0.05] text-[10px] font-semibold text-text-muted uppercase tracking-[0.12em]">
         <div className="col-span-1 flex items-center">
           {allManageableIds.length > 0 && (
             <Checkbox
@@ -690,10 +681,10 @@ function ProjectListView({
                         type="button"
                         onClick={() => onSelectTag(tag)}
                         className={cn(
-                          'rounded-md px-1.5 py-0.5 text-[10px] border cursor-pointer transition-colors',
+                          'rounded-md px-1.5 py-0.5 text-[10px] cursor-pointer transition-colors',
                           activeTag?.toLowerCase() === tag.toLowerCase()
-                            ? 'bg-accent-primary-dim border-accent-primary/45 text-accent-primary'
-                            : 'bg-bg-elevated border-border-default text-text-secondary hover:text-text-primary'
+                            ? 'bg-accent-primary-dim text-accent-primary font-medium'
+                            : 'bg-bg-elevated text-text-secondary hover:bg-bg-subtle hover:text-text-primary'
                         )}
                       >
                         #{tag}
@@ -856,7 +847,6 @@ export function ProjectDashboard({
   const [selectedProjects, setSelectedProjects] = useState<string[]>([])
   const [activeTag, setActiveTag] = useState<string | null>(null)
   const [activeTab, setActiveTab] = useState<'my-projects' | 'shared'>('my-projects')
-  const [retentionDialogOpen, setRetentionDialogOpen] = useState(false)
 
   const filterKey = `${collectionView}|${activeTab}|${searchQuery}`
   const [lastFilterKey, setLastFilterKey] = useState(filterKey)
@@ -887,7 +877,7 @@ export function ProjectDashboard({
           {Array.from({ length: 4 }).map((_, idx) => (
             <div
               key={idx}
-              className="rounded-2xl bg-bg-surface border border-border-default p-3.5 space-y-3"
+              className="rounded-2xl bg-bg-surface p-3.5 space-y-3"
             >
               <div className="h-32 w-full rounded-xl bg-bg-elevated animate-pulse" />
               <div className="h-4 w-2/3 rounded-md bg-bg-elevated animate-pulse" />
@@ -967,9 +957,9 @@ export function ProjectDashboard({
       <GhostScrollArea
         orientation="vertical"
         className="h-full w-full"
-        viewportClassName="px-5 py-6 sm:px-8 sm:py-7"
+        viewportClassName="flex flex-col px-5 py-6 sm:px-8 sm:py-7"
       >
-        <div className="flex flex-col space-y-6">
+        <div className="flex flex-1 min-h-full flex-col space-y-6">
           {/* Workspace Header & Controls */}
           <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
             <div>
@@ -998,7 +988,7 @@ export function ProjectDashboard({
                 <div
                   role="tablist"
                   aria-label="Project collections"
-                  className="inline-flex items-center gap-1 rounded-2xl bg-bg-surface border border-border-default p-1"
+                  className="inline-flex items-center gap-1 rounded-2xl bg-bg-surface p-1"
                 >
                   <EditorButton
                     type="button"
@@ -1053,7 +1043,7 @@ export function ProjectDashboard({
                 </EditorButton>
               )}
 
-              <div className="flex items-center gap-1 rounded-xl bg-bg-surface border border-border-default p-1">
+              <div className="flex items-center gap-1 rounded-xl bg-bg-surface p-1">
                 <EditorButton
                   tone={viewMode === 'grid' ? 'surface' : 'ghost3d'}
                   size="icon-sm"
@@ -1126,34 +1116,6 @@ export function ProjectDashboard({
             </div>
           </div>
 
-          {/* Trash 7-Day Retention Policy Banner */}
-          {collectionView === 'trash' && (
-            <div className="rounded-2xl bg-bg-surface border border-border-default p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-              <div className="flex items-start gap-3">
-                <div className="p-2 rounded-xl bg-bg-elevated border border-border-default text-accent-primary shrink-0">
-                  <ShieldCheck className="h-4 w-4" />
-                </div>
-                <div>
-                  <p className="text-xs font-semibold text-text-primary">
-                    Starter Plan · 7-day Trash retention
-                  </p>
-                  <p className="text-xs text-text-muted mt-0.5">
-                    Trashed canvases are automatically deleted after 7 days. Upgrade to Pro (30
-                    days) or Team (90 days) to extend recovery windows.
-                  </p>
-                </div>
-              </div>
-              <EditorButton
-                tone="primarySoft"
-                size="sm"
-                onClick={() => setRetentionDialogOpen(true)}
-                className="shrink-0 text-xs"
-              >
-                Extend retention
-              </EditorButton>
-            </div>
-          )}
-
           {/* Recent Quick-Jump Strip (Active view only) */}
           {collectionView === 'active' && recentProjects.length > 0 && !isFiltered && (
             <section className="space-y-2.5">
@@ -1167,7 +1129,7 @@ export function ProjectDashboard({
                     key={project._id}
                     href={`/editor/${project.roomId}`}
                     prefetch={true}
-                    className="p-3 rounded-2xl bg-bg-surface border border-border-default hover:border-accent-primary/45 hover:bg-bg-elevated flex items-center gap-3 transition-colors"
+                    className="p-3 rounded-2xl bg-bg-surface hover:bg-bg-elevated flex items-center gap-3 transition-colors"
                   >
                     <div className="h-11 w-11 shrink-0 rounded-xl overflow-hidden">
                       <CanvasPreview snapshot={project.canvasSnapshot} compact />
@@ -1317,7 +1279,7 @@ export function ProjectDashboard({
           )}
 
           {/* Main Projects Content */}
-          <section className="flex-1 min-h-0">
+          <section className="flex-1 flex flex-col min-h-0">
             {currentList.length > 0 ? (
               viewMode === 'grid' ? (
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
@@ -1362,7 +1324,7 @@ export function ProjectDashboard({
                 />
               )
             ) : (
-              <div className="min-h-[320px] flex flex-col items-center justify-center text-center px-6 py-16">
+              <div className="flex-1 min-h-[320px] flex flex-col items-center justify-center text-center px-6 py-16">
                 <EmptyStateIllustration
                   type={
                     isFiltered
@@ -1395,7 +1357,7 @@ export function ProjectDashboard({
                   <>
                     <p className="text-sm font-semibold text-text-primary">Trash is empty</p>
                     <p className="text-xs text-text-muted mt-1.5 max-w-sm">
-                      Deleted canvases stay in Trash for 7 days so you can recover them anytime.
+                      Deleted canvases can be restored from here before permanent removal.
                     </p>
                   </>
                 ) : activeTab === 'shared' ? (
@@ -1428,69 +1390,21 @@ export function ProjectDashboard({
               </div>
             )}
           </section>
+
+          {collectionView === 'trash' && (
+            <p className="mt-auto pt-6 pb-1 text-center text-[11px] text-text-faint/80">
+              Deleted items stay here for {DEFAULT_TRASH_RETENTION_DAYS} days, you can{' '}
+              <Link
+                href="/#pricing"
+                className="underline underline-offset-4 text-text-muted/80 hover:text-text-secondary transition-colors"
+              >
+                upgrade
+              </Link>{' '}
+              anytime to have it for longer.
+            </p>
+          )}
         </div>
       </GhostScrollArea>
-
-      {/* Trash Retention Upgrade Packs Dialog */}
-      <Dialog open={retentionDialogOpen} onOpenChange={setRetentionDialogOpen}>
-        <DialogContent showCloseButton className="sm:max-w-[540px]">
-          <DialogHeader className="pr-8">
-            <DialogTitle className="text-base font-semibold font-heading">
-              Extend Trash retention
-            </DialogTitle>
-            <DialogDescription className="text-xs text-text-muted">
-              Keep deleted canvases recoverable longer by upgrading your workspace pack.
-            </DialogDescription>
-          </DialogHeader>
-
-          <div className="space-y-2.5 py-1">
-            {TRASH_RETENTION_TIERS.map((tier) => {
-              const isCurrent = tier.id === 'starter'
-              return (
-                <div
-                  key={tier.id}
-                  className={cn(
-                    'rounded-2xl border p-3.5 flex items-start justify-between gap-3',
-                    isCurrent
-                      ? 'bg-bg-elevated border-accent-primary/40'
-                      : 'bg-bg-surface border-border-default'
-                  )}
-                >
-                  <div className="space-y-1">
-                    <div className="flex items-center gap-2">
-                      <span className="text-sm font-semibold text-text-primary">{tier.name}</span>
-                      <span className="rounded-md bg-bg-subtle px-2 py-0.5 text-[10px] font-mono text-accent-primary">
-                        {tier.retentionDays} days
-                      </span>
-                    </div>
-                    <p className="text-xs text-text-muted">{tier.summary}</p>
-                  </div>
-                  <span className="text-xs font-semibold text-text-primary shrink-0">
-                    {tier.priceLabel}
-                  </span>
-                </div>
-              )
-            })}
-          </div>
-
-          <DialogFooter>
-            <EditorButton
-              tone="socket"
-              size="sm"
-              onClick={() => setRetentionDialogOpen(false)}
-            >
-              Close
-            </EditorButton>
-            <Link
-              href="/#pricing"
-              onClick={() => setRetentionDialogOpen(false)}
-              className={editorButtonClass({ tone: 'primary', size: 'sm' })}
-            >
-              View Plans
-            </Link>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
     </>
   )
 }

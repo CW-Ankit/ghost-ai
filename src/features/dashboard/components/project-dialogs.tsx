@@ -137,7 +137,7 @@ export function ProjectDialogsComponent({ state }: ProjectDialogsProps) {
                       'flex flex-col items-start text-left p-2.5 rounded-xl border transition-all cursor-pointer',
                       !selectedTemplateSlug
                         ? 'bg-accent-primary-dim border-accent-primary/45 text-text-primary'
-                        : 'bg-white/[0.03] border-white/[0.07] text-text-secondary hover:bg-white/[0.05]'
+                        : 'bg-white/[0.03] border-transparent text-text-secondary hover:bg-white/[0.06]'
                     )}
                   >
                     <span className="text-xs font-medium">Blank Canvas</span>
@@ -155,7 +155,7 @@ export function ProjectDialogsComponent({ state }: ProjectDialogsProps) {
                           'flex flex-col items-start text-left p-2.5 rounded-xl border transition-all cursor-pointer',
                           isActive
                             ? 'bg-accent-primary-dim border-accent-primary/45 text-text-primary'
-                            : 'bg-white/[0.03] border-white/[0.07] text-text-secondary hover:bg-white/[0.05]'
+                            : 'bg-white/[0.03] border-transparent text-text-secondary hover:bg-white/[0.06]'
                         )}
                       >
                         <span className="text-xs font-medium truncate w-full">{tpl.name}</span>
@@ -173,7 +173,7 @@ export function ProjectDialogsComponent({ state }: ProjectDialogsProps) {
               <label title="Project URL identifier" className="text-[11px] font-medium text-text-muted uppercase tracking-wider">
                 Room ID Preview
               </label>
-              <div className="flex items-center gap-2 px-3.5 py-2.5 rounded-xl bg-white/[0.04] border border-white/[0.07] text-text-secondary font-mono text-xs truncate">
+              <div className="flex items-center gap-2 px-3.5 py-2.5 rounded-xl bg-white/[0.04] text-text-secondary font-mono text-xs truncate">
                 <span className="text-text-muted shrink-0">ghost.ai/</span>
                 <span className="truncate">room-{slugifyRoomName(resolvedName) || 'your-project'}-XXXXX</span>
               </div>
@@ -345,7 +345,7 @@ export function ProjectDialogsComponent({ state }: ProjectDialogsProps) {
       <Dialog open={true} onOpenChange={closeDialog}>
         <DialogContent showCloseButton className="sm:max-w-[480px]">
           <DialogHeader className="flex-row items-center gap-3 pr-8">
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-bg-elevated border border-border-default text-accent-primary">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-bg-elevated text-accent-primary">
               <Tag className="h-5 w-5" />
             </div>
             <div className="min-w-0">
@@ -419,7 +419,7 @@ export function ProjectDialogsComponent({ state }: ProjectDialogsProps) {
                       key={tag}
                       type="button"
                       onClick={() => toggleTag(tag)}
-                      className="inline-flex items-center gap-1 rounded-lg bg-bg-elevated border border-border-default px-2.5 py-1 text-xs text-text-secondary hover:border-border-subtle hover:text-text-primary transition-colors cursor-pointer"
+                      className="inline-flex items-center gap-1 rounded-lg bg-bg-elevated px-2.5 py-1 text-xs text-text-secondary hover:bg-bg-subtle hover:text-text-primary transition-colors cursor-pointer"
                     >
                       <Plus className="h-3 w-3 text-text-muted" />
                       <span>#{tag}</span>

@@ -128,7 +128,7 @@ function StrokeWidthPicker({
             'flex-1 h-7 flex items-center justify-center rounded-lg border transition-colors',
             value === w
               ? 'bg-accent-primary/15 border-accent-primary/70 text-accent-primary'
-              : 'border-white/[0.08] text-text-secondary hover:bg-white/[0.04]'
+              : 'border-transparent bg-white/[0.04] text-text-secondary hover:bg-white/[0.08]'
           )}
         >
           <span
@@ -356,7 +356,7 @@ export function PropertiesPanel() {
                           'h-7 rounded-lg border text-[10px] font-medium transition-colors',
                           currentFillStyle === opt.id
                             ? 'bg-accent-primary/15 border-accent-primary/70 text-accent-primary'
-                            : 'border-white/[0.08] text-text-muted hover:text-text-primary hover:bg-white/[0.04]'
+                            : 'border-transparent bg-white/[0.04] text-text-muted hover:text-text-primary hover:bg-white/[0.08]'
                         )}
                       >
                         {opt.label}
@@ -389,7 +389,7 @@ export function PropertiesPanel() {
                             'flex-1 h-7 flex items-center justify-center rounded-lg border transition-colors',
                             currentBorderStyle === style
                               ? 'bg-accent-primary/15 border-accent-primary/70 text-accent-primary'
-                              : 'border-white/[0.08] text-text-secondary hover:bg-white/[0.04]'
+                              : 'border-transparent bg-white/[0.04] text-text-secondary hover:bg-white/[0.08]'
                           )}
                         >
                           {style === 'none' ? (
@@ -436,7 +436,7 @@ export function PropertiesPanel() {
                             'flex-1 h-7 rounded-lg border text-[10px] transition-colors',
                             currentRoughness === r.level
                               ? 'bg-accent-primary/15 border-accent-primary/70 text-accent-primary font-medium'
-                              : 'border-white/[0.08] text-text-muted hover:text-text-primary hover:bg-white/[0.04]'
+                              : 'border-transparent bg-white/[0.04] text-text-muted hover:text-text-primary hover:bg-white/[0.08]'
                           )}
                         >
                           {isFrameOnly ? r.label : r.label.slice(0, 3)}
@@ -458,7 +458,7 @@ export function PropertiesPanel() {
                               'flex-1 h-7 rounded-lg border text-[10px] capitalize transition-colors',
                               currentRoundness === r
                                 ? 'bg-accent-primary/15 border-accent-primary/70 text-accent-primary font-medium'
-                                : 'border-white/[0.08] text-text-muted hover:text-text-primary hover:bg-white/[0.04]'
+                                : 'border-transparent bg-white/[0.04] text-text-muted hover:text-text-primary hover:bg-white/[0.08]'
                             )}
                           >
                             {r}
@@ -480,7 +480,7 @@ export function PropertiesPanel() {
                     type="button"
                     onClick={handleSelectFrameContents}
                     title="Select all nodes inside this frame"
-                    className="h-7 flex items-center justify-center gap-1 rounded-lg border border-white/[0.08] text-[10px] text-text-secondary hover:text-text-primary hover:bg-white/[0.05]"
+                    className="h-7 flex items-center justify-center gap-1 rounded-lg bg-white/[0.04] text-[10px] text-text-secondary hover:text-text-primary hover:bg-white/[0.08]"
                   >
                     <BoxSelect className="h-3 w-3" />
                     <span>Select Inside</span>
@@ -489,7 +489,7 @@ export function PropertiesPanel() {
                     type="button"
                     onClick={handleFitFrame}
                     title="Resize frame tightly around contents"
-                    className="h-7 flex items-center justify-center gap-1 rounded-lg border border-white/[0.08] text-[10px] text-text-secondary hover:text-text-primary hover:bg-white/[0.05]"
+                    className="h-7 flex items-center justify-center gap-1 rounded-lg bg-white/[0.04] text-[10px] text-text-secondary hover:text-text-primary hover:bg-white/[0.08]"
                   >
                     <Maximize2 className="h-3 w-3" />
                     <span>Fit Contents</span>
@@ -513,7 +513,7 @@ export function PropertiesPanel() {
                           'h-7 flex items-center justify-center rounded-lg border transition-colors',
                           currentShape === shape
                             ? 'bg-accent-primary/15 border-accent-primary/70 text-accent-primary'
-                            : 'border-white/[0.08] text-text-secondary hover:bg-white/[0.04]'
+                            : 'border-transparent bg-white/[0.04] text-text-secondary hover:bg-white/[0.08]'
                         )}
                       >
                         {SHAPE_ICONS[shape]}
@@ -538,7 +538,7 @@ export function PropertiesPanel() {
                           'flex-1 h-7 rounded-lg border text-[11px] uppercase transition-colors',
                           currentFontSize === size
                             ? 'bg-accent-primary/15 border-accent-primary/70 text-accent-primary font-semibold'
-                            : 'border-white/[0.08] text-text-muted hover:text-text-primary'
+                            : 'border-transparent bg-white/[0.04] text-text-muted hover:text-text-primary hover:bg-white/[0.08]'
                         )}
                       >
                         {size}
@@ -561,7 +561,7 @@ export function PropertiesPanel() {
                           'flex-1 h-7 flex items-center justify-center rounded-lg border transition-colors',
                           currentTextAlign === align
                             ? 'bg-accent-primary/15 border-accent-primary/70 text-accent-primary'
-                            : 'border-white/[0.08] text-text-muted hover:text-text-primary'
+                            : 'border-transparent bg-white/[0.04] text-text-muted hover:text-text-primary hover:bg-white/[0.08]'
                         )}
                       >
                         {icon}
@@ -597,7 +597,7 @@ export function PropertiesPanel() {
                     type="button"
                     onClick={() => handleAlign('left')}
                     title="Align left"
-                    className="h-7 flex items-center justify-center rounded-lg border border-white/[0.08] text-text-secondary hover:text-text-primary hover:bg-white/[0.05]"
+                    className="h-7 flex items-center justify-center rounded-lg bg-white/[0.04] text-text-secondary hover:text-text-primary hover:bg-white/[0.08]"
                   >
                     <AlignHorizontalJustifyStart className="h-3.5 w-3.5" />
                   </button>
@@ -605,7 +605,7 @@ export function PropertiesPanel() {
                     type="button"
                     onClick={() => handleAlign('center')}
                     title="Align horizontal center"
-                    className="h-7 flex items-center justify-center rounded-lg border border-white/[0.08] text-text-secondary hover:text-text-primary hover:bg-white/[0.05]"
+                    className="h-7 flex items-center justify-center rounded-lg bg-white/[0.04] text-text-secondary hover:text-text-primary hover:bg-white/[0.08]"
                   >
                     <AlignHorizontalJustifyCenter className="h-3.5 w-3.5" />
                   </button>
@@ -613,7 +613,7 @@ export function PropertiesPanel() {
                     type="button"
                     onClick={() => handleAlign('right')}
                     title="Align right"
-                    className="h-7 flex items-center justify-center rounded-lg border border-white/[0.08] text-text-secondary hover:text-text-primary hover:bg-white/[0.05]"
+                    className="h-7 flex items-center justify-center rounded-lg bg-white/[0.04] text-text-secondary hover:text-text-primary hover:bg-white/[0.08]"
                   >
                     <AlignHorizontalJustifyEnd className="h-3.5 w-3.5" />
                   </button>
@@ -621,7 +621,7 @@ export function PropertiesPanel() {
                     type="button"
                     onClick={() => handleAlign('top')}
                     title="Align top"
-                    className="h-7 flex items-center justify-center rounded-lg border border-white/[0.08] text-text-secondary hover:text-text-primary hover:bg-white/[0.05]"
+                    className="h-7 flex items-center justify-center rounded-lg bg-white/[0.04] text-text-secondary hover:text-text-primary hover:bg-white/[0.08]"
                   >
                     <AlignVerticalJustifyStart className="h-3.5 w-3.5" />
                   </button>
@@ -629,7 +629,7 @@ export function PropertiesPanel() {
                     type="button"
                     onClick={() => handleAlign('middle')}
                     title="Align vertical middle"
-                    className="h-7 flex items-center justify-center rounded-lg border border-white/[0.08] text-text-secondary hover:text-text-primary hover:bg-white/[0.05]"
+                    className="h-7 flex items-center justify-center rounded-lg bg-white/[0.04] text-text-secondary hover:text-text-primary hover:bg-white/[0.08]"
                   >
                     <AlignVerticalJustifyCenter className="h-3.5 w-3.5" />
                   </button>
@@ -637,7 +637,7 @@ export function PropertiesPanel() {
                     type="button"
                     onClick={() => handleAlign('bottom')}
                     title="Align bottom"
-                    className="h-7 flex items-center justify-center rounded-lg border border-white/[0.08] text-text-secondary hover:text-text-primary hover:bg-white/[0.05]"
+                    className="h-7 flex items-center justify-center rounded-lg bg-white/[0.04] text-text-secondary hover:text-text-primary hover:bg-white/[0.08]"
                   >
                     <AlignVerticalJustifyEnd className="h-3.5 w-3.5" />
                   </button>
@@ -647,7 +647,7 @@ export function PropertiesPanel() {
                     <button
                       type="button"
                       onClick={() => handleDistribute('horizontal')}
-                      className="h-7 flex items-center justify-center gap-1 rounded-lg border border-white/[0.08] text-[10px] text-text-secondary hover:text-text-primary hover:bg-white/[0.05]"
+                      className="h-7 flex items-center justify-center gap-1 rounded-lg bg-white/[0.04] text-[10px] text-text-secondary hover:text-text-primary hover:bg-white/[0.08]"
                     >
                       <AlignHorizontalSpaceBetween className="h-3 w-3" />
                       <span>Dist H</span>
@@ -655,7 +655,7 @@ export function PropertiesPanel() {
                     <button
                       type="button"
                       onClick={() => handleDistribute('vertical')}
-                      className="h-7 flex items-center justify-center gap-1 rounded-lg border border-white/[0.08] text-[10px] text-text-secondary hover:text-text-primary hover:bg-white/[0.05]"
+                      className="h-7 flex items-center justify-center gap-1 rounded-lg bg-white/[0.04] text-[10px] text-text-secondary hover:text-text-primary hover:bg-white/[0.08]"
                     >
                       <AlignVerticalSpaceBetween className="h-3 w-3" />
                       <span>Dist V</span>
@@ -675,7 +675,7 @@ export function PropertiesPanel() {
                       type="button"
                       onClick={() => handleReorder('back')}
                       title="Send to back"
-                      className="h-7 flex items-center justify-center rounded-lg border border-white/[0.08] text-text-secondary hover:text-text-primary hover:bg-white/[0.05]"
+                      className="h-7 flex items-center justify-center rounded-lg bg-white/[0.04] text-text-secondary hover:text-text-primary hover:bg-white/[0.08]"
                     >
                       <ArrowDownToLine className="h-3.5 w-3.5" />
                     </button>
@@ -683,7 +683,7 @@ export function PropertiesPanel() {
                       type="button"
                       onClick={() => handleReorder('backward')}
                       title="Send backward"
-                      className="h-7 flex items-center justify-center rounded-lg border border-white/[0.08] text-text-secondary hover:text-text-primary hover:bg-white/[0.05]"
+                      className="h-7 flex items-center justify-center rounded-lg bg-white/[0.04] text-text-secondary hover:text-text-primary hover:bg-white/[0.08]"
                     >
                       <ArrowDown className="h-3.5 w-3.5" />
                     </button>
@@ -691,7 +691,7 @@ export function PropertiesPanel() {
                       type="button"
                       onClick={() => handleReorder('forward')}
                       title="Bring forward"
-                      className="h-7 flex items-center justify-center rounded-lg border border-white/[0.08] text-text-secondary hover:text-text-primary hover:bg-white/[0.05]"
+                      className="h-7 flex items-center justify-center rounded-lg bg-white/[0.04] text-text-secondary hover:text-text-primary hover:bg-white/[0.08]"
                     >
                       <ArrowUp className="h-3.5 w-3.5" />
                     </button>
@@ -699,7 +699,7 @@ export function PropertiesPanel() {
                       type="button"
                       onClick={() => handleReorder('front')}
                       title="Bring to front"
-                      className="h-7 flex items-center justify-center rounded-lg border border-white/[0.08] text-text-secondary hover:text-text-primary hover:bg-white/[0.05]"
+                      className="h-7 flex items-center justify-center rounded-lg bg-white/[0.04] text-text-secondary hover:text-text-primary hover:bg-white/[0.08]"
                     >
                       <ArrowUpToLine className="h-3.5 w-3.5" />
                     </button>
@@ -711,7 +711,7 @@ export function PropertiesPanel() {
                     type="button"
                     onClick={handleDuplicate}
                     title="Duplicate (Ctrl+D)"
-                    className="h-7 flex items-center justify-center gap-1.5 rounded-lg border border-white/[0.08] text-[11px] text-text-secondary hover:text-text-primary hover:bg-white/[0.05]"
+                    className="h-7 flex items-center justify-center gap-1.5 rounded-lg bg-white/[0.04] text-[11px] text-text-secondary hover:text-text-primary hover:bg-white/[0.08]"
                   >
                     <Copy className="h-3 w-3" />
                     <span>Duplicate</span>
@@ -720,7 +720,7 @@ export function PropertiesPanel() {
                     type="button"
                     onClick={handleDelete}
                     title="Delete selected (Del)"
-                    className="h-7 flex items-center justify-center gap-1.5 rounded-lg border border-state-error/30 text-[11px] text-state-error hover:bg-state-error/10"
+                    className="h-7 flex items-center justify-center gap-1.5 rounded-lg bg-state-error/10 text-[11px] text-state-error hover:bg-state-error/20"
                   >
                     <Trash2 className="h-3 w-3" />
                     <span>Delete</span>
@@ -794,7 +794,7 @@ export function PropertiesPanel() {
                       'h-7 rounded-lg border text-[10px] transition-colors',
                       currentEdgeLineType === opt.id
                         ? 'bg-accent-primary/15 border-accent-primary/70 text-accent-primary font-medium'
-                        : 'border-white/[0.08] text-text-muted hover:text-text-primary hover:bg-white/[0.04]'
+                        : 'border-transparent bg-white/[0.04] text-text-muted hover:text-text-primary hover:bg-white/[0.08]'
                     )}
                   >
                     {opt.label}
@@ -817,7 +817,7 @@ export function PropertiesPanel() {
                         'flex-1 h-7 flex items-center justify-center rounded-lg border transition-colors',
                         currentEdgeWidth === w
                           ? 'bg-accent-primary/15 border-accent-primary/70 text-accent-primary'
-                          : 'border-white/[0.08] text-text-secondary hover:bg-white/[0.04]'
+                          : 'border-transparent bg-white/[0.04] text-text-secondary hover:bg-white/[0.08]'
                       )}
                     >
                       <span
@@ -842,7 +842,7 @@ export function PropertiesPanel() {
                         'flex-1 h-7 flex items-center justify-center rounded-lg border transition-colors',
                         currentEdgeLineStyle === style
                           ? 'bg-accent-primary/15 border-accent-primary/70 text-accent-primary'
-                          : 'border-white/[0.08] text-text-secondary hover:bg-white/[0.04]'
+                          : 'border-transparent bg-white/[0.04] text-text-secondary hover:bg-white/[0.08]'
                       )}
                     >
                       <svg width="14" height="4" viewBox="0 0 14 4">
@@ -876,7 +876,7 @@ export function PropertiesPanel() {
                       'h-7 rounded-lg border text-[10px] capitalize transition-colors',
                       currentEdgeArrow === type
                         ? 'bg-accent-primary/15 border-accent-primary/70 text-accent-primary font-medium'
-                        : 'border-white/[0.08] text-text-muted hover:text-text-primary hover:bg-white/[0.04]'
+                        : 'border-transparent bg-white/[0.04] text-text-muted hover:text-text-primary hover:bg-white/[0.08]'
                     )}
                   >
                     {type}
@@ -893,7 +893,7 @@ export function PropertiesPanel() {
                   'h-7 flex items-center justify-center gap-1 rounded-lg border text-[10px] transition-colors',
                   currentEdgeAnimated
                     ? 'bg-accent-primary/15 border-accent-primary/70 text-accent-primary font-medium'
-                    : 'border-white/[0.08] text-text-secondary hover:text-text-primary hover:bg-white/[0.04]'
+                    : 'border-transparent bg-white/[0.04] text-text-secondary hover:text-text-primary hover:bg-white/[0.08]'
                 )}
               >
                 <Activity className="h-3 w-3" />
@@ -903,7 +903,7 @@ export function PropertiesPanel() {
                 type="button"
                 onClick={handleReverseEdges}
                 title="Swap source and target direction"
-                className="h-7 flex items-center justify-center gap-1 rounded-lg border border-white/[0.08] text-[10px] text-text-secondary hover:text-text-primary hover:bg-white/[0.04]"
+                className="h-7 flex items-center justify-center gap-1 rounded-lg bg-white/[0.04] text-[10px] text-text-secondary hover:text-text-primary hover:bg-white/[0.08]"
               >
                 <ArrowLeftRight className="h-3 w-3" />
                 <span>Reverse</span>
@@ -913,7 +913,7 @@ export function PropertiesPanel() {
             <button
               type="button"
               onClick={handleDelete}
-              className="w-full h-7 flex items-center justify-center gap-1.5 rounded-lg border border-state-error/30 text-[11px] text-state-error hover:bg-state-error/10"
+              className="w-full h-7 flex items-center justify-center gap-1.5 rounded-lg bg-state-error/10 text-[11px] text-state-error hover:bg-state-error/20"
             >
               <Trash2 className="h-3 w-3" />
               <span>{selectedEdges.length > 1 ? `Delete ${selectedEdges.length} Connectors` : 'Delete Connector'}</span>

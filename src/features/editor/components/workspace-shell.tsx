@@ -45,7 +45,7 @@ function SaveStatusIndicator({ isReadOnly }: { isReadOnly?: boolean }) {
   if (isReadOnly) {
     return (
       <div
-        className="gap-1.5 h-8 px-2.5 rounded-lg border border-border-subtle bg-bg-subtle/50 text-text-muted text-xs font-medium inline-flex items-center select-none"
+        className="gap-1.5 h-8 px-2.5 rounded-lg bg-bg-subtle/60 text-text-muted text-xs font-medium inline-flex items-center select-none"
         title="Project is view-only. Changes cannot be saved."
       >
         <Eye className="h-3.5 w-3.5 text-accent-primary" />
@@ -282,7 +282,7 @@ function WorkspaceShellInner({ children }: WorkspaceShellProps) {
   if (project?.trashedAt) {
     return (
       <div className="h-screen w-full flex items-center justify-center bg-bg-base text-text-primary p-6">
-        <div className="max-w-md w-full rounded-3xl bg-bg-surface border border-border-default p-6 text-center space-y-4">
+        <div className="max-w-md w-full rounded-3xl bg-bg-surface p-6 text-center space-y-4">
           <div className="space-y-1.5">
             <h1 className="font-heading text-lg font-semibold">This canvas is in Trash</h1>
             <p className="text-xs text-text-muted leading-relaxed">

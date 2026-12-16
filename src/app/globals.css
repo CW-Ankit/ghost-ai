@@ -116,7 +116,7 @@
 
 @layer base {
   * {
-    @apply border-border outline-ring/50;
+    @apply border-border;
   }
 
   @media (prefers-reduced-motion: no-preference) {
@@ -235,4 +235,10 @@
 
   .react-flow__edgeupdater:active {
     cursor: grabbing;
+  }
+
+  .react-flow__pane:focus,
+  .react-flow__node:focus,
+  .react-flow__edge:focus {
+    outline: none;
   }

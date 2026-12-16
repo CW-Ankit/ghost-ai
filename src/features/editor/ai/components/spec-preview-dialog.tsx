@@ -134,7 +134,7 @@ const MARKDOWN_COMPONENTS: Components = {
     </td>
   ),
   pre: ({ children }) => (
-    <pre className="my-3.5 overflow-x-auto rounded-xl border border-border-default bg-bg-base p-3.5 font-mono text-xs leading-relaxed text-text-primary">
+    <pre className="my-3.5 overflow-x-auto rounded-xl bg-bg-base/80 p-3.5 font-mono text-xs leading-relaxed text-text-primary">
       {children}
     </pre>
   ),
@@ -149,7 +149,7 @@ const MARKDOWN_COMPONENTS: Components = {
     }
     return (
       <code
-        className="rounded-md bg-bg-subtle px-1.5 py-0.5 font-mono text-[11.5px] text-accent-primary border border-border-default/70"
+        className="rounded-md bg-bg-subtle px-1.5 py-0.5 font-mono text-[11.5px] text-accent-primary"
         {...props}
       >
         {children}
@@ -343,7 +343,7 @@ export function SpecPreviewDialog({
                 <div
                   role="tablist"
                   aria-label="Specification view mode"
-                  className="inline-flex items-center gap-0.5 rounded-xl bg-bg-base/80 border border-border-default p-0.5 mr-1"
+                  className="inline-flex items-center gap-0.5 rounded-xl bg-bg-base/80 p-0.5 mr-1"
                 >
                   <button
                     type="button"
@@ -474,7 +474,7 @@ export function SpecPreviewDialog({
         ) : (
           <div className="flex-1 min-h-0 flex flex-col gap-2.5 overflow-hidden">
             {/* Compact Markdown Formatting Bar */}
-            <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-bg-base/75 border border-border-default px-2.5 py-1.5 shrink-0">
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-bg-base/75 px-2.5 py-1.5 shrink-0">
               <div className="flex flex-wrap items-center gap-1">
                 {FORMAT_ACTIONS.map((action) => {
                   const Icon = action.icon
@@ -504,7 +504,7 @@ export function SpecPreviewDialog({
                 mode === 'split' ? 'grid-cols-1 md:grid-cols-2' : 'grid-cols-1'
               )}
             >
-              <div className="flex flex-col min-h-0 rounded-2xl border border-border-default bg-bg-base/80 overflow-hidden">
+              <div className="flex flex-col min-h-0 rounded-2xl bg-bg-base/80 overflow-hidden">
                 <textarea
                   ref={textareaRef}
                   data-selectable="true"
@@ -521,7 +521,7 @@ export function SpecPreviewDialog({
               {mode === 'split' && (
                 <GhostScrollArea
                   orientation="vertical"
-                  className="min-h-0 rounded-2xl border border-border-default bg-bg-surface/60 px-4"
+                  className="min-h-0 rounded-2xl bg-bg-surface/60 px-4"
                   viewportClassName="py-3 pr-2"
                 >
                   <article ref={specMarkdownRef} data-selectable="true" className="max-w-none font-sans">

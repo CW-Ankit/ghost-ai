@@ -209,7 +209,7 @@ export function AISidebar({ isOpen, onClose, projectId, isReadOnly = false }: AI
                               )}
                             >
                               <div className="flex items-center gap-2.5">
-                                <div className="p-1.5 rounded-lg bg-bg-surface border border-border-subtle group-hover:border-accent-ai/30 group-hover:text-accent-ai-text text-text-muted transition-colors">
+                                <div className="p-1.5 rounded-lg bg-bg-surface group-hover:text-accent-ai-text text-text-muted transition-colors">
                                   <Icon className="h-3.5 w-3.5" />
                                 </div>
                                 <span className="font-medium text-text-secondary group-hover:text-text-primary transition-colors">
@@ -466,7 +466,7 @@ export function AISidebar({ isOpen, onClose, projectId, isReadOnly = false }: AI
                       {[0, 1, 2].map((index) => (
                         <div
                           key={index}
-                          className="rounded-2xl bg-bg-elevated border border-border-default p-3.5 flex items-center gap-2.5 animate-pulse"
+                          className="rounded-2xl bg-bg-elevated p-3.5 flex items-center gap-2.5 animate-pulse"
                         >
                           <div className="h-8 w-8 rounded-xl bg-bg-subtle flex-shrink-0" />
                           <div className="flex-1 space-y-1.5">
@@ -492,7 +492,7 @@ export function AISidebar({ isOpen, onClose, projectId, isReadOnly = false }: AI
                       {specs.map((spec) => (
                         <div
                           key={spec._id}
-                          className="rounded-2xl bg-bg-elevated border border-border-default p-3 flex items-center justify-between gap-2.5 transition-colors hover:border-border-subtle"
+                          className="rounded-2xl bg-bg-elevated p-3 flex items-center justify-between gap-2.5 transition-colors hover:bg-bg-subtle/90"
                         >
                           <button
                             type="button"
@@ -500,7 +500,7 @@ export function AISidebar({ isOpen, onClose, projectId, isReadOnly = false }: AI
                             className="flex items-center gap-2.5 min-w-0 flex-1 text-left cursor-pointer group outline-none"
                             title={spec.title}
                           >
-                            <div className="p-2 rounded-xl bg-bg-subtle border border-border-subtle text-accent-primary flex-shrink-0">
+                            <div className="p-2 rounded-xl bg-bg-subtle text-accent-primary flex-shrink-0">
                               <FileText className="h-4 w-4" />
                             </div>
                             <div className="min-w-0 flex-1">

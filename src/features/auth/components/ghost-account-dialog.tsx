@@ -968,7 +968,7 @@ export function GhostAccountDialog({
                               'px-3 py-2 rounded-xl text-xs font-medium capitalize border transition-all cursor-pointer text-center',
                               settings.gridStyle === style
                                 ? 'bg-[#182d3b] text-accent-primary border-[#7ecbd4]/40 shadow-[inset_0_1px_0_rgba(255,255,255,0.1)]'
-                                : 'bg-white/[0.03] text-text-secondary border-white/[0.06] hover:bg-white/[0.06]'
+                                : 'bg-white/[0.04] text-text-secondary border-transparent hover:bg-white/[0.07]'
                             )}
                           >
                             {style}
@@ -994,7 +994,7 @@ export function GhostAccountDialog({
                               'p-3 rounded-xl text-xs font-medium border text-left flex flex-col gap-1.5 transition-all cursor-pointer',
                               settings.canvasTheme === theme.id
                                 ? 'border-[#7ecbd4]/50 bg-white/[0.06] text-accent-primary'
-                                : 'border-white/[0.06] bg-white/[0.02] text-text-secondary hover:bg-white/[0.05]'
+                                : 'border-transparent bg-white/[0.03] text-text-secondary hover:bg-white/[0.06]'
                             )}
                           >
                             <div
@@ -1015,7 +1015,7 @@ export function GhostAccountDialog({
                     Drawing &amp; Connector Defaults
                   </span>
 
-                  <div className="rounded-2xl bg-white/[0.025] border border-white/[0.06] divide-y divide-white/[0.06]">
+                  <div className="rounded-2xl bg-white/[0.03] divide-y divide-white/[0.06]">
                     {/* Default Connector */}
                     <div className="p-4 space-y-2.5">
                       <div className="text-xs font-medium text-text-primary">
@@ -1035,7 +1035,7 @@ export function GhostAccountDialog({
                               'px-3 py-2 rounded-xl text-xs font-medium border transition-all cursor-pointer text-center',
                               settings.defaultConnectorStyle === conn.id
                                 ? 'bg-[#182d3b] text-accent-primary border-[#7ecbd4]/40'
-                                : 'bg-white/[0.03] text-text-secondary border-white/[0.06] hover:bg-white/[0.06]'
+                                : 'bg-white/[0.04] text-text-secondary border-transparent hover:bg-white/[0.07]'
                             )}
                           >
                             {conn.label}
@@ -1062,7 +1062,7 @@ export function GhostAccountDialog({
                               'px-3 py-2 rounded-xl text-xs font-medium border transition-all cursor-pointer text-center',
                               settings.defaultArrowhead === arrow.id
                                 ? 'bg-[#182d3b] text-accent-primary border-[#7ecbd4]/40'
-                                : 'bg-white/[0.03] text-text-secondary border-white/[0.06] hover:bg-white/[0.06]'
+                                : 'bg-white/[0.04] text-text-secondary border-transparent hover:bg-white/[0.07]'
                             )}
                           >
                             {arrow.label}
@@ -1109,7 +1109,7 @@ export function GhostAccountDialog({
                   </p>
                 </div>
 
-                <div className="rounded-2xl bg-white/[0.025] border border-white/[0.06] divide-y divide-white/[0.06]">
+                <div className="rounded-2xl bg-white/[0.03] divide-y divide-white/[0.06]">
                   {/* AI Model Selection */}
                   <div className="p-4 space-y-3">
                     <div className="text-xs font-medium text-text-primary">Reasoning Engine</div>
@@ -1139,7 +1139,7 @@ export function GhostAccountDialog({
                             'p-3 rounded-xl border text-left flex flex-col justify-between transition-all cursor-pointer',
                             settings.aiModel === model.id
                               ? 'bg-[#182d3b] border-[#7ecbd4]/50 shadow-[inset_0_1px_0_rgba(255,255,255,0.1)]'
-                              : 'bg-white/[0.03] border-white/[0.06] hover:bg-white/[0.05]'
+                              : 'bg-white/[0.04] border-transparent hover:bg-white/[0.07]'
                           )}
                         >
                           <div>
@@ -1181,7 +1181,7 @@ export function GhostAccountDialog({
                             'px-3 py-2 rounded-xl text-xs font-medium border transition-all cursor-pointer text-center',
                             settings.aiDetailLevel === lvl.id
                               ? 'bg-[#182d3b] text-accent-primary border-[#7ecbd4]/40'
-                              : 'bg-white/[0.03] text-text-secondary border-white/[0.06] hover:bg-white/[0.06]'
+                              : 'bg-white/[0.04] text-text-secondary border-transparent hover:bg-white/[0.07]'
                           )}
                         >
                           {lvl.label}
@@ -1245,7 +1245,7 @@ export function GhostAccountDialog({
                   </p>
                 </div>
 
-                <div className="rounded-2xl bg-white/[0.025] border border-white/[0.06] divide-y divide-white/[0.06]">
+                <div className="rounded-2xl bg-white/[0.03] divide-y divide-white/[0.06]">
                   {/* Export Scale */}
                   <div className="p-4 space-y-2.5">
                     <div className="text-xs font-medium text-text-primary">
@@ -1273,7 +1273,7 @@ export function GhostAccountDialog({
                             'p-3 rounded-xl border text-center transition-all cursor-pointer',
                             settings.exportScale === item.scale
                               ? 'bg-[#182d3b] border-[#7ecbd4]/50 text-accent-primary'
-                              : 'bg-white/[0.03] border-white/[0.06] text-text-secondary hover:bg-white/[0.06]'
+                              : 'bg-white/[0.04] border-transparent text-text-secondary hover:bg-white/[0.07]'
                           )}
                         >
                           <div className="text-xs font-semibold">{item.label}</div>
@@ -1299,7 +1299,7 @@ export function GhostAccountDialog({
                             'px-3 py-2 rounded-xl text-xs font-medium border transition-all cursor-pointer text-center',
                             settings.exportBackground === bg.id
                               ? 'bg-[#182d3b] text-accent-primary border-[#7ecbd4]/40'
-                              : 'bg-white/[0.03] text-text-secondary border-white/[0.06] hover:bg-white/[0.06]'
+                              : 'bg-white/[0.04] text-text-secondary border-transparent hover:bg-white/[0.07]'
                           )}
                         >
                           {bg.label}

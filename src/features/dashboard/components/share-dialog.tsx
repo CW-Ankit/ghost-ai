@@ -193,14 +193,14 @@ export function ShareDialog({
         >
           <div className="space-y-5">
           {/* Public Link Sharing Toggle Card */}
-          <div className="p-3.5 rounded-2xl bg-white/[0.03] border border-white/[0.06] space-y-2.5">
+          <div className="p-3.5 rounded-2xl bg-white/[0.03] space-y-2.5">
             <div className="flex items-center justify-between gap-3">
               <div className="flex items-center gap-2.5 min-w-0">
                 <div
-                  className={`p-2 rounded-xl border flex items-center justify-center transition-colors shrink-0 ${
+                  className={`p-2 rounded-xl flex items-center justify-center transition-colors shrink-0 ${
                     isPublic
-                      ? 'bg-accent-primary-dim text-accent-primary border-accent-primary/40'
-                      : 'bg-white/[0.04] text-text-muted border-white/[0.08]'
+                      ? 'bg-accent-primary-dim text-accent-primary'
+                      : 'bg-white/[0.05] text-text-muted'
                   }`}
                 >
                   {isPublic ? <Globe className="h-4 w-4" /> : <Lock className="h-4 w-4" />}
@@ -209,10 +209,10 @@ export function ShareDialog({
                   <div className="flex items-center gap-2">
                     <h4 className="text-xs font-semibold text-text-primary">Public Link Sharing</h4>
                     <span
-                      className={`text-[10px] px-2 py-0.5 rounded-md font-medium border ${
+                      className={`text-[10px] px-2 py-0.5 rounded-md font-medium ${
                         isPublic
-                          ? 'bg-accent-primary-dim text-accent-primary border-accent-primary/40'
-                          : 'bg-white/[0.04] text-text-muted border-white/[0.08]'
+                          ? 'bg-accent-primary-dim text-accent-primary'
+                          : 'bg-white/[0.05] text-text-muted'
                       }`}
                     >
                       {isPublic ? 'View Only' : 'Restricted'}
@@ -309,10 +309,10 @@ export function ShareDialog({
                     {collaborators.map((collab) => (
                       <div
                         key={collab.email}
-                        className="flex items-center justify-between p-2 rounded-xl bg-white/[0.03] border border-white/[0.06] hover:border-white/[0.12] transition-colors"
+                        className="flex items-center justify-between p-2 rounded-xl bg-white/[0.03] hover:bg-white/[0.06] transition-colors"
                       >
                         <div className="flex items-center gap-2.5 min-w-0">
-                          <Avatar className="h-7 w-7 border border-white/10 shrink-0">
+                          <Avatar className="h-7 w-7 shrink-0">
                             <AvatarImage src={collab.avatarUrl || ''} />
                             <AvatarFallback className="bg-bg-subtle text-text-secondary text-[10px]">
                               {collab.email[0].toUpperCase()}

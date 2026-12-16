@@ -445,7 +445,7 @@ export function GhostOrgProfileDialog({ open, onOpenChange }: GhostOrgProfileDia
               {isAdmin && (
                 <form
                   onSubmit={handleInviteMember}
-                  className="rounded-2xl bg-white/[0.03] border border-white/[0.06] p-3.5 space-y-3"
+                  className="rounded-2xl bg-white/[0.03] p-3.5 space-y-3"
                 >
                   <label
                     htmlFor={inviteId}
@@ -587,7 +587,7 @@ export function GhostOrgProfileDialog({ open, onOpenChange }: GhostOrgProfileDia
           {tab === 'settings' && (
             <div className="space-y-5">
               {isAdmin && (
-                <div className="flex items-center justify-between gap-4 rounded-2xl bg-white/[0.03] border border-white/[0.06] p-3.5">
+                <div className="flex items-center justify-between gap-4 rounded-2xl bg-white/[0.03] p-3.5">
                   <div className="flex items-center gap-3">
                     <GhostAvatar
                       imageUrl={organization.imageUrl}
