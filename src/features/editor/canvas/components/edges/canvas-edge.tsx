@@ -4,13 +4,12 @@ import React, { useState, useEffect, useRef } from 'react'
 import {
   EdgeLabelRenderer,
   EdgeProps,
-  getSmoothStepPath,
-  getStraightPath,
-  getBezierPath,
   useReactFlow,
 } from '@xyflow/react'
 import { cn } from '@/lib/utils'
 import { useEditorRoom } from '@/features/editor/context/editor-room-context'
+import { useEdgeRoutePlan } from '@/features/editor/canvas/context/edge-routing-context'
+import { resolveRoutedEdgeGeometry } from '@/features/editor/canvas/lib/edge-routing'
 import { subscribeEditEdgeLabel } from '../../lib/canvas-commands'
 import {
   CanvasEdgeData,
@@ -38,6 +37,7 @@ function CanvasEdgeComponent({
 }: EdgeProps) {
   const { setEdges } = useReactFlow()
   const { isReadOnly } = useEditorRoom()
+  const routePlan = useEdgeRoutePlan(id)
   const edgeData = (data as CanvasEdgeData | undefined) ?? {}
   const [isEditing, setIsEditing] = useState(false)
   const [isHovered, setIsHovered] = useState(false)
@@ -69,37 +69,29 @@ function CanvasEdgeComponent({
     return subscribeEditEdgeLabel(id, startEditing)
   }, [id, isReadOnly, startEditing])
 
-  let edgePath: string
-  let labelX: number
-  let labelY: number
-
-  if (lineType === 'straight') {
-    ;[edgePath, labelX, labelY] = getStraightPath({
-      sourceX,
-      sourceY,
-      targetX,
-      targetY,
-    })
-  } else if (lineType === 'bezier') {
-    ;[edgePath, labelX, labelY] = getBezierPath({
+  const routed = resolveRoutedEdgeGeometry(
+    {
+      id,
+      lineType,
+      label: committedLabel,
       sourceX,
       sourceY,
       sourcePosition,
       targetX,
       targetY,
       targetPosition,
-    })
-  } else {
-    ;[edgePath, labelX, labelY] = getSmoothStepPath({
-      sourceX,
-      sourceY,
-      sourcePosition,
-      targetX,
-      targetY,
-      targetPosition,
-      borderRadius: lineType === 'step' ? 0 : 12,
-    })
-  }
+    },
+    routePlan
+  )
+  const {
+    path: edgePath,
+    sourceX: routedSourceX,
+    sourceY: routedSourceY,
+    targetX: routedTargetX,
+    targetY: routedTargetY,
+    labelX,
+    labelY,
+  } = routed
 
   const handleDoubleClick = (e: React.MouseEvent) => {
     if (isReadOnly) return
@@ -134,7 +126,15 @@ function CanvasEdgeComponent({
   }
 
   const dashArray = isAnimated && lineStyle === 'solid' ? '6 4' : DASH_MAP[lineStyle]
-  const finalColor = selected ? 'var(--accent-primary)' : isHovered ? 'var(--text-secondary)' : strokeColor
+  const baseVisibleColor =
+    strokeColor === 'var(--border-subtle)'
+      ? 'color-mix(in srgb, var(--text-muted) 62%, var(--border-subtle))'
+      : strokeColor
+  const finalColor = selected
+    ? 'var(--accent-primary)'
+    : isHovered
+      ? 'var(--text-primary)'
+      : baseVisibleColor
   const renderedWidth = selected ? Math.max(baseStrokeWidth + 0.75, 2) : baseStrokeWidth
 
   const markerEndId = `${id}-end`
@@ -210,7 +210,9 @@ function CanvasEdgeComponent({
         stroke={finalColor}
         strokeWidth={renderedWidth}
         strokeDasharray={dashArray}
-        strokeOpacity={selected || isHovered ? 1 : 0.78}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        strokeOpacity={selected || isHovered ? 1 : 0.9}
         markerEnd={showEndMarker ? `url(#${markerEndId})` : undefined}
         markerStart={showStartMarker ? `url(#${markerStartId})` : undefined}
         onDoubleClick={isReadOnly ? undefined : handleDoubleClick}
@@ -243,16 +245,16 @@ function CanvasEdgeComponent({
       {!isReadOnly && (selected || isHovered) && (
         <g pointerEvents="none">
           <circle
-            cx={sourceX}
-            cy={sourceY}
+            cx={routedSourceX}
+            cy={routedSourceY}
             r={5}
             fill="#0d1117"
             stroke="var(--accent-primary)"
             strokeWidth={1.75}
           />
           <circle
-            cx={targetX}
-            cy={targetY}
+            cx={routedTargetX}
+            cy={routedTargetY}
             r={5}
             fill="#0d1117"
             stroke="var(--accent-primary)"

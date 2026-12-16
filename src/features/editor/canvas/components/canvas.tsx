@@ -44,6 +44,7 @@ import { CanvasToolProvider, useCanvasTool } from '../context/canvas-tool-contex
 import { PropertiesPanel } from './properties-panel'
 import { ShortcutsDialog } from './shortcuts-dialog'
 import { ContextMenu, ContextMenuState } from './context-menu'
+import { EdgeRoutingProvider } from '@/features/editor/canvas/context/edge-routing-context'
 import { GhostConnecting, GhostEmptyCanvas } from '@/components/illustrations'
 import { useAppSettings } from '@/hooks/use-app-settings'
 import {
@@ -1279,7 +1280,8 @@ function CanvasInner({ projectId }: { projectId: string }) {
       onDoubleClick={handleCanvasDoubleClick}
       onContextMenu={handleContextMenu}
     >
-      <ReactFlow
+      <EdgeRoutingProvider nodes={interactiveNodes} edges={edges}>
+        <ReactFlow
         nodes={interactiveNodes}
         edges={edges}
         onNodesChange={isReadOnly ? undefined : onNodesChange}
@@ -1350,7 +1352,8 @@ function CanvasInner({ projectId }: { projectId: string }) {
             nodeStrokeColor="rgba(255, 255, 255, 0.16)"
           />
         )}
-      </ReactFlow>
+        </ReactFlow>
+      </EdgeRoutingProvider>
 
       <CollaboratorSelections />
       <LiveCursors />
