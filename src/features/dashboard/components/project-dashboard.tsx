@@ -1173,32 +1173,39 @@ export function ProjectDashboard({
 
           {/* Tag Filters */}
           {allTags.length > 0 && collectionView !== 'trash' && (
-            <GhostScrollArea orientation="horizontal" className="w-full" viewportClassName="pb-1">
-              <div className="flex items-center gap-2 w-max">
-                <span className="text-[11px] uppercase tracking-wider text-text-muted font-medium mr-1 shrink-0">
-                  Tags
-                </span>
-                <EditorButton
-                  tone={activeTag === null ? 'primarySoft' : 'socket'}
-                  size="xs"
-                  onClick={() => setActiveTag(null)}
-                >
-                  All
-                </EditorButton>
-                {allTags.map((tag) => (
+            <div className="flex items-center gap-2.5 min-w-0">
+              <span className="text-[11px] uppercase tracking-wider text-text-muted font-medium shrink-0">
+                Tags
+              </span>
+              <GhostScrollArea
+                orientation="horizontal"
+                hideScrollbar
+                edgeFade
+                className="flex-1 min-w-0"
+              >
+                <div className="flex items-center gap-2 w-max py-0.5">
                   <EditorButton
-                    key={tag}
-                    tone={
-                      activeTag?.toLowerCase() === tag.toLowerCase() ? 'primarySoft' : 'socket'
-                    }
+                    tone={activeTag === null ? 'primarySoft' : 'socket'}
                     size="xs"
-                    onClick={() => toggleTagFilter(tag)}
+                    onClick={() => setActiveTag(null)}
                   >
-                    #{tag}
+                    All
                   </EditorButton>
-                ))}
-              </div>
-            </GhostScrollArea>
+                  {allTags.map((tag) => (
+                    <EditorButton
+                      key={tag}
+                      tone={
+                        activeTag?.toLowerCase() === tag.toLowerCase() ? 'primarySoft' : 'socket'
+                      }
+                      size="xs"
+                      onClick={() => toggleTagFilter(tag)}
+                    >
+                      #{tag}
+                    </EditorButton>
+                  ))}
+                </div>
+              </GhostScrollArea>
+            </div>
           )}
 
           {/* Bulk Action Bar */}

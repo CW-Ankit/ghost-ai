@@ -7,17 +7,76 @@ import { cn } from '@/lib/utils'
 interface GhostScrollAreaProps extends ScrollAreaPrimitive.Root.Props {
   orientation?: 'vertical' | 'horizontal' | 'both'
   viewportClassName?: string
+  hideScrollbar?: boolean
+  edgeFade?: boolean
 }
 
 export function GhostScrollArea({
   className,
   viewportClassName,
   orientation = 'vertical',
+  hideScrollbar = false,
+  edgeFade = false,
   children,
   ...props
 }: GhostScrollAreaProps) {
-  const showVertical = orientation === 'vertical' || orientation === 'both'
-  const showHorizontal = orientation === 'horizontal' || orientation === 'both'
+  const showVertical = !hideScrollbar && (orientation === 'vertical' || orientation === 'both')
+  const showHorizontal = !hideScrollbar && (orientation === 'horizontal' || orientation === 'both')
+
+  const viewportRef = React.useRef<HTMLDivElement | null>(null)
+  const [fadeState, setFadeState] = React.useState<{ left: boolean; right: boolean }>({
+    left: false,
+    right: false,
+  })
+
+  const updateEdgeFade = React.useCallback(() => {
+    if (!edgeFade || orientation !== 'horizontal') return
+    const el = viewportRef.current
+    if (!el) return
+    const hasOverflow = el.scrollWidth - el.clientWidth > 2
+    const nextLeft = hasOverflow && el.scrollLeft > 4
+    const nextRight = hasOverflow && el.scrollLeft + el.clientWidth < el.scrollWidth - 4
+    setFadeState((prev) =>
+      prev.left === nextLeft && prev.right === nextRight
+        ? prev
+        : { left: nextLeft, right: nextRight }
+    )
+  }, [edgeFade, orientation])
+
+  React.useEffect(() => {
+    if (!edgeFade || orientation !== 'horizontal') return
+    const el = viewportRef.current
+    if (!el) return
+
+    updateEdgeFade()
+    const observer =
+      typeof ResizeObserver !== 'undefined' ? new ResizeObserver(() => updateEdgeFade()) : null
+    observer?.observe(el)
+    if (el.firstElementChild) {
+      observer?.observe(el.firstElementChild)
+    }
+    return () => observer?.disconnect()
+  }, [edgeFade, orientation, updateEdgeFade, children])
+
+  const handleWheel = (event: React.WheelEvent<HTMLDivElement>) => {
+    if (orientation !== 'horizontal' || !hideScrollbar) return
+    const el = viewportRef.current
+    if (!el || el.scrollWidth <= el.clientWidth) return
+    if (Math.abs(event.deltaY) > Math.abs(event.deltaX) && event.deltaY !== 0) {
+      el.scrollLeft += event.deltaY
+      updateEdgeFade()
+    }
+  }
+
+  const maskImage = React.useMemo(() => {
+    if (!edgeFade || orientation !== 'horizontal') return undefined
+    if (!fadeState.left && !fadeState.right) return undefined
+    const leftStop = fadeState.left ? 'transparent 0%, black 28px' : 'black 0%'
+    const rightStop = fadeState.right
+      ? 'black calc(100% - 36px), transparent 100%'
+      : 'black 100%'
+    return `linear-gradient(to right, ${leftStop}, ${rightStop})`
+  }, [edgeFade, orientation, fadeState.left, fadeState.right])
 
   return (
     <ScrollAreaPrimitive.Root
@@ -26,9 +85,14 @@ export function GhostScrollArea({
       {...props}
     >
       <ScrollAreaPrimitive.Viewport
+        ref={viewportRef}
         data-slot="ghost-scroll-area-viewport"
+        onScroll={edgeFade ? updateEdgeFade : undefined}
+        onWheel={handleWheel}
+        style={maskImage ? { maskImage, WebkitMaskImage: maskImage } : undefined}
         className={cn(
           'size-full rounded-[inherit] outline-none focus-visible:ring-2 focus-visible:ring-accent-primary/40',
+          hideScrollbar && 'no-scrollbar',
           viewportClassName
         )}
       >

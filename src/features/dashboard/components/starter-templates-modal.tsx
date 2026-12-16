@@ -931,11 +931,12 @@ export function StarterTemplatesModal({
                 </div>
               </DialogHeader>
 
-              {/* Category Filter Strip with Custom Scrollbar */}
+              {/* Category Filter Strip with Edge Fade */}
               <GhostScrollArea
                 orientation="horizontal"
+                hideScrollbar
+                edgeFade
                 className="shrink-0"
-                viewportClassName="pb-2"
               >
                 <div className="flex items-center gap-1.5 w-max">
                   {categories.map((cat) => (
