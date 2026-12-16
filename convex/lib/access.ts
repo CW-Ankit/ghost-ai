@@ -104,8 +104,19 @@ export async function requireIdentity(ctx: QueryCtx | MutationCtx): Promise<User
 export async function isProjectCollaborator(
   ctx: QueryCtx | MutationCtx,
   projectId: Id<'projects'>,
-  email: string | undefined
+  email: string | undefined,
+  userId?: string | null
 ): Promise<boolean> {
+  if (userId) {
+    const userMatch = await ctx.db
+      .query('projectCollaborators')
+      .withIndex('by_projectId_and_userId', (q) =>
+        q.eq('projectId', projectId).eq('userId', userId)
+      )
+      .first()
+    if (userMatch) return true
+  }
+
   if (!email) return false
 
   const normalized = normalizeEmail(email)
@@ -159,8 +170,15 @@ export async function resolveProjectAccess(
     return { role: isOrgAdmin ? 'owner' : 'editor', isReadOnly: false }
   }
 
-  // 3. Email collaborator access
-  if (effectiveEmail && (await isProjectCollaborator(ctx, project._id, effectiveEmail))) {
+  // 3. Email or userId collaborator access
+  if (
+    await isProjectCollaborator(
+      ctx,
+      project._id,
+      effectiveEmail ?? undefined,
+      effectiveUserId
+    )
+  ) {
     return { role: 'editor', isReadOnly: false }
   }
 

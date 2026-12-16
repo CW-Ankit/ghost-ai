@@ -55,27 +55,32 @@ Ghost AI is a real-time collaborative system design workspace. Users describe a 
 
 ### Spec Generation
 
-- The current canvas graph is converted into a Markdown technical specification.
+- The current canvas graph is converted into a Markdown technical specification, optionally guided by custom instructions and a spec template.
 - Specs are persisted as files and linked to the project in the database.
-- Users can view and download generated specs.
+- Users can preview (full GFM Markdown), edit in-app, print/export PDF, and download generated specs.
+
+### Project Lifecycle (Archive, Trash, Pinning, Tags)
+
+- Projects can be tagged, pinned, archived (moved to the Archive view), or moved to Trash.
+- Trashed projects are retained for 7 days by default (with higher retention tiers documented for Pro 30d and Team 90d packs) before automatic permanent deletion, and can be restored or permanently deleted from Trash.
 
 ## Scope
 
 ### In Scope
 
 - Authentication and route protection
-- Project creation and ownership
-- Collaborator access by project
+- Project creation, ownership, pinning, tagging, archiving, and 7-day Trash retention
+- Collaborator access by project and organization invite notifications
 - Starter system design template library and import
-- Real-time shared canvas with nodes, edges, and presence
+- Real-time shared canvas with nodes, edges (connect, detach, reconnect), and presence
 - AI-powered architecture generation from prompts
-- AI-powered Markdown spec generation from the canvas graph
+- AI-powered Markdown spec generation (with custom instructions & templates) and in-app Markdown editing
 - Persistent storage for project metadata and generated artifacts
 - Spec download
 
 ### Out Of Scope
 
-- Billing and subscription systems
+- Live payment gateway / Stripe checkout integration (retention pack upgrades are surfaced as plan tier previews)
 - Enterprise permission tiers beyond owner and collaborator
 - Versioned spec history and review workflows
 - Production object storage migration

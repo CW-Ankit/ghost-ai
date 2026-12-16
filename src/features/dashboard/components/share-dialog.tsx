@@ -8,7 +8,6 @@ import {
   DialogHeader,
   DialogTitle,
   DialogDescription,
-  DialogFooter,
 } from '@/components/ui/dialog'
 import { EditorButton } from '@/components/ui/editor-button'
 import { GhostScrollArea } from '@/components/ui/ghost-scroll-area'
@@ -256,6 +255,12 @@ export function ShareDialog({
                     placeholder="colleague@example.com"
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' && email.trim() && !isLoading) {
+                        e.preventDefault()
+                        void handleInvite()
+                      }
+                    }}
                     className="bg-bg-base/85 border-white/[0.09] text-text-primary placeholder:text-text-faint rounded-xl text-xs h-9 focus-visible:border-accent-primary/65"
                   />
                 </div>
@@ -362,12 +367,6 @@ export function ShareDialog({
           </div>
           </div>
         </GhostScrollArea>
-
-        <DialogFooter>
-          <EditorButton tone="socket" size="sm" onClick={() => onOpenChange(false)}>
-            Close
-          </EditorButton>
-        </DialogFooter>
       </DialogContent>
     </Dialog>
   )

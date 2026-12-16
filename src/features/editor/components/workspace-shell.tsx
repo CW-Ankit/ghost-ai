@@ -279,6 +279,39 @@ function WorkspaceShellInner({ children }: WorkspaceShellProps) {
     return <AccessDenied />
   }
 
+  if (project?.trashedAt) {
+    return (
+      <div className="h-screen w-full flex items-center justify-center bg-bg-base text-text-primary p-6">
+        <div className="max-w-md w-full rounded-3xl bg-bg-surface border border-border-default p-6 text-center space-y-4">
+          <div className="space-y-1.5">
+            <h1 className="font-heading text-lg font-semibold">This canvas is in Trash</h1>
+            <p className="text-xs text-text-muted leading-relaxed">
+              <strong>{project.name}</strong> is scheduled for permanent deletion. Restore it to
+              continue editing.
+            </p>
+          </div>
+          <div className="flex items-center justify-center gap-2.5 pt-1">
+            <Link
+              href="/editor?view=trash"
+              className={editorButtonClass({ tone: 'socket', size: 'sm' })}
+            >
+              Open Trash
+            </Link>
+            {project.canManage && (
+              <EditorButton
+                tone="primary"
+                size="sm"
+                onClick={() => void actions.handleRestoreFromTrash(project._id)}
+              >
+                Restore canvas
+              </EditorButton>
+            )}
+          </div>
+        </div>
+      </div>
+    )
+  }
+
   if (project === undefined) {
     return (
       <div className="h-screen w-full flex items-center justify-center bg-base text-text-muted">

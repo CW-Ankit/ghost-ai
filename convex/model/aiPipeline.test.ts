@@ -47,7 +47,7 @@ const TEST_ACTIVE_MODELS: NimModelSpec[] = [
   },
 ]
 
-describe('NVIDIA NIM AI Pipeline & Model Ports', () => {
+describe('Ghost AI Pipeline & Model Ports', () => {
   it('resolves NIM models and tier aliases', () => {
     expect(resolveNimModel('minimaxai/minimax-m3.1-flash', TEST_ACTIVE_MODELS)).toBe(
       'minimaxai/minimax-m3.1-flash'
@@ -63,11 +63,11 @@ describe('NVIDIA NIM AI Pipeline & Model Ports', () => {
     )
   })
 
-  it('detects NVIDIA NIM fallback HTTP statuses from statusCode or Error messages', () => {
+  it('detects Ghost AI fallback HTTP statuses from statusCode or Error messages', () => {
     const err429 = Object.assign(new Error('Rate limited'), { statusCode: 429 })
     expect(isNimFallbackStatus(err429)).toBe(true)
-    expect(isNimFallbackStatus(new Error('NVIDIA NIM API error (403): forbidden'))).toBe(true)
-    expect(isNimFallbackStatus(new Error('NVIDIA NIM API error (500): server error'))).toBe(false)
+    expect(isNimFallbackStatus(new Error('Ghost AI API error (403): forbidden'))).toBe(true)
+    expect(isNimFallbackStatus(new Error('Ghost AI API error (500): server error'))).toBe(false)
   })
 
   it('strips inline <think> reasoning tags cleanly', () => {
@@ -235,7 +235,7 @@ describe('NVIDIA NIM AI Pipeline & Model Ports', () => {
     const llm: LlmChatPort = {
       complete: vi.fn(async (req) => {
         modelsTried.push(req.model)
-        throw Object.assign(new Error('NVIDIA NIM API error (429): quota'), { statusCode: 429 })
+        throw Object.assign(new Error('Ghost AI API error (429): quota'), { statusCode: 429 })
       }),
     }
 
@@ -254,7 +254,7 @@ describe('NVIDIA NIM AI Pipeline & Model Ports', () => {
       complete: vi.fn(async (req) => {
         modelsTried.push(req.model)
         if (req.model !== DEFAULT_FAST_NIM_MODEL) {
-          throw Object.assign(new Error('NVIDIA NIM API error (404): retired'), {
+          throw Object.assign(new Error('Ghost AI API error (404): retired'), {
             statusCode: 404,
           })
         }

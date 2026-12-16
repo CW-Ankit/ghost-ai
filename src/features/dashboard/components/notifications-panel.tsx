@@ -1,8 +1,12 @@
 'use client'
 
+import { useState } from 'react'
 import Link from 'next/link'
-import { Bell, Check, CheckCheck, Inbox, X } from 'lucide-react'
+import { useRouter } from 'next/navigation'
+import { useOrganizationList } from '@clerk/nextjs'
+import { Bell, Building2, Check, CheckCheck, Inbox, Loader2, X } from 'lucide-react'
 import { useMutation, useQuery } from 'convex/react'
+import { toast } from 'sonner'
 import { api } from '@/convex/_generated/api'
 import type { Id } from '@/convex/_generated/dataModel'
 import { EditorButton } from '@/components/ui/editor-button'
@@ -21,11 +25,62 @@ function formatNotificationTime(timestamp: number): string {
 }
 
 export function NotificationsPanel({ isOpen, onClose }: NotificationsPanelProps) {
+  const router = useRouter()
   const data = useQuery(api.notifications.listMine)
   const markRead = useMutation(api.notifications.markRead)
   const markAllRead = useMutation(api.notifications.markAllRead)
+  const { setActive, userMemberships, userInvitations } = useOrganizationList({
+    userMemberships: { infinite: true },
+    userInvitations: { infinite: true },
+  })
+  const [joiningNotifId, setJoiningNotifId] = useState<string | null>(null)
 
   const notifications = data?.notifications ?? []
+  const pendingOrgInvites = (userInvitations.data || []).filter((inv) => inv.status === 'pending')
+
+  const handleAcceptOrgInvite = async (
+    notificationId: Id<'notifications'>,
+    orgId?: string
+  ) => {
+    const invite = orgId
+      ? pendingOrgInvites.find((inv) => inv.publicOrganizationData?.id === orgId)
+      : pendingOrgInvites[0]
+
+    if (!invite) {
+      await markRead({ notificationId }).catch(() => {})
+      if (orgId && setActive) {
+        const alreadyMember = (userMemberships.data || []).some(
+          (m) => m.organization.id === orgId
+        )
+        if (alreadyMember) {
+          await setActive({ organization: orgId })
+          onClose()
+          router.push('/editor')
+          return
+        }
+      }
+      toast.info('This workspace invitation is no longer pending.')
+      return
+    }
+
+    setJoiningNotifId(notificationId)
+    try {
+      await invite.accept()
+      await userMemberships.revalidate?.()
+      await userInvitations.revalidate?.()
+      if (setActive && invite.publicOrganizationData?.id) {
+        await setActive({ organization: invite.publicOrganizationData.id })
+      }
+      await markRead({ notificationId }).catch(() => {})
+      toast.success(`Joined ${invite.publicOrganizationData?.name || 'workspace'}`)
+      onClose()
+      router.push('/editor')
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Could not accept invitation')
+    } finally {
+      setJoiningNotifId(null)
+    }
+  }
 
   return (
     <>
@@ -53,102 +108,142 @@ export function NotificationsPanel({ isOpen, onClose }: NotificationsPanelProps)
         )}
       >
         <div className="flex h-full w-full flex-col lg:w-[350px] lg:pl-3">
-        <div className="flex h-14 shrink-0 items-center justify-between px-4 lg:px-2">
-          <div className="flex items-center gap-2.5">
-            <Bell className="h-4 w-4 text-accent-primary" />
-            <h2 className="text-sm font-semibold text-text-primary">Notifications</h2>
-            {(data?.unreadCount ?? 0) > 0 && (
-              <span className="text-xs text-text-muted">{data?.unreadCount} unread</span>
-            )}
-          </div>
-          <div className="flex items-center gap-1">
-            {(data?.unreadCount ?? 0) > 0 && (
-              <EditorButton
-                tone="ghost3d"
-                size="icon-sm"
-                aria-label="Mark all notifications as read"
-                title="Mark all as read"
-                onClick={() => void markAllRead({})}
-              >
-                <CheckCheck className="h-4 w-4" />
-              </EditorButton>
-            )}
-            <EditorButton tone="ghost3d" size="icon-sm" aria-label="Close notifications" onClick={onClose}>
-              <X className="h-4 w-4" />
-            </EditorButton>
-          </div>
-        </div>
-
-        <div className="min-h-0 flex-1 overflow-y-auto p-2 lg:px-0">
-          {data === undefined ? (
-            <div className="px-4 py-10 text-center text-sm text-text-muted">Loading notifications...</div>
-          ) : notifications.length === 0 ? (
-            <div className="flex flex-col items-center px-6 py-12 text-center">
-              <Inbox className="mb-3 h-7 w-7 text-text-muted" />
-              <p className="text-sm font-medium text-text-primary">No notifications</p>
-              <p className="mt-1 text-xs text-text-muted">Invites and AI updates appear here.</p>
+          <div className="flex h-14 shrink-0 items-center justify-between px-4 lg:px-2">
+            <div className="flex items-center gap-2.5">
+              <Bell className="h-4 w-4 text-accent-primary" />
+              <h2 className="text-sm font-semibold text-text-primary">Notifications</h2>
+              {(data?.unreadCount ?? 0) > 0 && (
+                <span className="text-xs text-text-muted">{data?.unreadCount} unread</span>
+              )}
             </div>
-          ) : (
-            <ul className="flex flex-col gap-1">
-              {notifications.map((notification) => {
-                const content = (
-                  <>
-                    <span
-                      className={cn(
-                        'mt-1.5 h-2 w-2 shrink-0 rounded-full',
-                        notification.readAt ? 'bg-transparent' : 'bg-accent-primary'
-                      )}
-                    />
-                    <span className="min-w-0 flex-1">
-                      <span className="block text-sm font-medium text-text-primary">{notification.title}</span>
-                      <span className="mt-1 block text-xs leading-relaxed text-text-secondary">{notification.message}</span>
-                      <span className="mt-2 block text-[11px] text-text-muted">
-                        {formatNotificationTime(notification.createdAt)}
-                      </span>
-                    </span>
-                  </>
-                )
-                const onOpen = () => {
-                  if (!notification.readAt) {
-                    void markRead({ notificationId: notification._id as Id<'notifications'> })
-                  }
-                  onClose()
-                }
+            <div className="flex items-center gap-1">
+              {(data?.unreadCount ?? 0) > 0 && (
+                <EditorButton
+                  tone="ghost3d"
+                  size="icon-sm"
+                  aria-label="Mark all notifications as read"
+                  title="Mark all as read"
+                  onClick={() => void markAllRead({})}
+                >
+                  <CheckCheck className="h-4 w-4" />
+                </EditorButton>
+              )}
+              <EditorButton tone="ghost3d" size="icon-sm" aria-label="Close notifications" onClick={onClose}>
+                <X className="h-4 w-4" />
+              </EditorButton>
+            </div>
+          </div>
 
-                return (
-                  <li key={notification._id}>
-                    {notification.roomId ? (
-                      <Link
-                        href={`/editor/${notification.roomId}`}
-                        onClick={onOpen}
+          <div className="min-h-0 flex-1 overflow-y-auto p-2 lg:px-0">
+            {data === undefined ? (
+              <div className="px-4 py-10 text-center text-sm text-text-muted">Loading notifications...</div>
+            ) : notifications.length === 0 ? (
+              <div className="flex flex-col items-center px-6 py-12 text-center">
+                <Inbox className="mb-3 h-7 w-7 text-text-muted" />
+                <p className="text-sm font-medium text-text-primary">No notifications</p>
+                <p className="mt-1 text-xs text-text-muted">Invites and AI updates appear here.</p>
+              </div>
+            ) : (
+              <ul className="flex flex-col gap-1">
+                {notifications.map((notification) => {
+                  const isOrgInvite = notification.type === 'organization_invited'
+                  const matchingPendingInvite =
+                    isOrgInvite && notification.orgId
+                      ? pendingOrgInvites.find(
+                          (inv) => inv.publicOrganizationData?.id === notification.orgId
+                        )
+                      : undefined
+
+                  const content = (
+                    <>
+                      <span
                         className={cn(
-                          'flex gap-3 rounded-xl px-3 py-3 transition-colors hover:bg-white/[0.06]',
-                          !notification.readAt && 'bg-white/[0.025]'
+                          'mt-1.5 h-2 w-2 shrink-0 rounded-sm',
+                          notification.readAt ? 'bg-transparent' : 'bg-accent-primary'
                         )}
-                      >
-                        {content}
-                      </Link>
-                    ) : (
-                      <div className="flex gap-3 rounded-xl px-3 py-3">
-                        {content}
-                        {!notification.readAt && (
-                          <button
-                            type="button"
-                            aria-label="Mark notification as read"
-                            onClick={() => void markRead({ notificationId: notification._id })}
-                            className="h-fit rounded-lg p-1.5 text-text-muted transition-colors hover:bg-white/[0.08] hover:text-text-primary"
-                          >
-                            <Check className="h-3.5 w-3.5" />
-                          </button>
-                        )}
-                      </div>
-                    )}
-                  </li>
-                )
-              })}
-            </ul>
-          )}
-        </div>
+                      />
+                      <span className="min-w-0 flex-1">
+                        <span className="flex items-center gap-1.5 text-sm font-medium text-text-primary">
+                          {isOrgInvite && <Building2 className="h-3.5 w-3.5 text-accent-primary shrink-0" />}
+                          <span className="truncate">{notification.title}</span>
+                        </span>
+                        <span className="mt-1 block text-xs leading-relaxed text-text-secondary">
+                          {notification.message}
+                        </span>
+                        <span className="mt-2 block text-[11px] text-text-muted">
+                          {formatNotificationTime(notification.createdAt)}
+                        </span>
+                      </span>
+                    </>
+                  )
+                  const onOpen = () => {
+                    if (!notification.readAt) {
+                      void markRead({ notificationId: notification._id as Id<'notifications'> })
+                    }
+                    onClose()
+                  }
+
+                  return (
+                    <li key={notification._id}>
+                      {notification.roomId ? (
+                        <Link
+                          href={`/editor/${notification.roomId}`}
+                          onClick={onOpen}
+                          className={cn(
+                            'flex gap-3 rounded-xl px-3 py-3 transition-colors hover:bg-white/[0.06]',
+                            !notification.readAt && 'bg-white/[0.025]'
+                          )}
+                        >
+                          {content}
+                        </Link>
+                      ) : (
+                        <div
+                          className={cn(
+                            'flex flex-col gap-2 rounded-xl px-3 py-3',
+                            !notification.readAt && 'bg-white/[0.025]'
+                          )}
+                        >
+                          <div className="flex gap-3">
+                            {content}
+                            {!notification.readAt && (
+                              <button
+                                type="button"
+                                aria-label="Mark notification as read"
+                                onClick={() => void markRead({ notificationId: notification._id })}
+                                className="h-fit rounded-lg p-1.5 text-text-muted transition-colors hover:bg-white/[0.08] hover:text-text-primary cursor-pointer"
+                              >
+                                <Check className="h-3.5 w-3.5" />
+                              </button>
+                            )}
+                          </div>
+                          {isOrgInvite && matchingPendingInvite && (
+                            <div className="pl-5">
+                              <EditorButton
+                                type="button"
+                                tone="primarySoft"
+                                size="xs"
+                                disabled={joiningNotifId === notification._id}
+                                onClick={() =>
+                                  void handleAcceptOrgInvite(notification._id, notification.orgId)
+                                }
+                                className="h-7 px-3 text-xs"
+                              >
+                                {joiningNotifId === notification._id ? (
+                                  <Loader2 className="h-3 w-3 animate-spin" />
+                                ) : (
+                                  'Accept & Join'
+                                )}
+                              </EditorButton>
+                            </div>
+                          )}
+                        </div>
+                      )}
+                    </li>
+                  )
+                })}
+              </ul>
+            )}
+          </div>
         </div>
       </aside>
     </>

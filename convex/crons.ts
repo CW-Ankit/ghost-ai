@@ -1,6 +1,7 @@
 import { cronJobs } from 'convex/server'
 import { internalMutation } from './_generated/server'
 import { internal } from './_generated/api'
+import { cascadeDeleteProject } from './lib/access'
 
 export const prunePresence = internalMutation({
   args: {},
@@ -49,9 +50,31 @@ export const failStaleTaskRuns = internalMutation({
   },
 })
 
+export const purgeExpiredTrash = internalMutation({
+  args: {},
+  handler: async (ctx) => {
+    const now = Date.now()
+    const expired = await ctx.db
+      .query('projects')
+      .withIndex('by_trashExpiresAt', (q) => q.gt('trashExpiresAt', 0).lte('trashExpiresAt', now))
+      .take(20)
+
+    let purged = 0
+    for (const project of expired) {
+      if (project.trashedAt !== undefined) {
+        await cascadeDeleteProject(ctx, project._id)
+        purged += 1
+      }
+    }
+
+    return purged
+  },
+})
+
 const crons = cronJobs()
 crons.interval('prune-presence', { minutes: 5 }, internal.crons.prunePresence)
 crons.interval('fail-stale-task-runs', { minutes: 5 }, internal.crons.failStaleTaskRuns)
+crons.interval('purge-expired-trash', { hours: 1 }, internal.crons.purgeExpiredTrash)
 crons.interval('sync-nim-free-models', { hours: 24 }, internal.aiModels.syncFreeModels, {})
 
 export default crons

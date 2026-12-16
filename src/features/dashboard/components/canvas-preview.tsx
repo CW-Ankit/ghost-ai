@@ -1,4 +1,4 @@
-import React, { useState } from 'react'
+import React from 'react'
 import type { CanvasSnapshot } from '@/convex/lib/canvasSnapshot'
 import { NODE_COLORS } from '@/lib/canvas/types'
 import { cn } from '@/lib/utils'
@@ -10,8 +10,6 @@ interface CanvasPreviewProps {
 }
 
 export function CanvasPreview({ snapshot, compact = false, className }: CanvasPreviewProps) {
-  const [isHovered, setIsHovered] = useState(false)
-
   const gridStyle: React.CSSProperties = {
     backgroundImage: 'radial-gradient(circle, rgba(255, 255, 255, 0.08) 1px, transparent 1px)',
     backgroundSize: compact ? '10px 10px' : '14px 14px',
@@ -22,7 +20,7 @@ export function CanvasPreview({ snapshot, compact = false, className }: CanvasPr
       <div
         style={gridStyle}
         className={cn(
-          'w-full h-full flex items-center justify-center bg-[#090d12] rounded-xl border border-white/[0.06] text-text-faint',
+          'w-full h-full flex items-center justify-center bg-bg-base rounded-xl border border-border-default text-text-faint',
           className
         )}
       >
@@ -52,19 +50,14 @@ export function CanvasPreview({ snapshot, compact = false, className }: CanvasPr
     <div
       style={gridStyle}
       className={cn(
-        'w-full h-full bg-[#090d12] rounded-xl border border-white/[0.06] overflow-hidden relative transition-colors duration-200',
+        'w-full h-full bg-bg-base rounded-xl border border-border-default overflow-hidden relative',
         className
       )}
-      onMouseEnter={() => setIsHovered(true)}
-      onMouseLeave={() => setIsHovered(false)}
     >
       <svg
         viewBox="-16 -16 132 132"
         preserveAspectRatio="xMidYMid meet"
-        className={cn(
-          'w-full h-full transition-transform duration-300 origin-center',
-          isHovered ? 'scale-110' : 'scale-100'
-        )}
+        className="w-full h-full"
       >
         {snapshot.edges.map((edge, i) => {
           const start = snapshot.nodes.find((n) => n.id === edge.source)

@@ -52,7 +52,7 @@ const SAMPLE_PROJECTS: SearchableProject[] = [
     updatedAt: 2000,
     canvasSnapshot: {
       nodes: [
-        { id: 'n1', label: 'NIM Orchestrator', shape: 'pill', color: 'purple', x: 0, y: 0 },
+        { id: 'n1', label: 'Ghost AI Orchestrator', shape: 'pill', color: 'purple', x: 0, y: 0 },
         { id: 'n2', label: 'Vector Store', shape: 'cylinder', color: 'green', x: 120, y: 0 },
       ],
       edges: [],

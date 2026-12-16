@@ -5,7 +5,9 @@ import {
   getAuthenticatedConvex,
   getOptionalConvex,
   handleApiError,
+  parseJsonBody,
   readVerifiedArtifact,
+  uploadArtifactToBlob,
 } from '@/lib/server/api-auth'
 
 export async function GET(req: NextRequest, { params }: { params: Promise<{ specId: string }> }) {
@@ -49,6 +51,60 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ spec
     })
   } catch (error) {
     return handleApiError(error, 'Failed to download spec')
+  }
+}
+
+export async function PATCH(
+  req: NextRequest,
+  { params }: { params: Promise<{ specId: string }> }
+) {
+  const authResult = await getAuthenticatedConvex()
+  if (!authResult.ok) return authResult.response
+
+  const bodyResult = await parseJsonBody<{
+    title?: unknown
+    content?: unknown
+  }>(req)
+  if (!bodyResult.ok) return bodyResult.response
+
+  const { title, content } = bodyResult.data
+  if (typeof title !== 'string' || !title.trim() || typeof content !== 'string') {
+    return NextResponse.json(
+      { error: 'Both title and content are required' },
+      { status: 400 }
+    )
+  }
+
+  try {
+    const { specId } = await params
+    const spec = await authResult.ctx.convex.query(api.specs.getById, {
+      specId: specId as Id<'specs'>,
+    })
+    if (!spec) {
+      return NextResponse.json({ error: 'Spec not found or unauthorized' }, { status: 404 })
+    }
+
+    const safeSpecId = String(spec._id).replace(/[^a-zA-Z0-9_-]/g, '')
+    const pathname = `specs/${spec.projectId}/${safeSpecId}.md`
+    const { blobUrl } = await uploadArtifactToBlob(
+      pathname,
+      content,
+      'text/markdown;charset=utf-8'
+    )
+
+    await authResult.ctx.convex.mutation(api.specs.update, {
+      specId: spec._id,
+      title: title.trim(),
+      filePath: blobUrl,
+    })
+
+    return NextResponse.json({
+      success: true,
+      title: title.trim(),
+      filePath: blobUrl,
+    })
+  } catch (error) {
+    return handleApiError(error, 'Failed to update spec')
   }
 }
 

@@ -1117,17 +1117,17 @@ export function GhostAccountDialog({
                       {[
                         {
                           id: 'nim-smart' as const,
-                          name: 'NIM Smart',
+                          name: 'Ghost AI Smart',
                           desc: 'Tool-calling architecture & complex system design',
                         },
                         {
                           id: 'nim-fast' as const,
-                          name: 'NIM Fast',
+                          name: 'Ghost AI Fast',
                           desc: 'Fast diagram edits & quick iterations',
                         },
                         {
                           id: 'nim-spec' as const,
-                          name: 'NIM Spec',
+                          name: 'Ghost AI Spec',
                           desc: 'Long-form technical Markdown specifications',
                         },
                       ].map((model) => (

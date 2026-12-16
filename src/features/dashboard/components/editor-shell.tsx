@@ -11,12 +11,16 @@ import { NotificationsPanel } from './notifications-panel'
 import { api } from '@/convex/_generated/api'
 import { useQuery } from 'convex/react'
 
+export type WorkspaceCollectionView = 'active' | 'archive' | 'trash'
+
 interface EditorShellProps {
   defaultDesktopSidebarOpen?: boolean
   actions: ReturnType<typeof useProjectActions>
   activeProjectId?: string
   searchQuery?: string
   sortBy?: string
+  collectionView?: WorkspaceCollectionView
+  onSelectCollectionView?: (view: WorkspaceCollectionView) => void
   locationSlot: React.ReactNode
   searchSlot: React.ReactNode
   actionsSlot: React.ReactNode
@@ -29,6 +33,8 @@ export function EditorShell({
   activeProjectId,
   searchQuery,
   sortBy,
+  collectionView,
+  onSelectCollectionView,
   locationSlot,
   searchSlot,
   actionsSlot,
@@ -38,6 +44,13 @@ export function EditorShell({
   const [mobileSidebarOpen, setMobileSidebarOpen] = React.useState(false)
   const [notificationsOpen, setNotificationsOpen] = React.useState(false)
   const notifications = useQuery(api.notifications.listMine)
+  const hasSyncedNotificationsRef = React.useRef(false)
+
+  React.useEffect(() => {
+    if (hasSyncedNotificationsRef.current) return
+    hasSyncedNotificationsRef.current = true
+    void fetch('/api/notifications/sync', { method: 'POST' }).catch(() => {})
+  }, [])
 
   React.useEffect(() => {
     if (!notificationsOpen) return
@@ -118,6 +131,8 @@ export function EditorShell({
           activeProjectId={activeProjectId}
           searchQuery={searchQuery}
           sortBy={sortBy}
+          collectionView={collectionView}
+          onSelectCollectionView={onSelectCollectionView}
         />
 
         <main className="flex-1 min-w-0 h-full rounded-3xl bg-bg-base shadow-[0_24px_64px_-16px_rgba(0,0,0,0.85),inset_0_1px_0_rgba(255,255,255,0.06)] overflow-hidden relative flex flex-col">

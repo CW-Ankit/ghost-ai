@@ -12,12 +12,15 @@ import {
   resolveProjectAccess,
 } from '../lib/access'
 import { toCanvasSnapshot, type CanvasSnapshot } from '../lib/canvasSnapshot'
+import { DEFAULT_TRASH_RETENTION_DAYS } from '../lib/specTemplates'
 
 const ACTIVE_PRESENCE_WINDOW_MS = 60 * 1000
 const PROJECT_LIST_CAP = 300
+const DAY_MS = 24 * 60 * 60 * 1000
 
 export async function listAccessibleProjects(ctx: QueryCtx, identity: UserIdentity) {
   const userIdentifier = identity.tokenIdentifier
+  const subjectId = identity.subject
   const { orgId } = extractOrgContext(identity)
   const rawEmail = identity.email
   const normalizedEmail = rawEmail ? normalizeEmail(rawEmail) : undefined
@@ -26,7 +29,14 @@ export async function listAccessibleProjects(ctx: QueryCtx, identity: UserIdenti
     .query('favorites')
     .withIndex('by_userId', (q) => q.eq('userId', userIdentifier))
     .take(PROJECT_LIST_CAP)
-  const pinnedProjectIds = new Set(favorites.map((f) => f.projectId))
+  const subjectFavorites =
+    subjectId && subjectId !== userIdentifier
+      ? await ctx.db
+          .query('favorites')
+          .withIndex('by_userId', (q) => q.eq('userId', subjectId))
+          .take(PROJECT_LIST_CAP)
+      : []
+  const pinnedProjectIds = new Set([...favorites, ...subjectFavorites].map((f) => f.projectId))
 
   const rawPrimaryProjects = orgId
     ? await ctx.db
@@ -43,25 +53,34 @@ export async function listAccessibleProjects(ctx: QueryCtx, identity: UserIdenti
   const primaryTruncated = rawPrimaryProjects.length > PROJECT_LIST_CAP
   const primaryProjects = rawPrimaryProjects.slice(0, PROJECT_LIST_CAP)
 
-  let sharedProjects: Doc<'projects'>[] = []
-  let sharedTruncated = false
+  const collabMatches: Doc<'projectCollaborators'>[] = []
+  if (subjectId) {
+    const byUser = await ctx.db
+      .query('projectCollaborators')
+      .withIndex('by_userId', (q) => q.eq('userId', subjectId))
+      .take(PROJECT_LIST_CAP + 1)
+    collabMatches.push(...byUser)
+  }
   if (normalizedEmail) {
     const collaborations = await ctx.db
       .query('projectCollaborators')
       .withIndex('by_email', (q) => q.eq('email', normalizedEmail))
       .take(PROJECT_LIST_CAP + 1)
+    collabMatches.push(...collaborations)
 
-    const legacyCollaborations =
-      rawEmail && rawEmail !== normalizedEmail
-        ? await ctx.db
-            .query('projectCollaborators')
-            .withIndex('by_email', (q) => q.eq('email', rawEmail))
-            .take(PROJECT_LIST_CAP + 1)
-        : []
+    if (rawEmail && rawEmail !== normalizedEmail) {
+      const legacyCollaborations = await ctx.db
+        .query('projectCollaborators')
+        .withIndex('by_email', (q) => q.eq('email', rawEmail))
+        .take(PROJECT_LIST_CAP + 1)
+      collabMatches.push(...legacyCollaborations)
+    }
+  }
 
-    const uniqueSharedIds = Array.from(
-      new Set([...collaborations, ...legacyCollaborations].map((c) => c.projectId))
-    )
+  let sharedProjects: Doc<'projects'>[] = []
+  let sharedTruncated = false
+  if (collabMatches.length > 0) {
+    const uniqueSharedIds = Array.from(new Set(collabMatches.map((c) => c.projectId)))
     sharedTruncated = uniqueSharedIds.length > PROJECT_LIST_CAP
 
     sharedProjects = (
@@ -96,9 +115,15 @@ export async function listAccessibleProjects(ctx: QueryCtx, identity: UserIdenti
     })
   )
 
+  const activeProjects = projectsWithMetadata.filter((p) => p.trashedAt === undefined)
+  const trashedProjects = projectsWithMetadata.filter(
+    (p) => p.trashedAt !== undefined && p.canManage
+  )
+
   return {
-    owned: projectsWithMetadata.filter((p) => primaryProjectIds.has(p._id)),
-    shared: projectsWithMetadata.filter((p) => !primaryProjectIds.has(p._id)),
+    owned: activeProjects.filter((p) => primaryProjectIds.has(p._id)),
+    shared: activeProjects.filter((p) => !primaryProjectIds.has(p._id)),
+    trashed: trashedProjects,
     activeOrgId: orgId,
     hasMore: primaryTruncated || sharedTruncated,
   }
@@ -168,7 +193,8 @@ export async function inviteProjectCollaborator(
   ctx: MutationCtx,
   project: Doc<'projects'>,
   identity: UserIdentity,
-  email: string
+  email: string,
+  options?: { recipientUserId?: string; inviterName?: string }
 ) {
   if (!isValidEmail(email)) {
     throw new ConvexError('Invalid email address')
@@ -176,6 +202,9 @@ export async function inviteProjectCollaborator(
 
   const normalizedEmail = normalizeEmail(email)
   if (identity.email && normalizeEmail(identity.email) === normalizedEmail) {
+    throw new ConvexError('Cannot invite the project owner as a collaborator')
+  }
+  if (options?.recipientUserId && options.recipientUserId === identity.subject) {
     throw new ConvexError('Cannot invite the project owner as a collaborator')
   }
 
@@ -190,20 +219,29 @@ export async function inviteProjectCollaborator(
     throw new ConvexError('User already invited')
   }
 
+  const recipientUserId = options?.recipientUserId?.trim() || undefined
+  const inviterName = options?.inviterName?.trim() || identity.name || undefined
+  const now = Date.now()
+
   await ctx.db.insert('projectCollaborators', {
     projectId: project._id,
     email: normalizedEmail,
-    createdAt: Date.now(),
+    ...(recipientUserId ? { userId: recipientUserId } : {}),
+    createdAt: now,
   })
 
   await ctx.db.insert('notifications', {
     recipientEmail: normalizedEmail,
+    ...(recipientUserId ? { recipientUserId } : {}),
     type: 'collaborator_invited',
-    title: 'You were invited to a project',
-    message: `You now have access to ${project.name}.`,
+    title: 'Project invitation',
+    message: inviterName
+      ? `${inviterName} invited you to collaborate on ${project.name}.`
+      : `You were invited to collaborate on ${project.name}.`,
     projectId: project._id,
     roomId: project.roomId,
-    createdAt: Date.now(),
+    ...(inviterName ? { inviterName } : {}),
+    createdAt: now,
   })
 }
 
@@ -430,4 +468,119 @@ export async function saveProjectCanvasRecord(
   })
 
   return { success: true, canvasJsonPath: args.canvasJsonPath }
+}
+
+export async function moveProjectToTrashRecord(
+  ctx: MutationCtx,
+  project: Doc<'projects'>,
+  identity: UserIdentity
+) {
+  const now = Date.now()
+  if (project.trashedAt !== undefined) return true
+  await ctx.db.patch(project._id, {
+    trashedAt: now,
+    trashExpiresAt: now + DEFAULT_TRASH_RETENTION_DAYS * DAY_MS,
+    trashedBy: identity.tokenIdentifier,
+    preTrashStatus: project.status,
+    updatedAt: now,
+  })
+  return true
+}
+
+export async function restoreProjectFromTrashRecord(
+  ctx: MutationCtx,
+  project: Doc<'projects'>
+) {
+  if (project.trashedAt === undefined) return true
+  const restoredStatus = project.preTrashStatus ?? 'DRAFT'
+  await ctx.db.patch(project._id, {
+    trashedAt: undefined,
+    trashExpiresAt: undefined,
+    trashedBy: undefined,
+    preTrashStatus: undefined,
+    status: restoredStatus,
+    updatedAt: Date.now(),
+  })
+  return true
+}
+
+export async function bulkMoveProjectsToTrash(
+  ctx: MutationCtx,
+  identity: UserIdentity,
+  projectIds: readonly Id<'projects'>[]
+) {
+  const now = Date.now()
+  return bulkApplyProjectAction(ctx, identity, projectIds, async (projectId) => {
+    const project = await ctx.db.get(projectId)
+    if (!project || project.trashedAt !== undefined) return
+    await ctx.db.patch(projectId, {
+      trashedAt: now,
+      trashExpiresAt: now + DEFAULT_TRASH_RETENTION_DAYS * DAY_MS,
+      trashedBy: identity.tokenIdentifier,
+      preTrashStatus: project.status,
+      updatedAt: now,
+    })
+  })
+}
+
+export async function bulkRestoreProjectsFromTrash(
+  ctx: MutationCtx,
+  identity: UserIdentity,
+  projectIds: readonly Id<'projects'>[]
+) {
+  return bulkApplyProjectAction(ctx, identity, projectIds, async (projectId) => {
+    const project = await ctx.db.get(projectId)
+    if (!project || project.trashedAt === undefined) return
+    await ctx.db.patch(projectId, {
+      trashedAt: undefined,
+      trashExpiresAt: undefined,
+      trashedBy: undefined,
+      preTrashStatus: undefined,
+      status: project.preTrashStatus ?? 'DRAFT',
+      updatedAt: Date.now(),
+    })
+  })
+}
+
+export async function duplicateProjectRecord(
+  ctx: MutationCtx,
+  identity: UserIdentity,
+  source: Doc<'projects'>,
+  args: { roomId: string; name?: string }
+) {
+  const trimmedRoomId = args.roomId.trim()
+  if (!trimmedRoomId) {
+    throw new ConvexError('roomId is required')
+  }
+  const existingRoom = await ctx.db
+    .query('projects')
+    .withIndex('by_roomId', (q) => q.eq('roomId', trimmedRoomId))
+    .first()
+  if (existingRoom) {
+    throw new ConvexError('A project with this roomId already exists')
+  }
+
+  const { orgId } = extractOrgContext(identity)
+  const now = Date.now()
+  const copyName = args.name?.trim() || `${source.name} (Copy)`
+
+  return await ctx.db.insert('projects', {
+    ownerId: identity.tokenIdentifier,
+    ...(orgId ? { orgId } : {}),
+    name: copyName,
+    ...(source.description ? { description: source.description } : {}),
+    ...(source.templateSlug ? { templateSlug: source.templateSlug } : {}),
+    ...(source.tags && source.tags.length > 0 ? { tags: source.tags } : {}),
+    ...(source.nodeCount !== undefined ? { nodeCount: source.nodeCount } : {}),
+    ...(source.edgeCount !== undefined ? { edgeCount: source.edgeCount } : {}),
+    ...(source.canvasSnapshot ? { canvasSnapshot: source.canvasSnapshot } : {}),
+    ...(source.canvasJsonPath && source.canvasJsonPath.startsWith('data:')
+      ? { canvasJsonPath: source.canvasJsonPath }
+      : {}),
+    status: 'DRAFT',
+    publicAccess: 'PRIVATE',
+    roomId: trimmedRoomId,
+    createdAt: now,
+    updatedAt: now,
+  })
 }

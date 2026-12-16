@@ -117,10 +117,14 @@ export const patchTaskRun = internalMutation({
           .withIndex('by_projectId_and_email', (q) => q.eq('projectId', project._id))
           .take(500)
         const collaboratorEmails = new Set<string>()
+        const recipientUserIdByEmail = new Map<string, string>()
         for (const collaborator of collaborators) {
           const email = normalizeEmail(collaborator.email)
           collaboratorEmails.add(email)
           recipients.add(email)
+          if (collaborator.userId) {
+            recipientUserIdByEmail.set(email, collaborator.userId)
+          }
         }
         // The owner can never be a collaborator (addCollaborator guard), so
         // include them explicitly in AI notifications (B14).
@@ -139,8 +143,10 @@ export const patchTaskRun = internalMutation({
           : `${taskRun.type === 'design' ? 'Architecture' : 'Specification'} generation finished for ${project.name}.`
 
         for (const recipientEmail of recipients) {
+          const recipientUserId = recipientUserIdByEmail.get(recipientEmail)
           await ctx.db.insert('notifications', {
             recipientEmail,
+            ...(recipientUserId ? { recipientUserId } : {}),
             type,
             title,
             message,

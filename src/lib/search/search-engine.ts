@@ -573,12 +573,17 @@ export function selectProjectCollection<T extends SearchableProject>(
   } = {}
 ): T[] {
   const { searchQuery = '', sortBy = 'recent', activeTag = null, pinFirst = true } = options
-  const byTag = activeTag ? projects.filter((p) => p.tags && p.tags.includes(activeTag)) : [...projects]
+  const normalizedTag = activeTag?.trim().toLowerCase()
+  const byTag = normalizedTag
+    ? projects.filter((p) => p.tags && p.tags.some((t) => t.toLowerCase() === normalizedTag))
+    : [...projects]
   if (!searchQuery.trim()) {
     return sortProjects(byTag, sortBy, pinFirst)
   }
   const parsed = parseSearchQuery(searchQuery)
-  return searchProjects(byTag, parsed).map((r) => r.project as T)
+  const ranked = searchProjects(byTag, parsed).map((r) => r.project as T)
+  if (!pinFirst) return ranked
+  return [...ranked.filter((p) => p.isPinned), ...ranked.filter((p) => !p.isPinned)]
 }
 
 export function extractTopTags(projects: SearchableProject[], limit = 6): string[] {

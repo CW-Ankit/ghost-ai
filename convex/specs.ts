@@ -1,6 +1,6 @@
 import { v, ConvexError } from 'convex/values'
 import { query, mutation } from './_generated/server'
-import { requireProjectOwner, resolveReadableProject } from './lib/access'
+import { requireProjectMember, requireProjectOwner, resolveReadableProject } from './lib/access'
 
 export const listByProject = query({
   args: { projectId: v.id('projects') },
@@ -28,6 +28,35 @@ export const getById = query({
 
     const resolved = await resolveReadableProject(ctx, spec.projectId)
     return resolved ? spec : null
+  },
+})
+
+export const update = mutation({
+  args: {
+    specId: v.id('specs'),
+    title: v.string(),
+    filePath: v.string(),
+  },
+  handler: async (ctx, args) => {
+    const spec = await ctx.db.get(args.specId)
+    if (!spec) {
+      throw new ConvexError('Spec not found')
+    }
+
+    await requireProjectMember(ctx, spec.projectId)
+
+    const trimmedTitle = args.title.trim()
+    if (!trimmedTitle) {
+      throw new ConvexError('Specification title cannot be empty')
+    }
+
+    await ctx.db.patch(args.specId, {
+      title: trimmedTitle,
+      filePath: args.filePath,
+      updatedAt: Date.now(),
+    })
+
+    return true
   },
 })
 

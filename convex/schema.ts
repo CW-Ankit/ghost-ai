@@ -27,18 +27,26 @@ export default defineSchema({
     lastContributorId: v.optional(v.string()),
     canvasSnapshot: v.optional(canvasSnapshotValidator),
     tags: v.optional(v.array(v.string())),
+    trashedAt: v.optional(v.number()),
+    trashExpiresAt: v.optional(v.number()),
+    trashedBy: v.optional(v.string()),
+    preTrashStatus: v.optional(v.union(v.literal('DRAFT'), v.literal('ARCHIVED'), v.literal('REVIEW'))),
   })
     .index('by_ownerId', ['ownerId'])
     .index('by_orgId', ['orgId'])
-    .index('by_roomId', ['roomId']),
+    .index('by_roomId', ['roomId'])
+    .index('by_trashExpiresAt', ['trashExpiresAt']),
 
   projectCollaborators: defineTable({
     projectId: v.id('projects'),
     email: v.string(),
+    userId: v.optional(v.string()),
     createdAt: v.number(),
   })
     .index('by_email', ['email'])
-    .index('by_projectId_and_email', ['projectId', 'email']),
+    .index('by_userId', ['userId'])
+    .index('by_projectId_and_email', ['projectId', 'email'])
+    .index('by_projectId_and_userId', ['projectId', 'userId']),
 
   favorites: defineTable({
     userId: v.string(),
@@ -95,12 +103,15 @@ export default defineSchema({
     filePath: v.string(),
     status: v.union(v.literal('generating'), v.literal('ready'), v.literal('failed')),
     createdAt: v.number(),
+    updatedAt: v.optional(v.number()),
   }).index('by_projectId', ['projectId']),
 
   notifications: defineTable({
     recipientEmail: v.string(),
+    recipientUserId: v.optional(v.string()),
     type: v.union(
       v.literal('collaborator_invited'),
+      v.literal('organization_invited'),
       v.literal('design_completed'),
       v.literal('spec_completed'),
       v.literal('ai_failed')
@@ -109,10 +120,14 @@ export default defineSchema({
     message: v.string(),
     projectId: v.optional(v.id('projects')),
     roomId: v.optional(v.string()),
+    orgId: v.optional(v.string()),
+    orgName: v.optional(v.string()),
+    inviterName: v.optional(v.string()),
     readAt: v.optional(v.number()),
     createdAt: v.number(),
   })
     .index('by_recipientEmail_and_createdAt', ['recipientEmail', 'createdAt'])
+    .index('by_recipientUserId_and_createdAt', ['recipientUserId', 'createdAt'])
     .index('by_projectId', ['projectId']),
 
   templates: defineTable({

@@ -315,6 +315,15 @@ export function GhostOrgProfileDialog({ open, onOpenChange }: GhostOrgProfileDia
         emailAddress: cleanEmail,
         role: inviteRole,
       })
+      await fetch('/api/organizations/notify', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          email: cleanEmail,
+          orgId: organization.id,
+          role: inviteRole,
+        }),
+      }).catch(() => {})
       setInvites((prev) => [inv as OrgInviteRow, ...prev])
       setInviteEmail('')
       toast.success(`Invitation sent to ${cleanEmail}`)

@@ -12,13 +12,18 @@ import {
 import { canvasSnapshotValidator } from './lib/canvasSnapshot'
 import {
   bulkDeleteProjects,
+  bulkMoveProjectsToTrash,
+  bulkRestoreProjectsFromTrash,
   bulkUpdateProjectsStatus,
   createProjectRecord,
+  duplicateProjectRecord,
   inviteProjectCollaborator,
   listAccessibleProjects,
+  moveProjectToTrashRecord,
   removeProjectCollaboratorByEmail,
   renameProjectRecord,
   resolveRoomProjectWithAccess,
+  restoreProjectFromTrashRecord,
   saveProjectCanvasRecord,
   toggleProjectFavorite,
   updateProjectTagsRecord,
@@ -111,6 +116,8 @@ export const addCollaborator = mutation({
   args: {
     projectId: v.id('projects'),
     email: v.string(),
+    recipientUserId: v.optional(v.string()),
+    inviterName: v.optional(v.string()),
   },
   handler: async (ctx, args) => {
     const { identity, project } = await requireProjectOwner(
@@ -118,7 +125,10 @@ export const addCollaborator = mutation({
       args.projectId,
       'Only the project owner can invite collaborators'
     )
-    await inviteProjectCollaborator(ctx, project, identity, args.email)
+    await inviteProjectCollaborator(ctx, project, identity, args.email, {
+      recipientUserId: args.recipientUserId,
+      inviterName: args.inviterName,
+    })
     return true
   },
 })
@@ -179,6 +189,69 @@ export const bulkDelete = mutation({
   handler: async (ctx, args) => {
     const identity = await requireIdentity(ctx)
     return await bulkDeleteProjects(ctx, identity, args.projectIds)
+  },
+})
+
+export const moveToTrash = mutation({
+  args: {
+    projectId: v.id('projects'),
+  },
+  handler: async (ctx, args) => {
+    const { identity, project } = await requireProjectOwner(
+      ctx,
+      args.projectId,
+      'Only the project owner can move this project to Trash'
+    )
+    return await moveProjectToTrashRecord(ctx, project, identity)
+  },
+})
+
+export const bulkMoveToTrash = mutation({
+  args: {
+    projectIds: v.array(v.id('projects')),
+  },
+  handler: async (ctx, args) => {
+    const identity = await requireIdentity(ctx)
+    return await bulkMoveProjectsToTrash(ctx, identity, args.projectIds)
+  },
+})
+
+export const restoreFromTrash = mutation({
+  args: {
+    projectId: v.id('projects'),
+  },
+  handler: async (ctx, args) => {
+    const { project } = await requireProjectOwner(
+      ctx,
+      args.projectId,
+      'Only the project owner can restore this project'
+    )
+    return await restoreProjectFromTrashRecord(ctx, project)
+  },
+})
+
+export const bulkRestoreFromTrash = mutation({
+  args: {
+    projectIds: v.array(v.id('projects')),
+  },
+  handler: async (ctx, args) => {
+    const identity = await requireIdentity(ctx)
+    return await bulkRestoreProjectsFromTrash(ctx, identity, args.projectIds)
+  },
+})
+
+export const duplicate = mutation({
+  args: {
+    projectId: v.id('projects'),
+    roomId: v.string(),
+    name: v.optional(v.string()),
+  },
+  handler: async (ctx, args) => {
+    const { identity, project } = await requireProjectReader(ctx, args.projectId)
+    return await duplicateProjectRecord(ctx, identity, project, {
+      roomId: args.roomId,
+      name: args.name,
+    })
   },
 })
 

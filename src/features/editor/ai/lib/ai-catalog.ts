@@ -8,6 +8,29 @@ import type {
   PromptBarSource,
 } from '@/features/editor/ai/components/prompt-bar'
 import type { StatusMarkStatus } from '@/features/editor/ai/components/status-mark'
+import {
+  DEFAULT_SPEC_TEMPLATE_KEY,
+  SPEC_TEMPLATES,
+  type SpecTemplateOption,
+} from '@/convex/lib/specTemplates'
+
+export { DEFAULT_SPEC_TEMPLATE_KEY, SPEC_TEMPLATES, type SpecTemplateOption }
+
+export const SPEC_PROMPT_TEMPLATES: PromptBarModel[] = SPEC_TEMPLATES.map((tpl) => ({
+  key: tpl.key,
+  name: tpl.name,
+  tag: tpl.tag,
+}))
+
+export const SPEC_SOURCES: PromptBarSource[] = [
+  {
+    key: 'files',
+    name: 'Context file',
+    description: 'Attach .md, .txt, or .json brief',
+    icon: Attachment01Icon,
+    attach: true,
+  },
+]
 
 export interface ToolStepItem {
   id: string

@@ -16,6 +16,7 @@ import type * as lib_access from "../lib/access.js";
 import type * as lib_canvasGraph from "../lib/canvasGraph.js";
 import type * as lib_canvasSnapshot from "../lib/canvasSnapshot.js";
 import type * as lib_claims from "../lib/claims.js";
+import type * as lib_specTemplates from "../lib/specTemplates.js";
 import type * as lib_templateValidators from "../lib/templateValidators.js";
 import type * as model_aiOffline from "../model/aiOffline.js";
 import type * as model_aiPipeline from "../model/aiPipeline.js";
@@ -45,6 +46,7 @@ declare const fullApi: ApiFromModules<{
   "lib/canvasGraph": typeof lib_canvasGraph;
   "lib/canvasSnapshot": typeof lib_canvasSnapshot;
   "lib/claims": typeof lib_claims;
+  "lib/specTemplates": typeof lib_specTemplates;
   "lib/templateValidators": typeof lib_templateValidators;
   "model/aiOffline": typeof model_aiOffline;
   "model/aiPipeline": typeof model_aiPipeline;

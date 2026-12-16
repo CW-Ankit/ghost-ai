@@ -218,7 +218,21 @@
   }
 }
 
-.marquee-viewport:hover .marquee-track,
-.marquee-viewport:focus-within .marquee-track {
-  animation-play-state: paused;
-}
+  .marquee-viewport:hover .marquee-track,
+  .marquee-viewport:focus-within .marquee-track {
+    animation-play-state: paused;
+  }
+
+  /* Reveal connection ports across unlocked nodes during arrow connection or reconnection */
+  [data-canvas-surface='true'][data-connecting='true'] .ghost-node-handle {
+    opacity: 1 !important;
+    pointer-events: auto !important;
+  }
+
+  .react-flow__edgeupdater {
+    cursor: grab;
+  }
+
+  .react-flow__edgeupdater:active {
+    cursor: grabbing;
+  }

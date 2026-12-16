@@ -4,6 +4,7 @@ import {
   type CanvasEdgeLike,
   type CanvasNodeLike,
 } from './aiTools'
+import { resolveSpecTemplate } from '../lib/specTemplates'
 
 function nodeLabel(node: CanvasNodeLike | undefined | null): string {
   if (!node) return ''
@@ -329,7 +330,7 @@ function buildOfflineArchitecture(
           id: 'llm-provider',
           type: 'canvasNode',
           position: { x: 860, y: 280 },
-          data: { label: 'LLM Engine (NVIDIA NIM)', shape: 'hexagon', color: 'purple' },
+          data: { label: 'LLM Engine (Ghost AI)', shape: 'hexagon', color: 'purple' },
         },
         {
           id: 'cache-svc',
@@ -1044,7 +1045,8 @@ export function generateOfflineArchitecture(
 /** Synthesizes a structured Markdown technical specification directly from the canvas graph. */
 export function generateOfflineSpecMarkdown(
   nodes: CanvasNodeLike[],
-  edges: CanvasEdgeLike[]
+  edges: CanvasEdgeLike[],
+  options?: { template?: string; instructions?: string }
 ): string {
   const serviceNodes = nodes.filter(
     (n) => n.data?.shape !== 'freehand' && n.data?.shape !== 'text' && n.data?.shape !== 'frame'
@@ -1059,13 +1061,137 @@ export function generateOfflineSpecMarkdown(
     ? `${primaryService.data.label} Architecture`
     : 'Distributed System Architecture'
 
+  const template = resolveSpecTemplate(options?.template)
+  const cleanInstructions = options?.instructions?.trim()
+  const focusNote = cleanInstructions
+    ? `\n> **Custom Focus:** ${cleanInstructions}\n`
+    : ''
+
   const boundarySection =
     frameNodes.length > 0
       ? `\n### Logical Boundaries & Tiers\n${frameNodes.map((f) => `- **${nodeLabel(f) || 'Boundary Frame'}**: Isolated operational tier / deployment boundary.`).join('\n')}\n`
       : ''
 
-  return `# ${systemTitle} Specification
+  if (template.key === 'security-review') {
+    return `# ${systemTitle} — Security & Threat Model
+${focusNote}
+## 1. Scope & Trust Boundaries
+This security specification evaluates **${specNodes.length} system components**${frameNodes.length > 0 ? ` across **${frameNodes.length} trust zones**` : ''} and **${edges.length} data channels**.
+${boundarySection}
+## 2. STRIDE Threat Matrix
 
+| Component | Primary Exposure | Mitigation Strategy | Control Layer |
+| :--- | :--- | :--- | :--- |
+${specNodes.map((n) => `| **${n.data?.label || n.label || 'Component'}** | Spoofing / Tampering | OIDC JWT validation, strict schema checks, least-privilege IAM | Ingress & Service Mesh |`).join('\n')}
+
+## 3. Channel Encryption & AuthZ
+
+| Source | Target | Channel | Transport & Auth Control |
+| :--- | :--- | :--- | :--- |
+${edges
+  .map((e) => {
+    const srcNode = nodes.find((n) => n.id === e.source)
+    const tgtNode = nodes.find((n) => n.id === e.target)
+    const srcName = srcNode?.data?.label || e.source
+    const tgtName = tgtNode?.data?.label || e.target
+    const label = e.data?.label || e.label || 'Data Transfer'
+    return `| ${srcName} | ${tgtName} | ${label} | TLS 1.3 / mTLS + Scoped Token |`
+  })
+  .join('\n')}
+
+## 4. Secrets, Audit & Compliance
+- **Secrets Management**: Rotate signing keys and service credentials via managed KMS every 90 days.
+- **Data at Rest**: Enforce AES-256 encryption with envelope keys per storage boundary.
+- **Audit Logging**: Emit immutable structured audit events with correlation IDs across all state mutations.
+`
+  }
+
+  if (template.key === 'api-contracts') {
+    return `# ${systemTitle} — API & Data Contracts
+${focusNote}
+## 1. Service Interface Overview
+Defines synchronous API boundaries and asynchronous event contracts across **${specNodes.length} components** and **${edges.length} integrations**.
+
+## 2. Integration Contracts
+
+| Producer | Consumer | Channel / Operation | Delivery Semantics |
+| :--- | :--- | :--- | :--- |
+${edges
+  .map((e) => {
+    const srcNode = nodes.find((n) => n.id === e.source)
+    const tgtNode = nodes.find((n) => n.id === e.target)
+    const srcName = srcNode?.data?.label || e.source
+    const tgtName = tgtNode?.data?.label || e.target
+    const label = e.data?.label || e.label || 'Request / Event'
+    return `| ${srcName} | ${tgtName} | ${label} | Idempotent / At-least-once |`
+  })
+  .join('\n')}
+
+## 3. Component Data Ownership
+
+| Component | Role | Ownership Scope | Consistency Model |
+| :--- | :--- | :--- | :--- |
+${specNodes.map((n) => `| **${n.data?.label || n.label || 'Component'}** | ${n.data?.shape || 'Service'} | Bounded domain state | Strong local / Eventual cross-service |`).join('\n')}
+
+## 4. Versioning & Error Envelope
+\`\`\`json
+{
+  "error": {
+    "code": "VALIDATION_ERROR",
+    "message": "Human-readable failure summary",
+    "requestId": "req_01J..."
+  }
+}
+\`\`\`
+`
+  }
+
+  if (template.key === 'infra-runbook') {
+    return `# ${systemTitle} — Infrastructure & Runbook
+${focusNote}
+## 1. Deployment Topology
+Operational deployment plan covering **${specNodes.length} runtime services** and **${edges.length} network links**.
+${boundarySection}
+## 2. Scaling & Capacity Targets
+
+| Component | Tier | Scaling Trigger | Failover Strategy |
+| :--- | :--- | :--- | :--- |
+${specNodes.map((n) => `| **${n.data?.label || n.label || 'Component'}** | ${n.data?.color || 'default'} | CPU > 70% or P95 > 150ms | Multi-AZ active-active replicas |`).join('\n')}
+
+## 3. SLOs & Recovery Objectives
+- **Availability**: 99.95% monthly uptime across primary user journeys.
+- **RPO / RTO**: RPO < 5 minutes via continuous WAL archiving; RTO < 15 minutes via automated promotion.
+
+## 4. Incident Triage Checklist
+1. Verify health endpoints and error budgets across edge ingress and downstream datastores.
+2. Inspect trace spans and queue consumer lag for saturation bottlenecks.
+3. Trigger traffic drain or fallback circuit-breaker if downstream latency exceeds 500ms.
+`
+  }
+
+  if (template.key === 'adr-brief') {
+    return `# ADR: ${systemTitle}
+${focusNote}
+## Status
+Proposed
+
+## Context
+This Architecture Decision Record captures the structural layout of **${specNodes.length} components** connected by **${edges.length} channels** to satisfy scalability, maintainability, and latency requirements.
+${boundarySection}
+## Key Components & Trade-offs
+
+| Component | Shape | Decision Rationale | Trade-off |
+| :--- | :--- | :--- | :--- |
+${specNodes.map((n) => `| **${n.data?.label || n.label || 'Component'}** | ${n.data?.shape || 'rectangle'} | Clear separation of concerns | Additional network hop & observability overhead |`).join('\n')}
+
+## Consequences
+- Enables independent scaling and deployment per service boundary.
+- Requires unified correlation IDs, contract tests, and automated health checks across **${edges.length} integration edges**.
+`
+  }
+
+  return `# ${systemTitle} Specification
+${focusNote}
 ## 1. Executive Overview
 This document specifies the technical architecture for the **${systemTitle}**. The system comprises **${specNodes.length} structural components**${frameNodes.length > 0 ? ` across **${frameNodes.length} logical boundaries**` : ''} interconnected via **${edges.length} communication channels**. It is designed for horizontal scalability, fault tolerance, low latency, and secure zero-trust operational boundaries.
 

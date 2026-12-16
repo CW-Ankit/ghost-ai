@@ -53,9 +53,14 @@
 
 ## Notifications
 
-- Notifications are persisted in Convex and addressed to normalized Clerk identity email addresses, matching the existing email-based collaborator model.
-- Collaborator invitations notify the invited address. AI design/spec terminal outcomes notify the initiating user and invited collaborators.
-- Authenticated users can only list and update notifications addressed to their verified identity email. The editor header exposes the unread count and a right-side notification panel.
+- Notifications are persisted in Convex and addressed to normalized Clerk identity email addresses and/or resolved Clerk user IDs (`recipientUserId`), matching both email-based collaborator invites and Clerk organization invitations.
+- Collaborator invitations and organization invitations notify the invited user in their in-app notification inbox. AI design/spec terminal outcomes notify the initiating user and invited collaborators.
+- Authenticated users can only list and update notifications addressed to their verified identity email or user ID. A server-verified sync endpoint binds `recipientUserId` from Clerk user records so notifications arrive even when JWT templates omit `email`. The editor header exposes the unread count and a right-side notification panel.
+
+## Project Lifecycle & Trash Retention
+
+- `projects.status` tracks active workflow (`DRAFT`, `REVIEW`) vs `ARCHIVED`. Archived projects are excluded from the main workspace lists and shown in the Archive view.
+- Soft-deleted projects record `trashedAt`, `trashExpiresAt` (default 7 days; plan tiers map Starter=7d, Pro=30d, Team=90d), and `preTrashStatus`. An hourly Convex cron (`purge-expired-trash`) permanently cascade-deletes projects whose `trashExpiresAt` has passed.
 
 ### Design Generation
 

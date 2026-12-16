@@ -12,12 +12,15 @@ export async function POST(req: NextRequest) {
     roomId?: unknown
     nodes?: unknown
     edges?: unknown
+    instructions?: unknown
+    template?: unknown
     model?: unknown
     effort?: unknown
   }>(req)
   if (!bodyResult.ok) return bodyResult.response
 
-  const { projectId, roomId, nodes, edges, model, effort } = bodyResult.data
+  const { projectId, roomId, nodes, edges, instructions, template, model, effort } =
+    bodyResult.data
 
   if (!Array.isArray(nodes) || nodes.length === 0) {
     return NextResponse.json({ error: 'nodes must be a non-empty array' }, { status: 400 })
@@ -38,6 +41,10 @@ export async function POST(req: NextRequest) {
       projectId: resolved.projectId,
       nodes,
       edges: Array.isArray(edges) ? edges : [],
+      ...(typeof instructions === 'string' && instructions.trim()
+        ? { instructions: instructions.trim() }
+        : {}),
+      ...(typeof template === 'string' && template.trim() ? { template: template.trim() } : {}),
       ...(typeof model === 'string' ? { model } : {}),
       ...(typeof effort === 'string' ? { effort } : {}),
     })

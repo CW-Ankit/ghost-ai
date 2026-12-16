@@ -9,8 +9,16 @@ import {
   useViewport,
   MarkerType,
   BackgroundVariant,
+  ConnectionMode,
+  ConnectionLineType,
+  getBezierPath,
+  getSmoothStepPath,
+  getStraightPath,
   addEdge,
   type Connection,
+  type ConnectionLineComponentProps,
+  type HandleType,
+  Position,
 } from '@xyflow/react'
 import '@xyflow/react/dist/style.css'
 import { useLiveblocksFlow } from '@liveblocks/react-flow'
@@ -107,6 +115,131 @@ const BACKGROUND_VARIANTS: Record<'dots' | 'lines' | 'crosses', BackgroundVarian
   dots: BackgroundVariant.Dots,
   lines: BackgroundVariant.Lines,
   crosses: BackgroundVariant.Cross,
+}
+
+function resolveFlowPortPoint(
+  node: CanvasNodeType,
+  handleId: string | null | undefined
+): { x: number; y: number; position: Position } {
+  const dim = getNodeDimensions(node)
+  const side = (handleId || 'right-source').split('-')[0]
+  if (side === 'top') {
+    return { x: node.position.x + dim.width / 2, y: node.position.y, position: Position.Top }
+  }
+  if (side === 'bottom') {
+    return {
+      x: node.position.x + dim.width / 2,
+      y: node.position.y + dim.height,
+      position: Position.Bottom,
+    }
+  }
+  if (side === 'left') {
+    return { x: node.position.x, y: node.position.y + dim.height / 2, position: Position.Left }
+  }
+  return {
+    x: node.position.x + dim.width,
+    y: node.position.y + dim.height / 2,
+    position: Position.Right,
+  }
+}
+
+function buildPreviewEdgePath(params: {
+  lineType: string
+  sourceX: number
+  sourceY: number
+  targetX: number
+  targetY: number
+  sourcePosition: Position
+  targetPosition: Position
+}): string {
+  const { lineType, sourceX, sourceY, targetX, targetY, sourcePosition, targetPosition } = params
+  if (lineType === 'straight') {
+    return getStraightPath({ sourceX, sourceY, targetX, targetY })[0]
+  }
+  if (lineType === 'bezier') {
+    return getBezierPath({
+      sourceX,
+      sourceY,
+      sourcePosition,
+      targetX,
+      targetY,
+      targetPosition,
+    })[0]
+  }
+  return getSmoothStepPath({
+    sourceX,
+    sourceY,
+    sourcePosition,
+    targetX,
+    targetY,
+    targetPosition,
+    borderRadius: lineType === 'step' ? 0 : 12,
+  })[0]
+}
+
+function GhostConnectionLine({
+  fromX,
+  fromY,
+  toX,
+  toY,
+  fromPosition,
+  toPosition,
+  connectionLineType,
+  connectionStatus,
+  toHandle,
+}: ConnectionLineComponentProps<CanvasNodeType>) {
+  const lineType =
+    connectionLineType === ConnectionLineType.Straight
+      ? 'straight'
+      : connectionLineType === ConnectionLineType.Step
+        ? 'step'
+        : connectionLineType === ConnectionLineType.SmoothStep
+          ? 'smooth'
+          : 'bezier'
+  const path = buildPreviewEdgePath({
+    lineType,
+    sourceX: fromX,
+    sourceY: fromY,
+    targetX: toX,
+    targetY: toY,
+    sourcePosition: fromPosition,
+    targetPosition: toPosition,
+  })
+  const snapped = connectionStatus === 'valid' || Boolean(toHandle)
+  const stroke = snapped ? 'var(--accent-primary)' : '#7ecbd4'
+
+  return (
+    <g pointerEvents="none">
+      <defs>
+        <marker
+          id="ghost-rf-connection-arrow"
+          markerWidth="10"
+          markerHeight="7"
+          refX="8"
+          refY="3.5"
+          orient="auto"
+        >
+          <polygon points="0 0, 10 3.5, 0 7" fill={stroke} />
+        </marker>
+      </defs>
+      <path
+        d={path}
+        fill="none"
+        stroke={stroke}
+        strokeWidth={2}
+        strokeDasharray={snapped ? undefined : '5 4'}
+        markerEnd="url(#ghost-rf-connection-arrow)"
+      />
+      <circle
+        cx={toX}
+        cy={toY}
+        r={snapped ? 5.5 : 3.5}
+        fill="#0d1117"
+        stroke={stroke}
+        strokeWidth={2}
+      />
+    </g>
+  )
 }
 
 /**
@@ -212,6 +345,8 @@ function CanvasInner({ projectId }: { projectId: string }) {
   } | null>(null)
 
   // ——— Drag-to-connect arrow state ———
+  const [isConnecting, setIsConnecting] = useState(false)
+  const reconnectHandledRef = useRef(false)
   const [arrowDrag, setArrowDrag] = useState<{
     start: { x: number; y: number }
     current: { x: number; y: number }
@@ -397,6 +532,7 @@ function CanvasInner({ projectId }: { projectId: string }) {
   const handleConnect = useCallback(
     (connection: Connection) => {
       if (isReadOnly || !connection.source || !connection.target) return
+      if (connection.source === connection.target) return
       const newEdge: CanvasEdgeType = {
         id: createCanvasNodeId('edge'),
         source: connection.source,
@@ -417,9 +553,16 @@ function CanvasInner({ projectId }: { projectId: string }) {
     [isReadOnly, settings.defaultConnectorStyle, settings.defaultArrowhead, setEdges]
   )
 
+  const handleReconnectStart = useCallback(() => {
+    reconnectHandledRef.current = false
+    setIsConnecting(true)
+  }, [])
+
   const handleReconnect = useCallback(
     (oldEdge: CanvasEdgeType, newConnection: Connection) => {
+      reconnectHandledRef.current = true
       if (isReadOnly || !newConnection.source || !newConnection.target) return
+      if (newConnection.source === newConnection.target) return
       setEdges((eds) =>
         eds.map((e) =>
           e.id === oldEdge.id
@@ -435,6 +578,63 @@ function CanvasInner({ projectId }: { projectId: string }) {
       )
     },
     [isReadOnly, setEdges]
+  )
+
+  const handleReconnectEnd = useCallback(
+    (
+      event: MouseEvent | TouchEvent,
+      edge: CanvasEdgeType,
+      oppositeHandleType: HandleType
+    ) => {
+      setIsConnecting(false)
+      if (isReadOnly || reconnectHandledRef.current) {
+        reconnectHandledRef.current = false
+        return
+      }
+
+      const pointer = 'changedTouches' in event ? event.changedTouches[0] : event
+      if (!pointer) return
+
+      const flowPos = screenToFlowPosition({ x: pointer.clientX, y: pointer.clientY })
+      const fixedNodeId = oppositeHandleType === 'source' ? edge.source : edge.target
+      const fixedNode = getNode(fixedNodeId)
+      const hitNode = findNodeAtFlowPosition(flowPos, fixedNodeId)
+
+      if (hitNode && fixedNode && !hitNode.data?.locked) {
+        if (oppositeHandleType === 'source') {
+          const { targetHandle } = resolveOptimalHandles(fixedNode, hitNode)
+          setEdges((eds) =>
+            eds.map((e) =>
+              e.id === edge.id
+                ? {
+                    ...e,
+                    target: hitNode.id,
+                    targetHandle,
+                  }
+                : e
+            )
+          )
+        } else {
+          const { sourceHandle } = resolveOptimalHandles(hitNode, fixedNode)
+          setEdges((eds) =>
+            eds.map((e) =>
+              e.id === edge.id
+                ? {
+                    ...e,
+                    source: hitNode.id,
+                    sourceHandle,
+                  }
+                : e
+            )
+          )
+        }
+        return
+      }
+
+      // Dropped onto empty canvas: detach and remove the arrow cleanly (undoable via Ctrl+Z).
+      deleteElements({ edges: [{ id: edge.id }] })
+    },
+    [isReadOnly, screenToFlowPosition, getNode, findNodeAtFlowPosition, setEdges, deleteElements]
   )
 
   // ——— Finish drag-to-connect arrow ———
@@ -661,7 +861,11 @@ function CanvasInner({ projectId }: { projectId: string }) {
       if (activeTool === 'text') return
 
       if (activeTool === 'arrow') {
-        if (event.target instanceof HTMLElement && event.target.closest('.react-flow__handle')) {
+        if (
+          event.target instanceof Element &&
+          (event.target.closest('.react-flow__handle') ||
+            event.target.closest('.react-flow__edgeupdater'))
+        ) {
           return
         }
         const startFlow = screenToFlowPosition({ x: event.clientX, y: event.clientY })
@@ -976,6 +1180,21 @@ function CanvasInner({ projectId }: { projectId: string }) {
         hydrateRoom(parsed, { onlyIfEmpty: true })
         setTimeout(() => fitView({ duration: 400, padding: 0.2 }), 150)
       }
+      return
+    }
+
+    if (
+      canvasBlobUrl === null &&
+      !templateSlug &&
+      projectDoc?.canvasSnapshot &&
+      projectDoc.canvasSnapshot.nodes?.length > 0
+    ) {
+      hasAttemptedHydration.current = true
+      const parsed = parseCanvasSnapshot(projectDoc.canvasSnapshot)
+      if (parsed && parsed.nodes.length > 0) {
+        hydrateRoom(parsed, { onlyIfEmpty: true })
+        setTimeout(() => fitView({ duration: 400, padding: 0.2 }), 150)
+      }
     }
   }, [
     nodes,
@@ -983,6 +1202,8 @@ function CanvasInner({ projectId }: { projectId: string }) {
     projectId,
     canvasBlobUrl,
     templateDoc,
+    templateSlug,
+    projectDoc?.canvasSnapshot,
     hydrateRoom,
     fitView,
     isReadOnly,
@@ -1038,10 +1259,18 @@ function CanvasInner({ projectId }: { projectId: string }) {
         ? 'bg-bg-shell-deep'
         : 'bg-base'
 
+  const connectionLineType =
+    settings.defaultConnectorStyle === 'straight'
+      ? ConnectionLineType.Straight
+      : settings.defaultConnectorStyle === 'step'
+        ? ConnectionLineType.Step
+        : ConnectionLineType.Bezier
+
   return (
     <div
       data-canvas-surface="true"
       data-canvas-tool={effectiveTool}
+      data-connecting={isConnecting || arrowDragActive ? 'true' : undefined}
       className={`h-full w-full ${themeBgClass} relative overflow-hidden ${cursorClass}`}
       onMouseMove={handleMouseMove}
       onMouseLeave={handleMouseLeave}
@@ -1056,8 +1285,17 @@ function CanvasInner({ projectId }: { projectId: string }) {
         onNodesChange={isReadOnly ? undefined : onNodesChange}
         onEdgesChange={isReadOnly ? undefined : onEdgesChange}
         onConnect={isReadOnly ? undefined : handleConnect}
+        onConnectStart={isReadOnly ? undefined : () => setIsConnecting(true)}
+        onConnectEnd={isReadOnly ? undefined : () => setIsConnecting(false)}
+        onReconnectStart={isReadOnly ? undefined : handleReconnectStart}
         onReconnect={isReadOnly ? undefined : handleReconnect}
+        onReconnectEnd={isReadOnly ? undefined : handleReconnectEnd}
         edgesReconnectable={!isReadOnly && (effectiveTool === 'select' || effectiveTool === 'arrow')}
+        reconnectRadius={24}
+        connectionRadius={28}
+        connectionMode={ConnectionMode.Loose}
+        connectionLineType={connectionLineType}
+        connectionLineComponent={GhostConnectionLine}
         onDelete={isReadOnly ? undefined : onDelete}
         onNodeClick={handleNodeClick}
         onEdgeClick={handleEdgeClick}
@@ -1068,7 +1306,7 @@ function CanvasInner({ projectId }: { projectId: string }) {
         onNodeContextMenu={handleNodeContextMenu}
         onEdgeContextMenu={handleEdgeContextMenu}
         nodesDraggable={!isReadOnly && effectiveTool === 'select'}
-        nodesConnectable={!isReadOnly && activeTool === 'arrow'}
+        nodesConnectable={!isReadOnly}
         elementsSelectable={effectiveTool === 'select'}
         selectionOnDrag={!isReadOnly && effectiveTool === 'select'}
         zoomOnDoubleClick={false}
@@ -1181,7 +1419,7 @@ function CanvasInner({ projectId }: { projectId: string }) {
       )}
 
       {/* Smart alignment snap guides & drop-over-frame highlight (flow-projected) */}
-      {(snapGuides.vertical || snapGuides.horizontal || dropTargetFrameId || (arrowDrag && activeTool === 'arrow')) && (
+      {(snapGuides.vertical || snapGuides.horizontal || dropTargetFrameId) && (
         <svg className="pointer-events-none absolute inset-0 w-full h-full z-30 overflow-hidden">
           {snapGuides.vertical && (
             <line
@@ -1226,30 +1464,6 @@ function CanvasInner({ projectId }: { projectId: string }) {
                 />
               )
             })()}
-          {arrowDrag &&
-            activeTool === 'arrow' &&
-            [arrowDrag.sourceNodeId, arrowDrag.targetNodeId]
-              .filter((nid): nid is string => Boolean(nid))
-              .map((nid) => {
-                const target = getNode(nid)
-                if (!target) return null
-                const dim = getNodeDimensions(target)
-                const isDest = nid === arrowDrag.targetNodeId
-                return (
-                  <rect
-                    key={nid}
-                    x={target.position.x * zoom + viewportX - 4}
-                    y={target.position.y * zoom + viewportY - 4}
-                    width={dim.width * zoom + 8}
-                    height={dim.height * zoom + 8}
-                    rx={10}
-                    fill={isDest ? 'rgba(0, 200, 212, 0.08)' : 'none'}
-                    stroke="#00c8d4"
-                    strokeWidth={isDest ? 2 : 1.5}
-                    opacity={isDest ? 0.95 : 0.65}
-                  />
-                )
-              })}
         </svg>
       )}
 
@@ -1268,33 +1482,89 @@ function CanvasInner({ projectId }: { projectId: string }) {
         </svg>
       )}
 
-      {/* Arrow drag-to-connect live preview */}
-      {arrowDrag && activeTool === 'arrow' && (
-        <svg className="fixed inset-0 w-full h-full pointer-events-none z-50">
-          <defs>
-            <marker
-              id="ghost-arrow-preview"
-              markerWidth="10"
-              markerHeight="7"
-              refX="8"
-              refY="3.5"
-              orient="auto"
-            >
-              <polygon points="0 0, 10 3.5, 0 7" fill="#00c8d4" />
-            </marker>
-          </defs>
-          <line
-            x1={arrowDrag.start.x}
-            y1={arrowDrag.start.y}
-            x2={arrowDrag.current.x}
-            y2={arrowDrag.current.y}
-            stroke="#00c8d4"
-            strokeWidth={2}
-            strokeDasharray="6 4"
-            markerEnd="url(#ghost-arrow-preview)"
-          />
-        </svg>
-      )}
+      {/* Arrow drag-to-connect live preview (clean port-snapped path) */}
+      {arrowDrag &&
+        activeTool === 'arrow' &&
+        (() => {
+          const sourceNode = getNode(arrowDrag.sourceNodeId)
+          if (!sourceNode) return null
+          const cursorFlow = screenToFlowPosition({
+            x: arrowDrag.current.x,
+            y: arrowDrag.current.y,
+          })
+          const targetNode = arrowDrag.targetNodeId ? getNode(arrowDrag.targetNodeId) : null
+          const virtualTarget: Pick<CanvasNodeType, 'position' | 'style' | 'measured' | 'data'> =
+            targetNode ?? {
+              position: { x: cursorFlow.x, y: cursorFlow.y },
+              style: { width: 1, height: 1 },
+              data: { label: '', shape: 'rectangle', color: 'default' },
+            }
+          const { sourceHandle, targetHandle } = resolveOptimalHandles(sourceNode, virtualTarget)
+          const startFlow = resolveFlowPortPoint(sourceNode, sourceHandle)
+          const endFlow = targetNode
+            ? resolveFlowPortPoint(targetNode, targetHandle)
+            : {
+                x: cursorFlow.x,
+                y: cursorFlow.y,
+                position:
+                  startFlow.position === Position.Left
+                    ? Position.Right
+                    : startFlow.position === Position.Right
+                      ? Position.Left
+                      : startFlow.position === Position.Top
+                        ? Position.Bottom
+                        : Position.Top,
+              }
+
+          const sx = startFlow.x * zoom + viewportX
+          const sy = startFlow.y * zoom + viewportY
+          const tx = endFlow.x * zoom + viewportX
+          const ty = endFlow.y * zoom + viewportY
+          const path = buildPreviewEdgePath({
+            lineType: mapConnectorSettingToEdgeLineType(settings.defaultConnectorStyle),
+            sourceX: sx,
+            sourceY: sy,
+            targetX: tx,
+            targetY: ty,
+            sourcePosition: startFlow.position,
+            targetPosition: endFlow.position,
+          })
+          const stroke = targetNode ? 'var(--accent-primary)' : '#7ecbd4'
+
+          return (
+            <svg className="pointer-events-none absolute inset-0 w-full h-full z-40 overflow-hidden">
+              <defs>
+                <marker
+                  id="ghost-arrow-preview"
+                  markerWidth="10"
+                  markerHeight="7"
+                  refX="8"
+                  refY="3.5"
+                  orient="auto"
+                >
+                  <polygon points="0 0, 10 3.5, 0 7" fill={stroke} />
+                </marker>
+              </defs>
+              <path
+                d={path}
+                fill="none"
+                stroke={stroke}
+                strokeWidth={2}
+                strokeDasharray={targetNode ? undefined : '5 4'}
+                markerEnd="url(#ghost-arrow-preview)"
+              />
+              <circle cx={sx} cy={sy} r={4.5} fill="#0d1117" stroke={stroke} strokeWidth={2} />
+              <circle
+                cx={tx}
+                cy={ty}
+                r={targetNode ? 5.5 : 3.5}
+                fill="#0d1117"
+                stroke={stroke}
+                strokeWidth={2}
+              />
+            </svg>
+          )
+        })()}
 
       {/* Shape / Frame drag-to-place live preview */}
       {shapeDrag &&

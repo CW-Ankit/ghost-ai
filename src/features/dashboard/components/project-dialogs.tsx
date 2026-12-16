@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useMemo, useRef } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useQuery } from 'convex/react'
 import { api } from '@/convex/_generated/api'
 import {
@@ -18,7 +18,7 @@ import { ShareDialog } from './share-dialog'
 import { useProjectActions } from '@/hooks/use-project-actions'
 import type { CanvasTemplate } from '@/lib/templates'
 import { cn, slugifyRoomName } from '@/lib/utils'
-import { FolderPlus, LayoutTemplate, Pencil, Trash2 } from 'lucide-react'
+import { FolderPlus, LayoutTemplate, Pencil, Plus, Tag, Trash2, X } from 'lucide-react'
 
 // Let's redefine it to take the hook state as props
 interface ProjectDialogsProps {
@@ -37,15 +37,33 @@ export function ProjectDialogsComponent({ state }: ProjectDialogsProps) {
     closeDialog,
     handleCreateProject,
     handleRenameProject,
-    handleDeleteProject,
   } = state
 
   const dbTemplates = useQuery(api.templates.list, activeDialog === 'create' ? {} : 'skip')
+  const projectsList = useQuery(api.projects.list, activeDialog === 'tags' ? {} : 'skip')
   const templates = useMemo(() => (dbTemplates ?? []) as CanvasTemplate[], [dbTemplates])
   const selectedTemplate = useMemo(
     () => templates.find((t) => t.slug === selectedTemplateSlug) ?? null,
     [templates, selectedTemplateSlug]
   )
+
+  const [draftTags, setDraftTags] = useState<string[]>([])
+  const [tagInput, setTagInput] = useState('')
+  const [syncedTagProjectId, setSyncedTagProjectId] = useState<string | null>(null)
+
+  if (activeDialog === 'tags' && selectedProject && selectedProject._id !== syncedTagProjectId) {
+    setSyncedTagProjectId(selectedProject._id)
+    setDraftTags(selectedProject.tags ?? [])
+    setTagInput('')
+  } else if (activeDialog !== 'tags' && syncedTagProjectId !== null) {
+    setSyncedTagProjectId(null)
+  }
+
+  const workspaceTags = useMemo(() => {
+    if (!projectsList) return []
+    const all = [...projectsList.owned, ...projectsList.shared]
+    return Array.from(new Set(all.flatMap((p) => p.tags ?? []))).sort()
+  }, [projectsList])
 
   const inputRef = useRef<HTMLInputElement>(null)
 
@@ -241,6 +259,7 @@ export function ProjectDialogsComponent({ state }: ProjectDialogsProps) {
   }
 
   if (activeDialog === 'delete') {
+    const isAlreadyTrashed = Boolean(selectedProject?.trashedAt)
     return (
       <Dialog open={true} onOpenChange={closeDialog}>
         <DialogContent showCloseButton className="sm:max-w-[460px]">
@@ -249,9 +268,21 @@ export function ProjectDialogsComponent({ state }: ProjectDialogsProps) {
               <Trash2 className="h-5 w-5" />
             </div>
             <div>
-              <DialogTitle className="text-base font-semibold">Delete project?</DialogTitle>
+              <DialogTitle className="text-base font-semibold">
+                {isAlreadyTrashed ? 'Delete forever?' : 'Move to Trash?'}
+              </DialogTitle>
               <DialogDescription className="text-xs text-text-muted mt-0.5">
-                This deletes <strong>{selectedProject?.name}</strong>, its canvas, and its specs.
+                {isAlreadyTrashed ? (
+                  <>
+                    This permanently deletes <strong>{selectedProject?.name}</strong>, its canvas,
+                    and its specs. This cannot be undone.
+                  </>
+                ) : (
+                  <>
+                    <strong>{selectedProject?.name}</strong> will stay in Trash for 7 days before
+                    automatic deletion.
+                  </>
+                )}
               </DialogDescription>
             </div>
           </DialogHeader>
@@ -263,13 +294,153 @@ export function ProjectDialogsComponent({ state }: ProjectDialogsProps) {
               tone="destructive"
               size="md"
               onClick={() => {
-                if (selectedProject?._id && selectedProject?.roomId) {
-                  handleDeleteProject(selectedProject._id, selectedProject.roomId)
+                if (!selectedProject?._id || !selectedProject?.roomId) return
+                if (isAlreadyTrashed) {
+                  state.handleDeleteProject(selectedProject._id, selectedProject.roomId)
+                } else {
+                  state.handleMoveToTrash(selectedProject._id, selectedProject.roomId)
                 }
               }}
               disabled={isLoading || !selectedProject?._id}
             >
-              {isLoading ? 'Deleting...' : 'Delete Project'}
+              {isLoading
+                ? isAlreadyTrashed
+                  ? 'Deleting...'
+                  : 'Moving...'
+                : isAlreadyTrashed
+                  ? 'Delete Forever'
+                  : 'Move to Trash'}
+            </EditorButton>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    )
+  }
+
+  if (activeDialog === 'tags' && selectedProject) {
+    const addDraftTag = (raw: string) => {
+      const incoming = raw
+        .split(',')
+        .map((t) => t.trim().replace(/^#/, '').toLowerCase())
+        .filter(Boolean)
+      if (incoming.length === 0) return
+      setDraftTags((prev) => Array.from(new Set([...prev, ...incoming])))
+      setTagInput('')
+    }
+
+    const toggleTag = (tag: string) => {
+      const normalized = tag.trim().toLowerCase()
+      setDraftTags((prev) =>
+        prev.some((t) => t.toLowerCase() === normalized)
+          ? prev.filter((t) => t.toLowerCase() !== normalized)
+          : [...prev, normalized]
+      )
+    }
+
+    const suggestions = workspaceTags.filter(
+      (tag) => !draftTags.some((d) => d.toLowerCase() === tag.toLowerCase())
+    )
+
+    return (
+      <Dialog open={true} onOpenChange={closeDialog}>
+        <DialogContent showCloseButton className="sm:max-w-[480px]">
+          <DialogHeader className="flex-row items-center gap-3 pr-8">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-bg-elevated border border-border-default text-accent-primary">
+              <Tag className="h-5 w-5" />
+            </div>
+            <div className="min-w-0">
+              <DialogTitle className="text-base font-semibold">Manage tags</DialogTitle>
+              <DialogDescription className="text-xs text-text-muted truncate">
+                Tagging <strong>{selectedProject.name}</strong>
+              </DialogDescription>
+            </div>
+          </DialogHeader>
+
+          <div className="space-y-4 py-1">
+            <div className="flex gap-2">
+              <Input
+                value={tagInput}
+                onChange={(e) => setTagInput(e.target.value)}
+                placeholder="Add tags (comma or Enter)..."
+                autoFocus
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' || e.key === ',') {
+                    e.preventDefault()
+                    addDraftTag(tagInput)
+                  }
+                }}
+                className="h-9 rounded-xl bg-bg-base/85 border-border-default text-text-primary placeholder:text-text-faint text-xs focus-visible:border-accent-primary/65"
+              />
+              <EditorButton
+                tone="surface"
+                size="sm"
+                onClick={() => addDraftTag(tagInput)}
+                disabled={!tagInput.trim()}
+                className="px-3 shrink-0"
+              >
+                <Plus className="h-3.5 w-3.5" />
+                <span>Add</span>
+              </EditorButton>
+            </div>
+
+            <div className="space-y-2">
+              <div className="text-[11px] font-medium uppercase tracking-wider text-text-muted">
+                Assigned ({draftTags.length})
+              </div>
+              {draftTags.length === 0 ? (
+                <p className="text-xs text-text-faint py-2">
+                  No tags yet. Type above or pick from existing workspace tags below.
+                </p>
+              ) : (
+                <div className="flex flex-wrap gap-1.5">
+                  {draftTags.map((tag) => (
+                    <button
+                      key={tag}
+                      type="button"
+                      onClick={() => toggleTag(tag)}
+                      className="inline-flex items-center gap-1.5 rounded-lg bg-accent-primary-dim border border-accent-primary/35 px-2.5 py-1 text-xs font-medium text-accent-primary hover:bg-accent-primary/20 transition-colors cursor-pointer"
+                    >
+                      <span>#{tag}</span>
+                      <X className="h-3 w-3" />
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            {suggestions.length > 0 && (
+              <div className="space-y-2 pt-2 border-t border-border-default">
+                <div className="text-[11px] font-medium uppercase tracking-wider text-text-muted">
+                  Workspace tags
+                </div>
+                <div className="flex flex-wrap gap-1.5">
+                  {suggestions.map((tag) => (
+                    <button
+                      key={tag}
+                      type="button"
+                      onClick={() => toggleTag(tag)}
+                      className="inline-flex items-center gap-1 rounded-lg bg-bg-elevated border border-border-default px-2.5 py-1 text-xs text-text-secondary hover:border-border-subtle hover:text-text-primary transition-colors cursor-pointer"
+                    >
+                      <Plus className="h-3 w-3 text-text-muted" />
+                      <span>#{tag}</span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
+
+          <DialogFooter>
+            <EditorButton tone="socket" size="md" onClick={closeDialog}>
+              Cancel
+            </EditorButton>
+            <EditorButton
+              tone="primary"
+              size="md"
+              disabled={isLoading}
+              onClick={() => state.handleUpdateTags(selectedProject._id, draftTags)}
+            >
+              {isLoading ? 'Saving...' : 'Save Tags'}
             </EditorButton>
           </DialogFooter>
         </DialogContent>

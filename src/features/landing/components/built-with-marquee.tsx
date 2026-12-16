@@ -14,7 +14,6 @@ const LOGOS: TechLogo[] = [
   { name: 'Convex', src: '/logos/convex.svg' },
   { name: 'Clerk', src: '/logos/clerk.svg' },
   { name: 'Liveblocks', src: '/logos/liveblocks.svg' },
-  { name: 'NVIDIA NIM', src: '/logos/nvidia.svg' },
   { name: 'Vercel', src: '/logos/vercel.svg' },
 ]
 

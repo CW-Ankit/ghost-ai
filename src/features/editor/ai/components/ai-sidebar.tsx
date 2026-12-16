@@ -7,43 +7,37 @@ import {
   Download,
   ArrowRight,
   Clock,
-  CheckCircle2,
-  FileCode2,
   Trash2,
   Eye,
-  Copy,
-  Check,
   AlertTriangle,
   Loader2,
-  Printer,
   RotateCcw,
+  LayoutTemplate,
 } from 'lucide-react'
 import ReactMarkdown from 'react-markdown'
+import remarkGfm from 'remark-gfm'
 import { EditorButton } from '@/components/ui/editor-button'
 import { editorButtonClass } from '@/components/ui/editor-button-styles'
 import { GhostScrollArea } from '@/components/ui/ghost-scroll-area'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogDescription,
-} from '@/components/ui/dialog'
 import { cn } from '@/lib/utils'
 import { EmptyStateIllustration } from '@/components/layouts/empty-state-illustration'
 import { GhostArchitectIdle, GhostThinking } from '@/components/illustrations'
 import {
   ARCHITECT_COMMANDS,
   ARCHITECT_SOURCES,
+  DEFAULT_SPEC_TEMPLATE_KEY,
   EFFORT_LEVELS,
   REFINEMENT_PROMPTS,
+  SPEC_PROMPT_TEMPLATES,
+  SPEC_SOURCES,
   STARTER_PROMPTS,
 } from '@/features/editor/ai/lib/ai-catalog'
 import { useAiArchitectSession } from '@/features/editor/ai/hooks/use-ai-architect'
 import PromptBar from './prompt-bar'
 import StatusMark from './status-mark'
 import ThoughtLine from './thought-line'
+import { SpecPreviewDialog } from './spec-preview-dialog'
 
 interface AISidebarProps {
   isOpen: boolean
@@ -65,6 +59,7 @@ export function AISidebar({ isOpen, onClose, projectId, isReadOnly = false }: AI
     setPreviewSpec,
     isLoadingPreview,
     copiedSpec,
+    isSavingSpec,
     messagesEndRef,
     specMarkdownRef,
     fileInputRef,
@@ -88,6 +83,7 @@ export function AISidebar({ isOpen, onClose, projectId, isReadOnly = false }: AI
     handleDownloadSpec,
     handleDeleteSpec,
     handleCopyMarkdown,
+    handleSaveSpecEdit,
     handlePrintSpec,
   } = useAiArchitectSession({ projectId, isReadOnly })
 
@@ -188,7 +184,7 @@ export function AISidebar({ isOpen, onClose, projectId, isReadOnly = false }: AI
                         Describe a system
                       </h3>
                       <p className="text-xs text-text-muted mt-1 max-w-[280px] leading-relaxed">
-                        NVIDIA NIM uses canvas tools to build, wire, style, and layout your
+                        Ghost AI uses canvas tools to build, wire, style, and layout your
                         architecture.
                       </p>
                     </div>
@@ -290,7 +286,9 @@ export function AISidebar({ isOpen, onClose, projectId, isReadOnly = false }: AI
                               <p className="text-xs leading-relaxed">{msg.content}</p>
                             ) : (
                               <div className="text-xs text-text-primary leading-relaxed space-y-2 break-words [&>h1]:text-sm [&>h1]:font-semibold [&>h1]:text-text-primary [&>h1]:pt-1 [&>h2]:text-[13px] [&>h2]:font-semibold [&>h2]:text-text-primary [&>h2]:pt-1 [&>h3]:text-xs [&>h3]:font-semibold [&>h3]:text-accent-primary [&>h3]:pt-1 [&>p]:leading-relaxed [&>ul]:list-disc [&>ul]:pl-4 [&>ul]:space-y-1 [&>ol]:list-decimal [&>ol]:pl-4 [&>ol]:space-y-1 [&>hr]:border-border-subtle [&>hr]:my-2 [&>blockquote]:border-l-2 [&>blockquote]:border-accent-primary/50 [&>blockquote]:pl-2.5 [&>blockquote]:text-text-muted [&>pre]:overflow-x-auto [&>pre]:rounded-lg [&>pre]:bg-bg-base/80 [&>pre]:border [&>pre]:border-border-subtle [&>pre]:p-2.5 [&>pre]:font-mono [&>pre]:text-[11px] [&_code]:rounded [&_code]:bg-bg-subtle/80 [&_code]:px-1 [&_code]:py-0.5 [&_code]:font-mono [&_code]:text-[11px] [&_code]:text-accent-primary [&_strong]:font-semibold [&_strong]:text-text-primary">
-                                <ReactMarkdown>{msg.content}</ReactMarkdown>
+                                <ReactMarkdown remarkPlugins={[remarkGfm]}>
+                                  {msg.content}
+                                </ReactMarkdown>
                               </div>
                             )}
 
@@ -346,7 +344,7 @@ export function AISidebar({ isOpen, onClose, projectId, isReadOnly = false }: AI
                         <ThoughtLine
                           working
                           steps={liveSteps}
-                          label="Architecting with NVIDIA NIM…"
+                          label="Architecting with Ghost AI…"
                           glyph="sparkle"
                           glyphColor="var(--accent-ai-text)"
                           color="var(--text-primary)"
@@ -413,252 +411,222 @@ export function AISidebar({ isOpen, onClose, projectId, isReadOnly = false }: AI
               value="specs"
               className="flex-1 flex flex-col overflow-hidden mt-3 p-0 data-active:flex"
             >
+              {isReadOnly && (
+                <div className="flex items-center gap-2 p-2.5 mx-1 mb-2 rounded-xl bg-accent-primary-dim/60 border border-accent-primary/40 text-xs text-text-secondary select-none">
+                  <Eye className="h-4 w-4 text-accent-primary shrink-0" />
+                  <span>View only. Spec generation and editing are disabled.</span>
+                </div>
+              )}
+
               <GhostScrollArea
                 orientation="vertical"
                 className="flex-1 min-h-0"
                 viewportClassName="pr-1.5"
               >
-                <div className="space-y-4 py-1">
-                  <div className="p-3.5 rounded-2xl bg-bg-subtle border border-border-subtle flex flex-col gap-3">
-                    <div className="flex items-start justify-between gap-2">
-                      <div>
-                        <h4 className="text-xs font-semibold text-text-primary font-heading flex items-center gap-1.5">
-                          <FileCode2 className="h-4 w-4 text-accent-primary" />
-                          Specification Generator
-                        </h4>
-                        <p className="text-[11px] text-text-muted mt-1 leading-relaxed">
-                          Synthesize a production Markdown spec from {nodeCount} canvas nodes.
+                <div className="space-y-3 py-1">
+                  <div className="text-[11px] font-medium text-text-faint uppercase tracking-wider px-1 flex items-center justify-between">
+                    <span>Specifications</span>
+                    {!isSpecsLoading && (
+                      <span className="text-[10px] font-mono text-text-muted">
+                        {specs.length} · {nodeCount} node{nodeCount === 1 ? '' : 's'}
+                      </span>
+                    )}
+                  </div>
+
+                  {isGeneratingSpec && (
+                    <div className="rounded-2xl bg-bg-elevated border border-accent-primary/35 px-3.5 py-3 flex items-center gap-3">
+                      <Loader2 className="h-4 w-4 animate-spin text-accent-primary shrink-0" />
+                      <div className="min-w-0">
+                        <p className="text-xs font-medium text-text-primary">
+                          Generating specification…
+                        </p>
+                        <p className="text-[11px] text-text-muted">
+                          Analyzing {nodeCount} canvas node{nodeCount === 1 ? '' : 's'}
                         </p>
                       </div>
-                      {isGeneratingSpec && (
-                        <StatusMark status="running" size={18} color="var(--accent-primary)" />
-                      )}
                     </div>
+                  )}
 
-                    <EditorButton
-                      tone="ai"
-                      size="sm"
-                      onClick={() => handleGenerateSpec()}
-                      disabled={
-                        isGeneratingSpec ||
-                        isSomeoneElseThinking ||
-                        !hasCanvasNodes ||
-                        isReadOnly
-                      }
-                      className="w-full"
-                      title={
-                        isReadOnly
-                          ? 'You need edit access to generate a spec.'
-                          : `Generate a spec from ${nodeCount} nodes.`
-                      }
-                    >
-                      {isGeneratingSpec ? (
-                        <>
-                          <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                          <span>Drafting specification...</span>
-                        </>
-                      ) : isSomeoneElseThinking ? (
-                        <>
-                          <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                          <span>{collaboratorThinkingName} is generating...</span>
-                        </>
-                      ) : (
-                        <span>{isReadOnly ? 'View only' : 'Generate spec'}</span>
-                      )}
-                    </EditorButton>
-
-                    {!hasCanvasNodes && (
-                      <div className="flex items-center gap-1.5 text-[10px] text-state-warning">
-                        <AlertTriangle className="h-3 w-3 flex-shrink-0" />
-                        <span>Add a node before generating a spec.</span>
-                      </div>
-                    )}
-                  </div>
-
-                  <div className="space-y-2">
-                    <div className="text-[11px] font-medium text-text-faint uppercase tracking-wider px-1 flex items-center justify-between">
-                      <span>Specs</span>
-                      {!isSpecsLoading && (
-                        <span className="text-[10px] lowercase font-normal">{specs.length}</span>
-                      )}
+                  {isSomeoneElseThinking && !isGeneratingSpec && (
+                    <div className="rounded-2xl bg-accent-ai/10 border border-accent-ai/30 px-3 py-2 flex items-center gap-2 text-xs text-accent-ai-text select-none">
+                      <GhostThinking width={32} theme="dark" className="shrink-0" />
+                      <span>{collaboratorThinkingName} is generating...</span>
                     </div>
+                  )}
 
-                    {isSpecsLoading ? (
-                      <div className="flex flex-col gap-2.5">
-                        {[0, 1, 2].map((index) => (
-                          <div
-                            key={index}
-                            className="rounded-2xl bg-bg-elevated border border-border-default p-3.5 flex items-center gap-2.5 animate-pulse"
-                          >
-                            <div className="h-8 w-8 rounded-xl bg-bg-subtle flex-shrink-0" />
-                            <div className="flex-1 space-y-1.5">
-                              <div className="h-2.5 w-2/3 rounded-md bg-bg-subtle" />
-                              <div className="h-2 w-1/3 rounded-md bg-bg-subtle" />
-                            </div>
+                  {!hasCanvasNodes && !isGeneratingSpec && (
+                    <div className="flex items-center gap-2 rounded-xl bg-state-warning/10 border border-state-warning/25 px-3 py-2 text-[11px] text-state-warning">
+                      <AlertTriangle className="h-3.5 w-3.5 flex-shrink-0" />
+                      <span>Add at least one node to the canvas to generate a spec.</span>
+                    </div>
+                  )}
+
+                  {isSpecsLoading ? (
+                    <div className="flex flex-col gap-2.5">
+                      {[0, 1, 2].map((index) => (
+                        <div
+                          key={index}
+                          className="rounded-2xl bg-bg-elevated border border-border-default p-3.5 flex items-center gap-2.5 animate-pulse"
+                        >
+                          <div className="h-8 w-8 rounded-xl bg-bg-subtle flex-shrink-0" />
+                          <div className="flex-1 space-y-1.5">
+                            <div className="h-2.5 w-2/3 rounded-md bg-bg-subtle" />
+                            <div className="h-2 w-1/3 rounded-md bg-bg-subtle" />
                           </div>
-                        ))}
-                      </div>
-                    ) : specs.length === 0 ? (
-                      <div className="flex flex-col items-center justify-center text-center py-10 px-4">
-                        <EmptyStateIllustration type="specs" className="mb-5" />
-                        <p className="text-xs font-semibold text-text-primary">No specs yet.</p>
-                      </div>
-                    ) : (
-                      <div className="flex flex-col gap-2.5">
-                        {specs.map((spec) => (
-                          <div
-                            key={spec._id}
-                            className="rounded-2xl bg-bg-elevated border border-border-default p-3.5 flex flex-col gap-3 transition-colors hover:border-border-subtle shadow-sm"
+                        </div>
+                      ))}
+                    </div>
+                  ) : specs.length === 0 && !isGeneratingSpec ? (
+                    <div className="flex flex-col items-center justify-center text-center py-10 px-4">
+                      <EmptyStateIllustration type="specs" className="mb-4" />
+                      <p className="text-xs font-semibold text-text-primary">
+                        No specifications yet
+                      </p>
+                      <p className="text-[11px] text-text-muted mt-1 max-w-[260px]">
+                        Pick a template below and add optional instructions to generate one from
+                        your canvas.
+                      </p>
+                    </div>
+                  ) : (
+                    <div className="flex flex-col gap-2">
+                      {specs.map((spec) => (
+                        <div
+                          key={spec._id}
+                          className="rounded-2xl bg-bg-elevated border border-border-default p-3 flex items-center justify-between gap-2.5 transition-colors hover:border-border-subtle"
+                        >
+                          <button
+                            type="button"
+                            onClick={() => handleOpenSpecPreview(spec)}
+                            className="flex items-center gap-2.5 min-w-0 flex-1 text-left cursor-pointer group outline-none"
+                            title={spec.title}
                           >
-                            <div className="flex items-start justify-between gap-2">
-                              <div className="flex items-center gap-2.5 min-w-0">
-                                <div className="p-2 rounded-xl bg-bg-subtle border border-border-subtle text-accent-primary flex-shrink-0">
-                                  <FileText className="h-4 w-4" />
-                                </div>
-                                <div className="min-w-0">
-                                  <h5 className="text-xs font-semibold text-text-primary leading-tight truncate">
-                                    {spec.title}
-                                  </h5>
-                                  <span className="text-[10px] text-text-muted flex items-center gap-1 mt-0.5">
-                                    <CheckCircle2 className="h-2.5 w-2.5 text-state-success" />
-                                    {new Date(spec.createdAt).toLocaleDateString(undefined, {
-                                      month: 'short',
-                                      day: 'numeric',
-                                      hour: '2-digit',
-                                      minute: '2-digit',
-                                    })}
-                                  </span>
-                                </div>
-                              </div>
-
-                              {canDeleteSpecs && (
-                                <EditorButton
-                                  tone="ghost3d"
-                                  size="icon-sm"
-                                  onClick={() => handleDeleteSpec(spec._id)}
-                                  className="h-6 w-6 text-text-muted hover:text-state-error flex-shrink-0"
-                                  aria-label="Delete specification"
-                                  title="Delete specification"
-                                >
-                                  <Trash2 className="h-3 w-3" />
-                                </EditorButton>
-                              )}
+                            <div className="p-2 rounded-xl bg-bg-subtle border border-border-subtle text-accent-primary flex-shrink-0">
+                              <FileText className="h-4 w-4" />
                             </div>
-
-                            <div className="grid grid-cols-2 gap-2 pt-1 border-t border-border-subtle/50">
-                              <EditorButton
-                                tone="surface"
-                                size="icon-md"
-                                onClick={() => handleOpenSpecPreview(spec)}
-                                aria-label="View specification"
-                                title="View specification"
-                              >
-                                <Eye className="h-3 w-3" />
-                              </EditorButton>
-
-                              <EditorButton
-                                tone="primarySoft"
-                                size="icon-md"
-                                onClick={() => handleDownloadSpec(spec)}
-                                aria-label="Download specification"
-                                title="Download specification"
-                              >
-                                <Download className="h-3 w-3" />
-                              </EditorButton>
+                            <div className="min-w-0 flex-1">
+                              <h5 className="text-xs font-semibold text-text-primary leading-snug truncate group-hover:text-accent-primary transition-colors">
+                                {spec.title}
+                              </h5>
+                              <span className="text-[10px] text-text-muted flex items-center gap-1 mt-0.5">
+                                <Clock className="h-2.5 w-2.5 text-text-faint shrink-0" />
+                                {new Date(spec.updatedAt ?? spec.createdAt).toLocaleDateString(
+                                  undefined,
+                                  {
+                                    month: 'short',
+                                    day: 'numeric',
+                                    hour: '2-digit',
+                                    minute: '2-digit',
+                                  }
+                                )}
+                              </span>
                             </div>
+                          </button>
+
+                          <div className="flex items-center gap-1 shrink-0">
+                            <EditorButton
+                              tone="surface"
+                              size="icon-sm"
+                              onClick={() => handleOpenSpecPreview(spec)}
+                              aria-label="Preview and edit specification"
+                              title="Preview & edit"
+                            >
+                              <Eye className="h-3.5 w-3.5" />
+                            </EditorButton>
+
+                            <EditorButton
+                              tone="primarySoft"
+                              size="icon-sm"
+                              onClick={() => handleDownloadSpec(spec)}
+                              aria-label="Download specification"
+                              title="Download Markdown"
+                            >
+                              <Download className="h-3.5 w-3.5" />
+                            </EditorButton>
+
+                            {canDeleteSpecs && (
+                              <EditorButton
+                                tone="ghost3d"
+                                size="icon-sm"
+                                onClick={() => handleDeleteSpec(spec._id)}
+                                className="text-text-muted hover:text-state-error"
+                                aria-label="Delete specification"
+                                title="Delete specification"
+                              >
+                                <Trash2 className="h-3.5 w-3.5" />
+                              </EditorButton>
+                            )}
                           </div>
-                        ))}
-                      </div>
-                    )}
-                  </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
                 </div>
               </GhostScrollArea>
+
+              {/* Spec PromptBar Dock (custom instructions + template picker) */}
+              <div className="mt-2 flex-shrink-0">
+                {isReadOnly ? (
+                  <div className="rounded-2xl bg-bg-elevated p-3 text-xs text-text-muted">
+                    This room is view-only. Ask the owner for edit access to generate specs.
+                  </div>
+                ) : (
+                  <PromptBar
+                    placeholder={
+                      !hasCanvasNodes
+                        ? 'Add canvas nodes to generate a spec...'
+                        : isSomeoneElseThinking
+                          ? `Waiting for ${collaboratorThinkingName}...`
+                          : 'Optional focus instructions, or click send to generate...'
+                    }
+                    sources={SPEC_SOURCES}
+                    commands={[]}
+                    models={SPEC_PROMPT_TEMPLATES}
+                    defaultModel={DEFAULT_SPEC_TEMPLATE_KEY}
+                    modelAriaLabel="Choose spec template"
+                    modelIcon={<LayoutTemplate className="h-3.5 w-3.5" />}
+                    allowEmptySend={hasCanvasNodes}
+                    disabled={!hasCanvasNodes || isGeneratingSpec || isSomeoneElseThinking}
+                    efforts={EFFORT_LEVELS}
+                    defaultEffort={preferredDefaultEffort}
+                    busy={false}
+                    onSend={(text, detail) =>
+                      handleGenerateSpec({
+                        instructions: text,
+                        template: detail.model?.key,
+                        effort: detail.effort,
+                        attachments: detail.attachments,
+                      })
+                    }
+                    onAttach={handleAttachFile}
+                    background="var(--bg-elevated)"
+                    color="var(--text-primary)"
+                    menuBackground="var(--bg-subtle)"
+                    sparkColor="var(--accent-primary)"
+                    sparkBoost={1}
+                    width={396}
+                    radius={16}
+                    maxRows={4}
+                  />
+                )}
+              </div>
             </TabsContent>
           </Tabs>
         </div>
       </aside>
 
-      {/* Markdown Spec Preview Dialog */}
-      <Dialog open={!!previewSpec} onOpenChange={(open) => !open && setPreviewSpec(null)}>
-        <DialogContent
-          showCloseButton
-          className="sm:max-w-3xl max-w-3xl h-[82vh] max-h-[82vh] overflow-hidden"
-        >
-          <DialogHeader className="pb-3 border-b border-white/[0.06] pr-8 shrink-0">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div className="min-w-0">
-                <DialogTitle className="text-base font-semibold font-heading truncate">
-                  {previewSpec?.title || 'System Architecture Specification'}
-                </DialogTitle>
-                <DialogDescription className="text-xs text-text-muted mt-0.5">
-                  Generated Markdown specification artifact
-                </DialogDescription>
-              </div>
-
-              <div className="flex flex-wrap items-center gap-2 shrink-0">
-                <EditorButton
-                  tone="socket"
-                  size="icon-md"
-                  onClick={handleCopyMarkdown}
-                  aria-label={copiedSpec ? 'Copied Markdown' : 'Copy Markdown'}
-                  title="Copy Markdown source to clipboard"
-                >
-                  {copiedSpec ? (
-                    <Check className="h-3.5 w-3.5 text-state-success" />
-                  ) : (
-                    <Copy className="h-3.5 w-3.5" />
-                  )}
-                </EditorButton>
-
-                {previewSpec && (
-                  <>
-                    <EditorButton
-                      tone="socket"
-                      size="icon-md"
-                      onClick={handlePrintSpec}
-                      aria-label="Print or export PDF"
-                      title="Export as PDF or print specification"
-                    >
-                      <Printer className="h-3.5 w-3.5" />
-                    </EditorButton>
-
-                    <EditorButton
-                      tone="primarySoft"
-                      size="icon-md"
-                      onClick={() => handleDownloadSpec(previewSpec)}
-                      aria-label="Download Markdown file"
-                      title="Download raw Markdown file"
-                    >
-                      <Download className="h-3.5 w-3.5" />
-                    </EditorButton>
-                  </>
-                )}
-              </div>
-            </div>
-          </DialogHeader>
-
-          <GhostScrollArea
-            orientation="vertical"
-            className="flex-1 min-h-0"
-            viewportClassName="py-2 pr-2"
-          >
-            {isLoadingPreview ? (
-              <div className="h-64 flex flex-col items-center justify-center gap-2 text-text-muted">
-                <Loader2 className="h-6 w-6 animate-spin text-accent-primary" />
-                <p className="text-xs">Loading spec...</p>
-              </div>
-            ) : (
-              <div
-                ref={specMarkdownRef}
-                data-selectable="true"
-                className="prose prose-invert prose-sm max-w-none text-text-secondary leading-relaxed space-y-4 font-sans [&>h1]:text-lg [&>h1]:font-semibold [&>h1]:text-text-primary [&>h1]:font-heading [&>h2]:text-sm [&>h2]:font-semibold [&>h2]:text-text-primary [&>h2]:mt-4 [&>h2]:font-heading [&>h3]:text-xs [&>h3]:font-semibold [&>h3]:text-accent-ai-text [&>ul]:list-disc [&>ul]:pl-5 [&>ol]:list-decimal [&>ol]:pl-5 [&>p]:text-xs [&>li]:text-xs [&>table]:w-full [&>table]:text-xs [&>table]:border-collapse [&>th]:border-b [&>th]:border-border-default [&>th]:pb-1 [&>td]:py-1 [&>td]:border-b [&>td]:border-border-subtle"
-              >
-                <ReactMarkdown>{previewSpec?.content || ''}</ReactMarkdown>
-              </div>
-            )}
-          </GhostScrollArea>
-        </DialogContent>
-      </Dialog>
+      <SpecPreviewDialog
+        previewSpec={previewSpec}
+        isLoadingPreview={isLoadingPreview}
+        isSavingSpec={isSavingSpec}
+        copiedSpec={copiedSpec}
+        isReadOnly={isReadOnly}
+        specMarkdownRef={specMarkdownRef}
+        onClose={() => setPreviewSpec(null)}
+        onCopyMarkdown={handleCopyMarkdown}
+        onPrintSpec={handlePrintSpec}
+        onDownloadSpec={handleDownloadSpec}
+        onSaveSpec={handleSaveSpecEdit}
+      />
     </>
   )
 }

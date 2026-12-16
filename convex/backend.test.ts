@@ -691,4 +691,98 @@ describe('Convex Backend Architecture', () => {
     const activeAfterRotation = await t.query(api.aiModels.listActiveModels, {})
     expect(activeAfterRotation.map((m) => m.modelId)).toEqual(['minimaxai/minimax-m3.1-flash'])
   })
+
+  it('supports Trash 7-day retention, restore, duplicate, and expired trash cron purge', async () => {
+    const t = convexTest(schema, modules)
+    const asOwner = t.withIdentity(OWNER_IDENTITY)
+
+    const projectId = await asOwner.mutation(api.projects.create, {
+      name: 'Lifecycle Board',
+      roomId: 'room-lifecycle',
+    })
+    await asOwner.mutation(api.projects.updateStatus, { projectId, status: 'REVIEW' })
+    await asOwner.mutation(api.projects.updateTags, { projectId, tags: ['core', 'infra'] })
+
+    const copyId = await asOwner.mutation(api.projects.duplicate, {
+      projectId,
+      roomId: 'room-lifecycle-copy',
+    })
+    expect(copyId).not.toBe(projectId)
+
+    await asOwner.mutation(api.projects.moveToTrash, { projectId })
+
+    let listed = await asOwner.query(api.projects.list, {})
+    expect(listed!.owned.map((p) => p._id)).toEqual([copyId])
+    expect(listed!.trashed).toHaveLength(1)
+    expect(listed!.trashed[0]._id).toBe(projectId)
+    expect(listed!.trashed[0].trashExpiresAt).toBeGreaterThan(Date.now())
+
+    // Restore brings it back with previous REVIEW status
+    await asOwner.mutation(api.projects.restoreFromTrash, { projectId })
+    listed = await asOwner.query(api.projects.list, {})
+    expect(listed!.trashed).toHaveLength(0)
+    expect(listed!.owned.find((p) => p._id === projectId)?.status).toBe('REVIEW')
+
+    // Move back to trash and force expiration in DB so purgeExpiredTrash deletes it
+    await asOwner.mutation(api.projects.moveToTrash, { projectId })
+    await t.run(async (ctx) => {
+      await ctx.db.patch(projectId, { trashExpiresAt: Date.now() - 1000 })
+    })
+
+    const purged = await t.mutation(internal.crons.purgeExpiredTrash, {})
+    expect(purged).toBe(1)
+    expect(await asOwner.query(api.projects.getById, { projectId })).toBeNull()
+  })
+
+  it('delivers collaborator and organization invite notifications even when JWT omits email', async () => {
+    const t = convexTest(schema, modules)
+    const asOwner = t.withIdentity(OWNER_IDENTITY)
+    const asCollabNoEmailJwt = t.withIdentity({
+      tokenIdentifier: 'clerk|collab-2',
+      subject: 'collab-2',
+      name: 'Collab No Email Claim',
+    })
+
+    const projectId = await asOwner.mutation(api.projects.create, {
+      name: 'Invite Inbox Check',
+      roomId: 'room-invite-inbox',
+    })
+
+    await asOwner.mutation(api.projects.addCollaborator, {
+      projectId,
+      email: 'collab@example.com',
+      recipientUserId: 'collab-2',
+      inviterName: 'Owner User',
+    })
+
+    // Org invite notification from org:admin
+    const asOrgAdmin = t.withIdentity({
+      ...OWNER_IDENTITY,
+      org_id: 'org_abc',
+      org_role: 'org:admin',
+    })
+    await asOrgAdmin.mutation(api.notifications.notifyOrgInvite, {
+      email: 'collab@example.com',
+      orgId: 'org_abc',
+      orgName: 'Core Team',
+      recipientUserId: 'collab-2',
+      inviterName: 'Owner User',
+      role: 'org:member',
+    })
+
+    const inbox = await asCollabNoEmailJwt.query(api.notifications.listMine, {})
+    expect(inbox.unreadCount).toBe(2)
+    expect(inbox.notifications.map((n) => n.type)).toEqual([
+      'organization_invited',
+      'collaborator_invited',
+    ])
+
+    // Collaborator without email claim in JWT still sees shared project via userId
+    const sharedList = await asCollabNoEmailJwt.query(api.projects.list, {})
+    expect(sharedList!.shared.map((p) => p._id)).toEqual([projectId])
+
+    await asCollabNoEmailJwt.mutation(api.notifications.markAllRead, {})
+    const afterRead = await asCollabNoEmailJwt.query(api.notifications.listMine, {})
+    expect(afterRead.unreadCount).toBe(0)
+  })
 })

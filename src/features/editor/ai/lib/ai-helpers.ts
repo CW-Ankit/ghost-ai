@@ -256,7 +256,7 @@ export interface ActiveNimModelOption {
   tier: 'smart' | 'fast' | 'spec'
 }
 
-/** Maps user AppSettings AI preferences into concrete NVIDIA NIM model & effort defaults. */
+/** Maps user AppSettings AI preferences into concrete Ghost AI model & effort defaults. */
 export function resolveAiDefaults(
   settings?: {
     aiModel?: string
@@ -317,7 +317,7 @@ export function enrichPromptWithAttachments(
   return `${prompt}\n\nATTACHED CONTEXT:\n${snippets.join('\n\n')}`
 }
 
-/** Formats the most recent non-error chat messages for multi-turn NVIDIA NIM context. */
+/** Formats the most recent non-error chat messages for multi-turn Ghost AI context. */
 export function buildAiHistoryPayload(
   messages: ReadonlyArray<{ sender: 'user' | 'assistant'; content: string; isError?: boolean }>,
   limit = 4

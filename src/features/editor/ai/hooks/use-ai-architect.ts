@@ -59,6 +59,7 @@ export function useAiArchitectSession(params: { projectId?: string; isReadOnly?:
   const [previewSpec, setPreviewSpec] = useState<PreviewSpecState | null>(null)
   const [isLoadingPreview, setIsLoadingPreview] = useState(false)
   const [copiedSpec, setCopiedSpec] = useState(false)
+  const [isSavingSpec, setIsSavingSpec] = useState(false)
 
   const messagesEndRef = useRef<HTMLDivElement>(null)
   const specMarkdownRef = useRef<HTMLDivElement>(null)
@@ -192,7 +193,7 @@ export function useAiArchitectSession(params: { projectId?: string; isReadOnly?:
           {
             id: `cancelled-${Date.now()}`,
             tool: 'abort',
-            label: 'Cancelled NVIDIA NIM architect run',
+            label: 'Cancelled Ghost AI architect run',
             status: 'cancelled',
           },
         ],
@@ -200,7 +201,13 @@ export function useAiArchitectSession(params: { projectId?: string; isReadOnly?:
     ])
   }, [updateMyPresence])
 
-  const handleGenerateSpec = async (modelKey?: string, effort?: string) => {
+  const handleGenerateSpec = async (options?: {
+    instructions?: string
+    template?: string
+    modelKey?: string
+    effort?: string
+    attachments?: string[]
+  }) => {
     if (isReadOnly) return
     if (!projectId) {
       toast.error('Project not found')
@@ -217,24 +224,31 @@ export function useAiArchitectSession(params: { projectId?: string; isReadOnly?:
       return
     }
 
+    const enrichedInstructions = options?.instructions?.trim()
+      ? enrichPromptWithAttachments(
+          options.instructions.trim(),
+          options.attachments || [],
+          attachedContext
+        )
+      : undefined
+
     updateMyPresence({ thinking: true })
     setIsGeneratingSpec(true)
-    toast.loading('Generating spec...', { id: 'spec-gen' })
 
     try {
       const result = await generateSpecAction({
         projectId: projectId as Id<'projects'>,
         nodes: preparedSpec.nodes,
         edges: preparedSpec.edges,
-        model: modelKey || preferredDefaultModel,
-        effort: effort || preferredDefaultEffort,
+        ...(enrichedInstructions ? { instructions: enrichedInstructions } : {}),
+        ...(options?.template ? { template: options.template } : {}),
+        model: options?.modelKey || preferredDefaultModel,
+        effort: options?.effort || preferredDefaultEffort,
       })
 
-      toast.dismiss('spec-gen')
       toast.success(`Generated "${result.title}"`)
       setActiveTab('specs')
     } catch (error: unknown) {
-      toast.dismiss('spec-gen')
       console.error('Spec generation failed:', error)
       toast.error(
         error instanceof Error && error.message ? error.message : 'Failed to generate specification'
@@ -256,7 +270,13 @@ export function useAiArchitectSession(params: { projectId?: string; isReadOnly?:
     }
 
     if (rawContent.startsWith('/spec')) {
-      await handleGenerateSpec(detail?.model?.key, detail?.effort)
+      const customInstructions = rawContent.replace(/^\/spec\b/i, '').trim()
+      await handleGenerateSpec({
+        instructions: customInstructions || undefined,
+        modelKey: detail?.model?.key,
+        effort: detail?.effort,
+        attachments: detail?.attachments,
+      })
       return
     }
 
@@ -287,8 +307,8 @@ export function useAiArchitectSession(params: { projectId?: string; isReadOnly?:
     const startedAt = performance.now()
     setLiveSteps(
       hasExisting
-        ? ['Inspecting existing canvas topology', 'Invoking NVIDIA NIM canvas tools']
-        : ['Analyzing system requirements', 'Invoking NVIDIA NIM canvas tools']
+        ? ['Inspecting existing canvas topology', 'Invoking Ghost AI canvas tools']
+        : ['Analyzing system requirements', 'Invoking Ghost AI canvas tools']
     )
     updateMyPresence({ thinking: true })
     setIsGeneratingDesign(true)
@@ -397,7 +417,7 @@ export function useAiArchitectSession(params: { projectId?: string; isReadOnly?:
             {
               id: nextId('err'),
               tool: 'error',
-              label: 'NVIDIA NIM tool execution failed',
+              label: 'Ghost AI tool execution failed',
               status: 'failed',
             },
           ],
@@ -497,6 +517,48 @@ export function useAiArchitectSession(params: { projectId?: string; isReadOnly?:
     }
   }
 
+  const handleSaveSpecEdit = async (
+    specId: Id<'specs'>,
+    title: string,
+    content: string
+  ): Promise<boolean> => {
+    if (isReadOnly) return false
+    const cleanTitle = title.trim()
+    if (!cleanTitle) {
+      toast.error('Specification title cannot be empty')
+      return false
+    }
+
+    setIsSavingSpec(true)
+    try {
+      const response = await fetch(`/api/specs/${specId}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ title: cleanTitle, content }),
+      })
+
+      if (!response.ok) {
+        const data = (await response.json().catch(() => null)) as { error?: string } | null
+        throw new Error(data?.error || 'Failed to save specification')
+      }
+
+      const data = (await response.json()) as { title: string; filePath: string }
+      setPreviewSpec((prev) =>
+        prev && prev._id === specId
+          ? { ...prev, title: data.title, content, filePath: data.filePath }
+          : prev
+      )
+      toast.success('Specification saved')
+      return true
+    } catch (error: unknown) {
+      console.error('Failed to save specification:', error)
+      toast.error(error instanceof Error && error.message ? error.message : 'Failed to save spec')
+      return false
+    } finally {
+      setIsSavingSpec(false)
+    }
+  }
+
   const handlePrintSpec = () => {
     if (!previewSpec || !specMarkdownRef.current) return
     printSpecDocument({
@@ -517,6 +579,7 @@ export function useAiArchitectSession(params: { projectId?: string; isReadOnly?:
     setPreviewSpec,
     isLoadingPreview,
     copiedSpec,
+    isSavingSpec,
     messagesEndRef,
     specMarkdownRef,
     fileInputRef,
@@ -540,6 +603,7 @@ export function useAiArchitectSession(params: { projectId?: string; isReadOnly?:
     handleDownloadSpec,
     handleDeleteSpec,
     handleCopyMarkdown,
+    handleSaveSpecEdit,
     handlePrintSpec,
   }
 }

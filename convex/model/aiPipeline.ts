@@ -14,6 +14,7 @@ import {
   generateOfflineArchitecture,
   generateOfflineSpecMarkdown,
 } from './aiOffline'
+import { resolveSpecTemplate } from '../lib/specTemplates'
 import {
   CURATED_NIM_MODELS,
   NVIDIA_NIM_BASE_URL,
@@ -71,6 +72,12 @@ export function isNimFallbackStatus(error: unknown): boolean {
   }
   const msg = error instanceof Error ? error.message : String(error)
   return (
+    msg.includes('Ghost AI API error (400)') ||
+    msg.includes('Ghost AI API error (401)') ||
+    msg.includes('Ghost AI API error (402)') ||
+    msg.includes('Ghost AI API error (403)') ||
+    msg.includes('Ghost AI API error (404)') ||
+    msg.includes('Ghost AI API error (429)') ||
     msg.includes('NVIDIA NIM API error (400)') ||
     msg.includes('NVIDIA NIM API error (401)') ||
     msg.includes('NVIDIA NIM API error (402)') ||
@@ -242,7 +249,7 @@ export function parseNvidiaNimChatResponse(data: unknown): LlmChatResponse {
   }
 
   if (!content && toolCalls.length === 0) {
-    throw new Error('NVIDIA NIM returned an empty response')
+    throw new Error('Ghost AI returned an empty response')
   }
 
   const usage = parseUsage(dataRecord?.usage)
@@ -327,7 +334,7 @@ export function createNvidiaNimLlmAdapter(
         if (isThinkingKwargsRejection(res.status, errorText)) {
           res = await sendRequest(false)
         } else {
-          const err = new Error(`NVIDIA NIM API error (${res.status}): ${errorText}`)
+          const err = new Error(`Ghost AI API error (${res.status}): ${errorText}`)
           ;(err as Error & { statusCode?: number }).statusCode = res.status
           throw err
         }
@@ -335,7 +342,7 @@ export function createNvidiaNimLlmAdapter(
 
       if (!res.ok) {
         const errorText = await res.text()
-        const err = new Error(`NVIDIA NIM API error (${res.status}): ${errorText}`)
+        const err = new Error(`Ghost AI API error (${res.status}): ${errorText}`)
         ;(err as Error & { statusCode?: number }).statusCode = res.status
         throw err
       }
@@ -665,7 +672,7 @@ export async function runDesignPipeline(
       graph = { nodes: offlineResult.nodes, edges: offlineResult.edges }
       summary = offlineResult.summary.replace(
         /Note: Configure NVIDIA_API_KEY.*$/,
-        `NVIDIA NIM API returned an error (${errMsg}). Used local fallback.`
+        `Ghost AI API returned an error (${errMsg}). Used local fallback.`
       )
       steps = [
         {
@@ -690,6 +697,8 @@ export async function runDesignPipeline(
 export interface SpecPipelineInput {
   nodes: CanvasNodeLike[]
   edges: CanvasEdgeLike[]
+  instructions?: string
+  template?: string
   model?: string
   effort?: string
   specId?: string
@@ -721,18 +730,28 @@ export async function runSpecPipeline(
   const smartFallback = resolveNimModel('smart', deps.activeModels, 'smart')
   const fastFallback = resolveNimModel('fast', deps.activeModels, 'fast')
   const effortConfig = getEffortConfig(input.effort)
+  const specTemplate = resolveSpecTemplate(input.template)
+  const cleanInstructions = input.instructions?.trim()
 
   let markdown = ''
   let modelUsed = primaryModel
   let usage: LlmTokenUsage | undefined
 
   if (!deps.llm) {
-    markdown = generateOfflineSpecMarkdown(input.nodes, input.edges)
+    markdown = generateOfflineSpecMarkdown(input.nodes, input.edges, {
+      template: specTemplate.key,
+      instructions: cleanInstructions,
+    })
   } else {
     const graphDescription = serializeGraphCompact(input.nodes, input.edges)
+    const userSections = [
+      `TEMPLATE: ${specTemplate.name}\nTEMPLATE_GUIDANCE: ${specTemplate.guidance}`,
+      ...(cleanInstructions ? [`CUSTOM_INSTRUCTIONS: ${cleanInstructions}`] : []),
+      `GRAPH:\n${graphDescription}`,
+    ]
     const specMessages: LlmChatMessage[] = [
       { role: 'system', content: COMPACT_SPEC_SYSTEM_PROMPT },
-      { role: 'user', content: `GRAPH:\n${graphDescription}` },
+      { role: 'user', content: userSections.join('\n\n') },
     ]
 
     const specCandidates = Array.from(
@@ -762,7 +781,10 @@ export async function runSpecPipeline(
 
     if (!markdown) {
       console.warn('NVIDIA NIM API unavailable, falling back to offline spec generator:', lastErr)
-      markdown = generateOfflineSpecMarkdown(input.nodes, input.edges)
+      markdown = generateOfflineSpecMarkdown(input.nodes, input.edges, {
+        template: specTemplate.key,
+        instructions: cleanInstructions,
+      })
     }
   }
 

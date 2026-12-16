@@ -1,9 +1,9 @@
 'use client'
 
-import React, { useMemo, useState } from 'react'
+import React, { useEffect, useMemo, useState } from 'react'
 import { LayoutTemplate, Plus } from 'lucide-react'
 import { EditorButton } from '@/components/ui/editor-button'
-import { EditorShell } from './editor-shell'
+import { EditorShell, type WorkspaceCollectionView } from './editor-shell'
 import { ProjectDashboard } from './project-dashboard'
 import { ProjectDialogsComponent } from './project-dialogs'
 import { SearchCommandBar } from './search-command-bar'
@@ -15,13 +15,36 @@ import { useProjectActions } from '@/hooks/use-project-actions'
 
 type SortOption = 'recent' | 'oldest' | 'name-asc' | 'name-desc'
 
+function parseViewParam(search: string): WorkspaceCollectionView {
+  const param = new URLSearchParams(search).get('view')
+  if (param === 'archive' || param === 'trash') return param
+  return 'active'
+}
+
 export function EditorLayout() {
   const projectActions = useProjectActions()
 
   const [searchQuery, setSearchQuery] = useState('')
   const [sortBy, setSortBy] = useState<SortOption>('recent')
   const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid')
+  const [collectionView, setCollectionView] = useState<WorkspaceCollectionView>('active')
   const [templatesOpen, setTemplatesOpen] = useState(false)
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return
+    const next = parseViewParam(window.location.search)
+    if (next !== 'active') {
+      queueMicrotask(() => setCollectionView(next))
+    }
+  }, [])
+
+  const handleSelectCollectionView = (next: WorkspaceCollectionView) => {
+    setCollectionView(next)
+    if (typeof window !== 'undefined') {
+      const url = next === 'active' ? '/editor' : `/editor?view=${next}`
+      window.history.replaceState(null, '', url)
+    }
+  }
 
   const quickActions: QuickActionItem[] = useMemo(
     () => [
@@ -36,6 +59,18 @@ export function EditorLayout() {
         label: 'Browse Starter Blueprints',
         description: 'Create a project from a template',
         keywords: ['templates', 'blueprints', 'starter'],
+      },
+      {
+        id: 'view-archive',
+        label: 'Open Archive',
+        description: 'View archived blueprints',
+        keywords: ['archive', 'archived', 'restore'],
+      },
+      {
+        id: 'view-trash',
+        label: 'Open Trash',
+        description: 'Recover or delete trashed blueprints',
+        keywords: ['trash', 'deleted', 'recover'],
       },
       {
         id: 'view-grid',
@@ -56,6 +91,8 @@ export function EditorLayout() {
   const handleQuickAction = (actionId: string) => {
     if (actionId === 'new-project') projectActions.openCreateDialog()
     if (actionId === 'browse-templates') setTemplatesOpen(true)
+    if (actionId === 'view-archive') handleSelectCollectionView('archive')
+    if (actionId === 'view-trash') handleSelectCollectionView('trash')
     if (actionId === 'view-grid') setViewMode('grid')
     if (actionId === 'view-list') setViewMode('list')
   }
@@ -67,17 +104,26 @@ export function EditorLayout() {
     })
   }
 
+  const locationTitle =
+    collectionView === 'archive'
+      ? 'Archive'
+      : collectionView === 'trash'
+        ? 'Trash'
+        : 'Projects'
+
   return (
     <EditorShell
       defaultDesktopSidebarOpen={true}
       actions={projectActions}
       searchQuery={searchQuery}
       sortBy={sortBy}
+      collectionView={collectionView}
+      onSelectCollectionView={handleSelectCollectionView}
       locationSlot={
         <div className="flex items-center gap-2 min-w-0">
           <Logo className="text-accent-primary shrink-0" size={20} />
           <span className="text-sm font-semibold font-heading text-text-primary truncate hidden sm:inline">
-            Projects
+            {locationTitle}
           </span>
         </div>
       }
@@ -125,6 +171,8 @@ export function EditorLayout() {
         setSortBy={setSortBy}
         viewMode={viewMode}
         setViewMode={setViewMode}
+        collectionView={collectionView}
+        onChangeCollectionView={handleSelectCollectionView}
         actions={projectActions}
       />
       <ProjectDialogsComponent state={projectActions} />

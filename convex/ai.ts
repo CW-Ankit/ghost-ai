@@ -152,6 +152,8 @@ export const generateSpec = action({
     projectId: v.id('projects'),
     nodes: v.array(v.any()),
     edges: v.array(v.any()),
+    instructions: v.optional(v.string()),
+    template: v.optional(v.string()),
     // Deprecated and ignored: kept accepted for backward compatibility with
     // existing clients. The upload base is resolved server-side (B1).
     siteUrl: v.optional(v.string()),
@@ -170,10 +172,13 @@ export const generateSpec = action({
       throw new ConvexError(access.error)
     }
 
+    const cleanInstructions = args.instructions?.trim() || undefined
+    const cleanTemplate = args.template?.trim() || undefined
+
     const taskRunId: Id<'taskRuns'> = await ctx.runMutation(internal.taskRuns.insertTaskRun, {
       projectId: args.projectId,
       type: 'spec',
-      prompt: 'Generate technical specification from canvas graph',
+      prompt: cleanInstructions || cleanTemplate || 'Generate technical specification from canvas graph',
       initiatedByEmail: (await ctx.auth.getUserIdentity())?.email,
       model: args.model,
       effort: args.effort,
@@ -194,6 +199,8 @@ export const generateSpec = action({
         {
           nodes: args.nodes,
           edges: args.edges,
+          instructions: cleanInstructions,
+          template: cleanTemplate,
           model: args.model,
           effort: args.effort,
         },

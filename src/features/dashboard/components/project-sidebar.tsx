@@ -2,16 +2,21 @@
 
 import React from 'react'
 import Link from 'next/link'
+import { useRouter } from 'next/navigation'
 import { GhostOrgSwitcher } from '@/features/auth'
 import {
-  X,
+  Archive,
+  Copy,
+  FileText,
+  Folder,
   MoreVertical,
   Pencil,
-  Trash2,
-  FileText,
   Pin,
   PinOff,
   Share2,
+  Tag,
+  Trash2,
+  X,
 } from 'lucide-react'
 import { EditorButton } from '@/components/ui/editor-button'
 import { AnchoredPopup } from '@/components/ui/anchored-popup'
@@ -43,19 +48,24 @@ interface ProjectSidebarProps {
   activeProjectId?: string
   searchQuery?: string
   sortBy?: 'name-asc' | 'name-desc' | 'recent' | 'oldest' | string
+  collectionView?: 'active' | 'archive' | 'trash'
+  onSelectCollectionView?: (view: 'active' | 'archive' | 'trash') => void
 }
 
 export function ProjectSidebar({
   id = 'editor-sidebar',
   isDesktopOpen,
   isMobileOpen,
-  onCloseDesktop,
+  onCloseDesktop: _onCloseDesktop,
   onCloseMobile,
   actions,
   activeProjectId,
   searchQuery = '',
   sortBy = 'recent',
+  collectionView = 'active',
+  onSelectCollectionView,
 }: ProjectSidebarProps) {
+  const router = useRouter()
   const [menuState, setMenuState] = React.useState<{
     project: ProjectWithMeta
     canManage: boolean
@@ -76,48 +86,68 @@ export function ProjectSidebar({
 
   const projects = useQuery(api.projects.list)
 
-  const allProjects = projects ? ([...projects.owned, ...projects.shared] as ProjectWithMeta[]) : []
+  const activeOwned = projects
+    ? (projects.owned as ProjectWithMeta[]).filter((p) => p.status !== 'ARCHIVED')
+    : []
+  const activeShared = projects
+    ? (projects.shared as ProjectWithMeta[]).filter((p) => p.status !== 'ARCHIVED')
+    : []
+  const archivedCount = projects
+    ? [...projects.owned, ...projects.shared].filter((p) => p.status === 'ARCHIVED').length
+    : 0
+  const trashedCount = projects?.trashed?.length ?? 0
+
+  const allActiveProjects = [...activeOwned, ...activeShared]
   const pinnedProjects = selectProjectCollection(
-    allProjects as Array<ProjectWithMeta & SearchableProject>,
+    allActiveProjects as Array<ProjectWithMeta & SearchableProject>,
     { searchQuery, sortBy, pinFirst: false }
   ).filter((p) => p.isPinned)
-  const primaryProjects = projects
-    ? selectProjectCollection(
-        projects.owned as Array<ProjectWithMeta & SearchableProject>,
-        { searchQuery, sortBy, pinFirst: false }
-      ).filter((p) => !p.isPinned)
-    : []
-  const sharedProjects = projects
-    ? selectProjectCollection(
-        projects.shared as Array<ProjectWithMeta & SearchableProject>,
-        { searchQuery, sortBy, pinFirst: false }
-      ).filter((p) => !p.isPinned)
-    : []
+  const primaryProjects = selectProjectCollection(
+    activeOwned as Array<ProjectWithMeta & SearchableProject>,
+    { searchQuery, sortBy, pinFirst: false }
+  ).filter((p) => !p.isPinned)
+  const sharedProjects = selectProjectCollection(
+    activeShared as Array<ProjectWithMeta & SearchableProject>,
+    { searchQuery, sortBy, pinFirst: false }
+  ).filter((p) => !p.isPinned)
 
   const isOrgMode = Boolean(projects?.activeOrgId)
   const visibleList = activeTab === 'primary' ? primaryProjects : sharedProjects
+
+  const navigateCollection = (next: 'active' | 'archive' | 'trash') => {
+    if (onSelectCollectionView) {
+      onSelectCollectionView(next)
+    } else {
+      router.push(next === 'active' ? '/editor' : `/editor?view=${next}`)
+    }
+    if (typeof window !== 'undefined' && window.innerWidth < 1024) {
+      onCloseMobile()
+    }
+  }
 
   const renderProjectRow = (project: ProjectWithMeta, allowManageActions: boolean) => {
     const canManage = allowManageActions && (project.canManage ?? true)
     const isActive = activeProjectId === project._id
 
     return (
-      <Link
+      <div
         key={project._id}
-        href={`/editor/${project.roomId}`}
-        onClick={() => {
-          if (typeof window !== 'undefined' && window.innerWidth < 1024) {
-            onCloseMobile()
-          }
-        }}
         className={cn(
-          'group flex items-center justify-between gap-2 px-2.5 py-2 rounded-xl transition-colors text-xs',
+          'flex items-center justify-between gap-1.5 px-2.5 py-1.5 rounded-xl transition-colors text-xs',
           isActive
             ? 'bg-white/[0.09] text-text-primary shadow-[inset_0_1px_0_rgba(255,255,255,0.1)]'
             : 'text-text-secondary hover:text-text-primary hover:bg-white/[0.05]'
         )}
       >
-        <span className="font-medium truncate flex items-center gap-2 min-w-0">
+        <Link
+          href={`/editor/${project.roomId}`}
+          onClick={() => {
+            if (typeof window !== 'undefined' && window.innerWidth < 1024) {
+              onCloseMobile()
+            }
+          }}
+          className="font-medium truncate flex items-center gap-2 min-w-0 flex-1 py-0.5"
+        >
           <FileText
             className={cn('h-3.5 w-3.5 shrink-0', isActive ? 'text-accent-primary' : 'text-text-muted')}
           />
@@ -128,38 +158,20 @@ export function ProjectSidebar({
               title={`${project.activeUsers} active`}
             />
           )}
-        </span>
+        </Link>
 
-        <div className="flex items-center gap-1 shrink-0">
+        <div className="flex items-center gap-0.5 shrink-0">
           {project.isPinned && (
-            <EditorButton
-              tone="ghost3d"
-              size="icon-sm"
-              aria-label="Unpin project"
-              className="h-6 w-6 opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 text-text-muted hover:text-accent-primary"
-              onClick={(e) => {
-                e.preventDefault()
-                e.stopPropagation()
-                actions.handleTogglePin(project._id)
-              }}
-            >
-              <PinOff className="h-3 w-3" />
-            </EditorButton>
+            <Pin className="h-3 w-3 text-accent-primary shrink-0 mr-0.5" aria-hidden="true" />
           )}
 
           <EditorButton
             tone="ghost3d"
             size="icon-sm"
-            aria-label="More project actions"
+            aria-label={`Actions for ${project.name}`}
             aria-expanded={menuState?.project._id === project._id}
-            className={cn(
-              'h-6 w-6 text-text-muted hover:text-text-primary transition-opacity',
-              menuState?.project._id === project._id
-                ? 'opacity-100 text-text-primary'
-                : 'opacity-0 group-hover:opacity-100 group-focus-within:opacity-100'
-            )}
+            className="h-6 w-6 text-text-muted hover:text-text-primary"
             onClick={(e) => {
-              e.preventDefault()
               e.stopPropagation()
               if (menuState?.project._id === project._id) {
                 setMenuState(null)
@@ -172,13 +184,11 @@ export function ProjectSidebar({
             <MoreVertical className="h-3.5 w-3.5" />
           </EditorButton>
         </div>
-      </Link>
+      </div>
     )
   }
 
   const sidebarContent = (
-    // w-full + max-w keeps the content inside the 276px mobile drawer
-    // (252px after padding) while filling the 264px desktop sidebar fully.
     <div className="flex flex-col h-full w-full max-w-[264px] select-none">
       {/* Top: Organization Switcher + Mobile Close */}
       <div className="px-2.5 pt-1 pb-3 space-y-2.5 shrink-0">
@@ -203,7 +213,7 @@ export function ProjectSidebar({
         </div>
       </div>
 
-      {/* Projects Region (fills space cleanly below Organization Switcher) */}
+      {/* Projects Region */}
       <div className="flex-1 min-h-0 flex flex-col px-2.5 pb-1 gap-3">
         {pinnedProjects.length > 0 && (
           <div className="space-y-1.5 shrink-0">
@@ -217,7 +227,9 @@ export function ProjectSidebar({
               viewportClassName="max-h-36 pr-1"
             >
               <div className="flex flex-col gap-0.5">
-                {pinnedProjects.map((p) => renderProjectRow(p, true))}
+                {pinnedProjects.map((p) =>
+                  renderProjectRow(p, p.canManage ?? true)
+                )}
               </div>
             </GhostScrollArea>
           </div>
@@ -264,13 +276,73 @@ export function ProjectSidebar({
                 <div className="py-6 px-3 text-center text-xs text-text-muted rounded-xl bg-white/[0.02]">
                   {activeTab === 'primary'
                     ? isOrgMode
-                      ? 'No team projects yet.'
-                      : 'No projects yet.'
+                      ? 'No active team projects.'
+                      : 'No active projects.'
                     : 'No shared projects.'}
                 </div>
               )}
             </div>
           </GhostScrollArea>
+        </div>
+
+        {/* Workspace Views: Active, Archive, Trash */}
+        <div className="pt-2 border-t border-white/[0.06] space-y-1 shrink-0">
+          <button
+            type="button"
+            onClick={() => navigateCollection('active')}
+            className={cn(
+              'w-full flex items-center justify-between rounded-xl px-2.5 py-1.5 text-xs font-medium transition-colors cursor-pointer',
+              collectionView === 'active' && !activeProjectId
+                ? 'bg-white/[0.09] text-text-primary'
+                : 'text-text-secondary hover:bg-white/[0.05] hover:text-text-primary'
+            )}
+          >
+            <span className="flex items-center gap-2">
+              <Folder className="h-3.5 w-3.5 text-accent-primary" />
+              <span>All Projects</span>
+            </span>
+            <span className="text-[11px] font-mono text-text-muted">
+              {allActiveProjects.length}
+            </span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => navigateCollection('archive')}
+            className={cn(
+              'w-full flex items-center justify-between rounded-xl px-2.5 py-1.5 text-xs font-medium transition-colors cursor-pointer',
+              collectionView === 'archive'
+                ? 'bg-white/[0.09] text-text-primary'
+                : 'text-text-secondary hover:bg-white/[0.05] hover:text-text-primary'
+            )}
+          >
+            <span className="flex items-center gap-2">
+              <Archive className="h-3.5 w-3.5 text-text-muted" />
+              <span>Archive</span>
+            </span>
+            {archivedCount > 0 && (
+              <span className="text-[11px] font-mono text-text-muted">{archivedCount}</span>
+            )}
+          </button>
+
+          <button
+            type="button"
+            onClick={() => navigateCollection('trash')}
+            className={cn(
+              'w-full flex items-center justify-between rounded-xl px-2.5 py-1.5 text-xs font-medium transition-colors cursor-pointer',
+              collectionView === 'trash'
+                ? 'bg-white/[0.09] text-text-primary'
+                : 'text-text-secondary hover:bg-white/[0.05] hover:text-text-primary'
+            )}
+          >
+            <span className="flex items-center gap-2">
+              <Trash2 className="h-3.5 w-3.5 text-text-muted" />
+              <span>Trash</span>
+            </span>
+            {trashedCount > 0 && (
+              <span className="text-[11px] font-mono text-text-muted">{trashedCount}</span>
+            )}
+          </button>
         </div>
 
         {/* Footer CTA */}
@@ -290,7 +362,7 @@ export function ProjectSidebar({
 
   return (
     <>
-      {/* Mobile / Tablet Backdrop (stays mounted for smooth close fade) */}
+      {/* Mobile / Tablet Backdrop */}
       <div
         aria-hidden={!isMobileOpen}
         onClick={onCloseMobile}
@@ -314,7 +386,7 @@ export function ProjectSidebar({
         {sidebarContent}
       </aside>
 
-      {/* Desktop Inline Collapsible Sidebar inside the Dark Navy Shell */}
+      {/* Desktop Inline Collapsible Sidebar */}
       <aside
         id={id}
         aria-label="Workspace navigation"
@@ -337,8 +409,8 @@ export function ProjectSidebar({
         }}
         anchorRef={menuAnchorRef}
         align="end"
-        minWidth={184}
-        maxWidth={216}
+        minWidth={192}
+        maxWidth={224}
         enableArrowNavigation
         className="p-1.5"
       >
@@ -370,8 +442,30 @@ export function ProjectSidebar({
               )}
               <span>{menuState.project.isPinned ? 'Unpin' : 'Pin to top'}</span>
             </button>
+            <button
+              type="button"
+              onClick={() => {
+                void actions.handleDuplicateProject(menuState.project)
+                setMenuState(null)
+              }}
+              className="w-full flex items-center gap-2.5 rounded-xl px-2.5 py-2 text-left text-xs font-medium text-text-secondary hover:bg-white/[0.07] hover:text-text-primary focus-visible:bg-white/[0.09] focus-visible:text-text-primary focus-visible:outline-none transition-colors cursor-pointer"
+            >
+              <Copy className="h-3.5 w-3.5 text-text-muted shrink-0" />
+              <span>Duplicate</span>
+            </button>
             {menuState.canManage && (
               <>
+                <button
+                  type="button"
+                  onClick={() => {
+                    actions.openTagsDialog(menuState.project)
+                    setMenuState(null)
+                  }}
+                  className="w-full flex items-center gap-2.5 rounded-xl px-2.5 py-2 text-left text-xs font-medium text-text-secondary hover:bg-white/[0.07] hover:text-text-primary focus-visible:bg-white/[0.09] focus-visible:text-text-primary focus-visible:outline-none transition-colors cursor-pointer"
+                >
+                  <Tag className="h-3.5 w-3.5 text-text-muted shrink-0" />
+                  <span>Edit tags</span>
+                </button>
                 <button
                   type="button"
                   onClick={() => {
@@ -383,6 +477,17 @@ export function ProjectSidebar({
                   <Pencil className="h-3.5 w-3.5 text-text-muted shrink-0" />
                   <span>Rename</span>
                 </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    void actions.handleUpdateStatus(menuState.project._id, 'ARCHIVED')
+                    setMenuState(null)
+                  }}
+                  className="w-full flex items-center gap-2.5 rounded-xl px-2.5 py-2 text-left text-xs font-medium text-text-secondary hover:bg-white/[0.07] hover:text-text-primary focus-visible:bg-white/[0.09] focus-visible:text-text-primary focus-visible:outline-none transition-colors cursor-pointer"
+                >
+                  <Archive className="h-3.5 w-3.5 text-text-muted shrink-0" />
+                  <span>Archive</span>
+                </button>
                 <hr className="my-1 border-white/[0.06]" />
                 <button
                   type="button"
@@ -393,7 +498,7 @@ export function ProjectSidebar({
                   className="w-full flex items-center gap-2.5 rounded-xl px-2.5 py-2 text-left text-xs font-medium text-state-error/90 hover:bg-state-error/10 hover:text-state-error focus-visible:bg-state-error/10 focus-visible:outline-none transition-colors cursor-pointer"
                 >
                   <Trash2 className="h-3.5 w-3.5 shrink-0" />
-                  <span>Delete</span>
+                  <span>Move to Trash</span>
                 </button>
               </>
             )}

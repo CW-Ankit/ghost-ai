@@ -1,9 +1,14 @@
-import { clerkClient } from '@clerk/nextjs/server'
+import { auth, clerkClient, currentUser } from '@clerk/nextjs/server'
 import { NextResponse } from 'next/server'
 import { api } from '@/convex/_generated/api'
 import type { Id } from '@/convex/_generated/dataModel'
 import { isValidEmail, normalizeEmail } from '@/convex/lib/claims'
-import { getAuthenticatedConvex, handleApiError, parseJsonBody } from '@/lib/server/api-auth'
+import {
+  extractClerkClaims,
+  getAuthenticatedConvex,
+  handleApiError,
+  parseJsonBody,
+} from '@/lib/server/api-auth'
 
 export async function GET(
   _request: Request,
@@ -85,9 +90,40 @@ export async function POST(
 
   try {
     const { projectId } = await params
+    const normalizedEmail = normalizeEmail(email)
+
+    let recipientUserId: string | undefined
+    let inviterName: string | undefined
+
+    try {
+      const { sessionClaims } = await auth()
+      const claims = extractClerkClaims(sessionClaims as Record<string, unknown> | null | undefined)
+      inviterName = claims.displayName ?? undefined
+      if (!inviterName) {
+        const user = await currentUser().catch(() => null)
+        if (user) {
+          inviterName =
+            [user.firstName, user.lastName].filter(Boolean).join(' ') ||
+            user.username ||
+            undefined
+        }
+      }
+
+      const client = await clerkClient()
+      const matched = await client.users.getUserList({
+        emailAddress: [normalizedEmail],
+        limit: 1,
+      })
+      recipientUserId = matched.data[0]?.id
+    } catch (clerkErr) {
+      console.warn('Could not enrich collaborator invitation via Clerk:', clerkErr)
+    }
+
     await authResult.ctx.convex.mutation(api.projects.addCollaborator, {
       projectId: projectId as Id<'projects'>,
-      email: normalizeEmail(email),
+      email: normalizedEmail,
+      ...(recipientUserId ? { recipientUserId } : {}),
+      ...(inviterName ? { inviterName } : {}),
     })
 
     return NextResponse.json({ success: true }, { status: 201 })

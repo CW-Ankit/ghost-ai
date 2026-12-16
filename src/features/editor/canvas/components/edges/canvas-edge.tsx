@@ -239,6 +239,28 @@ function CanvasEdgeComponent({
         onDoubleClick={isReadOnly ? undefined : handleDoubleClick}
       />
 
+      {/* Visual endpoint anchors indicating either end can be detached & reconnected */}
+      {!isReadOnly && (selected || isHovered) && (
+        <g pointerEvents="none">
+          <circle
+            cx={sourceX}
+            cy={sourceY}
+            r={5}
+            fill="#0d1117"
+            stroke="var(--accent-primary)"
+            strokeWidth={1.75}
+          />
+          <circle
+            cx={targetX}
+            cy={targetY}
+            r={5}
+            fill="#0d1117"
+            stroke="var(--accent-primary)"
+            strokeWidth={1.75}
+          />
+        </g>
+      )}
+
       <EdgeLabelRenderer>
         <div
           style={{

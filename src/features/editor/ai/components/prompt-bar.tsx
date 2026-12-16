@@ -61,6 +61,10 @@ export interface PromptBarProps {
   commands?: PromptBarCommand[];
   models?: PromptBarModel[];
   defaultModel?: string;
+  modelAriaLabel?: string;
+  modelIcon?: ReactNode;
+  allowEmptySend?: boolean;
+  disabled?: boolean;
   efforts?: string[];
   defaultEffort?: string;
   onEffortChange?: (effort: string) => void;
@@ -219,6 +223,10 @@ const PromptBar: React.FC<PromptBarProps> = ({
   commands = DEFAULT_COMMANDS,
   models = DEFAULT_MODELS,
   defaultModel = '',
+  modelAriaLabel = 'Choose model',
+  modelIcon,
+  allowEmptySend = false,
+  disabled = false,
   efforts = DEFAULT_EFFORTS,
   defaultEffort = '',
   onEffortChange,
@@ -287,7 +295,7 @@ const PromptBar: React.FC<PromptBarProps> = ({
           ? models
           : [];
   const cursor = Math.min(active, Math.max(0, list.length - 1));
-  const canSend = draft.trim().length > 0 || attachments.length > 0;
+  const canSend = !disabled && (allowEmptySend || draft.trim().length > 0 || attachments.length > 0);
   const armed = busy || canSend;
   const level = efforts[effortIndex] ?? '';
   const maxed = efforts.length > 1 && effortIndex === efforts.length - 1;
@@ -749,8 +757,9 @@ const PromptBar: React.FC<PromptBarProps> = ({
 
         <textarea
           ref={inputRef}
-          className="block w-full resize-none border-0 bg-transparent p-0 text-[13px] leading-[22px] text-inherit outline-none [font:inherit] [overflow-wrap:anywhere] placeholder:[color:color-mix(in_srgb,var(--pb-ink)_45%,transparent)] [@media(pointer:coarse)]:text-[16px]"
+          className="block w-full resize-none border-0 bg-transparent p-0 text-[13px] leading-[22px] text-inherit outline-none [font:inherit] [overflow-wrap:anywhere] placeholder:[color:color-mix(in_srgb,var(--pb-ink)_45%,transparent)] disabled:opacity-50 [@media(pointer:coarse)]:text-[16px]"
           rows={1}
+          disabled={disabled}
           value={draft}
           placeholder={listening ? 'Listening…' : placeholder}
           aria-label="Prompt"
@@ -788,7 +797,7 @@ const PromptBar: React.FC<PromptBarProps> = ({
             <button
               type="button"
               className="inline-flex h-7 flex-none cursor-pointer touch-manipulation items-center gap-1 rounded-lg border-0 bg-transparent px-2 text-[12px] font-medium outline-none select-none [color:color-mix(in_srgb,var(--pb-ink)_70%,transparent)] [font:inherit] [-webkit-tap-highlight-color:transparent] [transition:background-color_150ms_ease,color_150ms_ease] data-[on]:[background:color-mix(in_srgb,var(--pb-ink)_8%,transparent)] data-[on]:[color:var(--pb-ink)] [@media(hover:hover)_and_(pointer:fine)]:hover:[background:color-mix(in_srgb,var(--pb-ink)_8%,transparent)] [@media(hover:hover)_and_(pointer:fine)]:hover:[color:var(--pb-ink)] data-[max]:[color:var(--pb-spark)]!"
-              aria-label="Choose model"
+              aria-label={modelAriaLabel}
               aria-expanded={modelOpen}
               data-on={modelOpen ? '' : undefined}
               onMouseDown={e => e.preventDefault()}
@@ -800,6 +809,7 @@ const PromptBar: React.FC<PromptBarProps> = ({
                 focusInput();
               }}
             >
+              {modelIcon ? <span className="inline-flex shrink-0">{modelIcon}</span> : null}
               <span>{model.name}</span>
               <HugeiconsIcon icon={ArrowDown01Icon} size={12} strokeWidth={2.4} />
             </button>

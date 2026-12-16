@@ -123,7 +123,7 @@ function RoughNodeShape({
 }
 
 const HANDLE_BASE_CLASS =
-  '!w-2.5 !h-2.5 !bg-[#0d1117] !border-2 !border-text-secondary hover:!border-accent-primary hover:!scale-125 transition-all duration-150'
+  'ghost-node-handle !w-3 !h-3 !bg-[#0d1117] !border-2 !border-accent-primary/80 hover:!border-accent-primary hover:!bg-accent-primary/30 hover:!scale-125 transition-all duration-150'
 
 function CanvasNodeComponent({ id, data, selected, width, height }: NodeProps<CanvasNodeType>) {
   const { setNodes } = useReactFlow<CanvasNodeType>()
@@ -195,13 +195,15 @@ function CanvasNodeComponent({ id, data, selected, width, height }: NodeProps<Ca
   }
 
   const paddingClass = getShapeContentPadding(shape)
-  const showConnectHandles = !isReadOnly && !locked && activeTool === 'arrow'
-  const handleClass = cn(
+  const canConnectNode = !isReadOnly && !locked
+  const showArrowToolHandles = canConnectNode && activeTool === 'arrow'
+  const sourceHandleClass = cn(
     HANDLE_BASE_CLASS,
-    showConnectHandles
+    showArrowToolHandles
       ? 'opacity-0 group-hover:opacity-100 pointer-events-auto'
       : 'opacity-0 pointer-events-none'
   )
+  const legacyTargetHandleClass = '!w-2.5 !h-2.5 !opacity-0 !pointer-events-none'
 
   return (
     <div
@@ -237,57 +239,57 @@ function CanvasNodeComponent({ id, data, selected, width, height }: NodeProps<Ca
         id="top-target"
         type="target"
         position={Position.Top}
-        isConnectable={showConnectHandles}
-        className={handleClass}
+        isConnectable={false}
+        className={legacyTargetHandleClass}
       />
       <Handle
         id="top-source"
         type="source"
         position={Position.Top}
-        isConnectable={showConnectHandles}
-        className={handleClass}
+        isConnectable={canConnectNode}
+        className={sourceHandleClass}
       />
       <Handle
         id="right-target"
         type="target"
         position={Position.Right}
-        isConnectable={showConnectHandles}
-        className={handleClass}
+        isConnectable={false}
+        className={legacyTargetHandleClass}
       />
       <Handle
         id="right-source"
         type="source"
         position={Position.Right}
-        isConnectable={showConnectHandles}
-        className={handleClass}
+        isConnectable={canConnectNode}
+        className={sourceHandleClass}
       />
       <Handle
         id="bottom-target"
         type="target"
         position={Position.Bottom}
-        isConnectable={showConnectHandles}
-        className={handleClass}
+        isConnectable={false}
+        className={legacyTargetHandleClass}
       />
       <Handle
         id="bottom-source"
         type="source"
         position={Position.Bottom}
-        isConnectable={showConnectHandles}
-        className={handleClass}
+        isConnectable={canConnectNode}
+        className={sourceHandleClass}
       />
       <Handle
         id="left-target"
         type="target"
         position={Position.Left}
-        isConnectable={showConnectHandles}
-        className={handleClass}
+        isConnectable={false}
+        className={legacyTargetHandleClass}
       />
       <Handle
         id="left-source"
         type="source"
         position={Position.Left}
-        isConnectable={showConnectHandles}
-        className={handleClass}
+        isConnectable={canConnectNode}
+        className={sourceHandleClass}
       />
 
       <div
