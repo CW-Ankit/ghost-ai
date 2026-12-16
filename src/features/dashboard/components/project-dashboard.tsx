@@ -456,10 +456,9 @@ function ProjectCard({
         </div>
       </div>
 
-      {/* Title + Room Slug */}
-      <div className="space-y-1 min-w-0">
+      {/* Title */}
+      <div className="min-w-0">
         <h3 className="text-sm font-semibold text-text-primary truncate">{project.name}</h3>
-        <p className="text-[11px] text-text-faint font-mono truncate">ghost.ai/{project.roomId}</p>
       </div>
 
       {/* Tags Row */}
@@ -659,9 +658,6 @@ function ProjectListView({
                       />
                     )}
                   </div>
-                  <div className="text-[10px] font-mono text-text-faint truncate">
-                    ghost.ai/{project.roomId}
-                  </div>
                 </div>
               </div>
 
@@ -709,7 +705,7 @@ function ProjectListView({
 
               <div className="hidden sm:block sm:col-span-2">
                 {isTrash ? (
-                  <span className="inline-flex items-center rounded-md px-2 py-0.5 text-[10px] font-medium uppercase tracking-wider border bg-state-error/10 border-state-error/25 text-state-error">
+                  <span className="inline-flex items-center rounded-md px-2 py-0.5 text-[10px] font-medium uppercase tracking-wider bg-state-error/12 text-state-error">
                     Trashed
                   </span>
                 ) : (
@@ -976,7 +972,7 @@ export function ProjectDashboard({
                 {collectionView === 'archive'
                   ? `${archivedProjects.length} archived blueprint${archivedProjects.length === 1 ? '' : 's'}`
                   : collectionView === 'trash'
-                    ? `${trashedProjects.length} item${trashedProjects.length === 1 ? '' : 's'} in Trash · 7-day retention`
+                    ? `${trashedProjects.length} item${trashedProjects.length === 1 ? '' : 's'} in Trash`
                     : `${activeOwned.length} ${isOrgMode ? 'team' : 'owned'} blueprint${activeOwned.length === 1 ? '' : 's'}${
                         activeShared.length > 0 ? ` · ${activeShared.length} shared` : ''
                       }`}
@@ -1350,14 +1346,14 @@ export function ProjectDashboard({
                   <>
                     <p className="text-sm font-semibold text-text-primary">Archive is empty</p>
                     <p className="text-xs text-text-muted mt-1.5 max-w-sm">
-                      Archived canvases are moved out of your active workspace and stored here.
+                      No archived projects right now.
                     </p>
                   </>
                 ) : collectionView === 'trash' ? (
                   <>
                     <p className="text-sm font-semibold text-text-primary">Trash is empty</p>
                     <p className="text-xs text-text-muted mt-1.5 max-w-sm">
-                      Deleted canvases can be restored from here before permanent removal.
+                      Nothing in Trash right now.
                     </p>
                   </>
                 ) : activeTab === 'shared' ? (
@@ -1390,6 +1386,12 @@ export function ProjectDashboard({
               </div>
             )}
           </section>
+
+          {collectionView === 'archive' && (
+            <p className="mt-auto pt-6 pb-1 text-center text-[11px] text-text-faint/80">
+              Archived items stay hidden from your main workspace until you restore them.
+            </p>
+          )}
 
           {collectionView === 'trash' && (
             <p className="mt-auto pt-6 pb-1 text-center text-[11px] text-text-faint/80">

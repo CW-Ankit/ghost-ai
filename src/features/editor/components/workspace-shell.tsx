@@ -33,6 +33,7 @@ import type { CanvasTemplate } from '@/lib/templates'
 import { AISidebar } from '../ai/components/ai-sidebar'
 import { useEditorRoom } from '../context/editor-room-context'
 import { AccessDenied } from './access-denied'
+import { DEFAULT_TRASH_RETENTION_DAYS } from '@/convex/lib/specTemplates'
 import { exportCanvasToPng } from '@/features/editor/canvas/lib/canvas-export'
 
 interface WorkspaceShellProps {
@@ -286,8 +287,15 @@ function WorkspaceShellInner({ children }: WorkspaceShellProps) {
           <div className="space-y-1.5">
             <h1 className="font-heading text-lg font-semibold">This canvas is in Trash</h1>
             <p className="text-xs text-text-muted leading-relaxed">
-              <strong>{project.name}</strong> is scheduled for permanent deletion. Restore it to
-              continue editing.
+              <strong>{project.name}</strong> stays in Trash for {DEFAULT_TRASH_RETENTION_DAYS}{' '}
+              days before permanent deletion, you can{' '}
+              <Link
+                href="/#pricing"
+                className="underline underline-offset-4 hover:text-text-secondary transition-colors"
+              >
+                upgrade
+              </Link>{' '}
+              anytime to have it for longer. Restore it to continue editing.
             </p>
           </div>
           <div className="flex items-center justify-center gap-2.5 pt-1">

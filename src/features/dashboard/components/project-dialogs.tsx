@@ -1,5 +1,6 @@
 'use client'
 
+import Link from 'next/link'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useQuery } from 'convex/react'
 import { api } from '@/convex/_generated/api'
@@ -17,7 +18,8 @@ import { Input } from '@/components/ui/input'
 import { ShareDialog } from './share-dialog'
 import { useProjectActions } from '@/hooks/use-project-actions'
 import type { CanvasTemplate } from '@/lib/templates'
-import { cn, slugifyRoomName } from '@/lib/utils'
+import { DEFAULT_TRASH_RETENTION_DAYS } from '@/convex/lib/specTemplates'
+import { cn } from '@/lib/utils'
 import { FolderPlus, LayoutTemplate, Pencil, Plus, Tag, Trash2, X } from 'lucide-react'
 
 // Let's redefine it to take the hook state as props
@@ -168,16 +170,6 @@ export function ProjectDialogsComponent({ state }: ProjectDialogsProps) {
                 </div>
               </GhostScrollArea>
             </div>
-
-            <div className="space-y-1.5">
-              <label title="Project URL identifier" className="text-[11px] font-medium text-text-muted uppercase tracking-wider">
-                Room ID Preview
-              </label>
-              <div className="flex items-center gap-2 px-3.5 py-2.5 rounded-xl bg-white/[0.04] text-text-secondary font-mono text-xs truncate">
-                <span className="text-text-muted shrink-0">ghost.ai/</span>
-                <span className="truncate">room-{slugifyRoomName(resolvedName) || 'your-project'}-XXXXX</span>
-              </div>
-            </div>
           </div>
           <DialogFooter>
             <EditorButton tone="socket" size="md" onClick={closeDialog}>
@@ -279,8 +271,16 @@ export function ProjectDialogsComponent({ state }: ProjectDialogsProps) {
                   </>
                 ) : (
                   <>
-                    <strong>{selectedProject?.name}</strong> will stay in Trash for 7 days before
-                    automatic deletion.
+                    <strong>{selectedProject?.name}</strong> stays in Trash for{' '}
+                    {DEFAULT_TRASH_RETENTION_DAYS} days before being permanently deleted, you can{' '}
+                    <Link
+                      href="/#pricing"
+                      onClick={closeDialog}
+                      className="underline underline-offset-4 hover:text-text-primary transition-colors"
+                    >
+                      upgrade
+                    </Link>{' '}
+                    anytime to have it for longer.
                   </>
                 )}
               </DialogDescription>

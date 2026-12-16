@@ -8,7 +8,7 @@ import { editorButtonClass } from '@/components/ui/editor-button-styles'
 export function AccessDenied() {
   return (
     <div className="flex flex-col items-center justify-center min-h-screen bg-base text-center p-6">
-      <div className="bg-bg-surface border border-border-default p-8 rounded-3xl max-w-md w-full flex flex-col items-center gap-4 shadow-2xl">
+      <div className="bg-bg-surface p-8 rounded-3xl max-w-md w-full flex flex-col items-center gap-4 shadow-2xl">
         <div className="select-none mb-1">
           <GhostLockedRoom size={160} theme="dark" accent="alert" />
         </div>

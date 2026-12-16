@@ -808,11 +808,11 @@ export function StarterTemplatesModal({
                       <DialogTitle className="text-lg font-semibold truncate">
                         {previewTemplate.name}
                       </DialogTitle>
-                      <span className="text-[10px] uppercase tracking-wider px-2 py-0.5 rounded-md bg-white/[0.04] text-text-muted border border-white/[0.08] shrink-0">
+                      <span className="text-[10px] uppercase tracking-wider px-2 py-0.5 rounded-md bg-white/[0.05] text-text-muted shrink-0">
                         {COMPLEXITY_LABELS[previewTemplate.complexity] ||
                           previewTemplate.complexity}
                       </span>
-                      <span className="text-[11px] px-2 py-0.5 rounded-md bg-accent-primary-dim text-accent-primary border border-accent-primary/25 shrink-0">
+                      <span className="text-[11px] px-2 py-0.5 rounded-md bg-accent-primary-dim text-accent-primary shrink-0">
                         {previewTemplate.category}
                       </span>
                     </div>

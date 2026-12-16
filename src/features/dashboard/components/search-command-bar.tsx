@@ -581,9 +581,11 @@ export function SearchCommandBar({
                               <div className="text-xs font-medium text-text-primary truncate">
                                 <HighlightedText text={hit.project.name} ranges={hit.nameMatches} />
                               </div>
-                              <div className="text-[10px] text-text-muted truncate">
-                                {hit.matchHint || `ghost.ai/${hit.project.roomId}`}
-                              </div>
+                              {hit.matchHint && (
+                                <div className="text-[10px] text-text-muted truncate">
+                                  {hit.matchHint}
+                                </div>
+                              )}
                             </div>
                           </div>
                           <span className="text-[10px] font-mono text-text-muted shrink-0">
