@@ -37,7 +37,6 @@ import {
   ARCHITECT_COMMANDS,
   ARCHITECT_SOURCES,
   EFFORT_LEVELS,
-  MISTRAL_MODELS,
   REFINEMENT_PROMPTS,
   STARTER_PROMPTS,
 } from '@/features/editor/ai/lib/ai-catalog'
@@ -69,6 +68,7 @@ export function AISidebar({ isOpen, onClose, projectId, isReadOnly = false }: AI
     messagesEndRef,
     specMarkdownRef,
     fileInputRef,
+    availableModels,
     preferredDefaultModel,
     preferredDefaultEffort,
     selectedCount,
@@ -188,7 +188,7 @@ export function AISidebar({ isOpen, onClose, projectId, isReadOnly = false }: AI
                         Describe a system
                       </h3>
                       <p className="text-xs text-text-muted mt-1 max-w-[280px] leading-relaxed">
-                        Mistral uses canvas tools to build, wire, style, and layout your
+                        NVIDIA NIM uses canvas tools to build, wire, style, and layout your
                         architecture.
                       </p>
                     </div>
@@ -346,7 +346,7 @@ export function AISidebar({ isOpen, onClose, projectId, isReadOnly = false }: AI
                         <ThoughtLine
                           working
                           steps={liveSteps}
-                          label="Architecting with Mistral…"
+                          label="Architecting with NVIDIA NIM…"
                           glyph="sparkle"
                           glyphColor="var(--accent-ai-text)"
                           color="var(--text-primary)"
@@ -387,7 +387,7 @@ export function AISidebar({ isOpen, onClose, projectId, isReadOnly = false }: AI
                     }
                     sources={ARCHITECT_SOURCES}
                     commands={ARCHITECT_COMMANDS}
-                    models={MISTRAL_MODELS}
+                    models={availableModels}
                     defaultModel={preferredDefaultModel}
                     efforts={EFFORT_LEVELS}
                     defaultEffort={preferredDefaultEffort}

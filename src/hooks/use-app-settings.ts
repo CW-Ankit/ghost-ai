@@ -6,7 +6,7 @@ export type GridStyle = 'dots' | 'lines' | 'crosses' | 'none'
 export type CanvasTheme = 'obsidian' | 'blueprint' | 'midnight'
 export type ConnectorStyle = 'bezier' | 'straight' | 'step'
 export type ArrowheadStyle = 'arrow' | 'open' | 'both' | 'none'
-export type AiModelPreference = 'ministral-14b' | 'ministral-8b' | 'codestral'
+export type AiModelPreference = 'nim-smart' | 'nim-fast' | 'nim-spec'
 export type AiDetailLevel = 'concise' | 'balanced' | 'comprehensive'
 export type ExportScale = 1 | 2 | 3
 export type ExportBackground = 'dark' | 'transparent'
@@ -62,7 +62,7 @@ export const DEFAULT_APP_SETTINGS: AppSettings = {
   autoPanOnSelect: false,
 
   // AI Architect Preferences
-  aiModel: 'ministral-14b',
+  aiModel: 'nim-smart',
   aiDetailLevel: 'balanced',
   aiAutoFormat: true,
   aiStreamResponse: true,
@@ -86,7 +86,7 @@ const GRID_STYLES: readonly GridStyle[] = ['dots', 'lines', 'crosses', 'none']
 const CANVAS_THEMES: readonly CanvasTheme[] = ['obsidian', 'blueprint', 'midnight']
 const CONNECTOR_STYLES: readonly ConnectorStyle[] = ['bezier', 'straight', 'step']
 const ARROWHEAD_STYLES: readonly ArrowheadStyle[] = ['arrow', 'open', 'both', 'none']
-const AI_MODELS: readonly AiModelPreference[] = ['ministral-14b', 'ministral-8b', 'codestral']
+const AI_MODELS: readonly AiModelPreference[] = ['nim-smart', 'nim-fast', 'nim-spec']
 const AI_DETAIL_LEVELS: readonly AiDetailLevel[] = ['concise', 'balanced', 'comprehensive']
 const EXPORT_SCALES: readonly ExportScale[] = [1, 2, 3]
 const EXPORT_BACKGROUNDS: readonly ExportBackground[] = ['dark', 'transparent']

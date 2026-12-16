@@ -260,7 +260,7 @@ const PromptBar: React.FC<PromptBarProps> = ({
 
   const [draft, setDraft] = useState('');
   const [attachments, setAttachments] = useState<string[]>([]);
-  const [modelKey, setModelKey] = useState(defaultModel);
+  const [modelOverride, setModelOverride] = useState<string | null>(null);
   const [plusOpen, setPlusOpen] = useState(false);
   const [modelOpen, setModelOpen] = useState(false);
   const [effortOpen, setEffortOpen] = useState(false);
@@ -273,7 +273,8 @@ const PromptBar: React.FC<PromptBarProps> = ({
   const [listening, setListening] = useState(false);
   const [pressed, setPressed] = useState(false);
 
-  const model = models.find(m => m.key === modelKey) ?? models[0];
+  const activeModelKey = modelOverride ?? defaultModel;
+  const model = models.find(m => m.key === activeModelKey) ?? models[0];
   const token = dismissed ? null : parseToken(draft);
   const open = plusOpen ? 'at' : (token?.kind ?? (modelOpen ? 'model' : effortOpen ? 'effort' : null));
   const query = plusOpen ? '' : (token?.query ?? '');
@@ -487,7 +488,7 @@ const PromptBar: React.FC<PromptBarProps> = ({
 
   const pick = (row: Row) => {
     if (open === 'model') {
-      setModelKey(row.key);
+      setModelOverride(row.key);
       setModelOpen(false);
       focusInput();
       return;

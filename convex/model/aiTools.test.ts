@@ -2,17 +2,17 @@ import { describe, it, expect } from 'vitest'
 import {
   ARCHITECT_SYSTEM_PROMPT,
   COMPACT_SPEC_SYSTEM_PROMPT,
-  MISTRAL_CANVAS_TOOLS,
+  NIM_CANVAS_TOOLS,
   executeCanvasToolCall,
   getEffortConfig,
   serializeGraphCompact,
 } from './aiTools'
 
-describe('Mistral AI Canvas Tools & Compact Context', () => {
+describe('NVIDIA NIM Canvas Tools & Compact Context', () => {
   it('keeps system prompts compact to conserve API tokens', () => {
     expect(ARCHITECT_SYSTEM_PROMPT.length).toBeLessThan(1500)
     expect(COMPACT_SPEC_SYSTEM_PROMPT.length).toBeLessThan(900)
-    expect(MISTRAL_CANVAS_TOOLS.length).toBe(9)
+    expect(NIM_CANVAS_TOOLS.length).toBe(9)
   })
 
   it('serializes graphs into compact DSL (~60-75% smaller than JSON)', () => {
@@ -43,13 +43,18 @@ describe('Mistral AI Canvas Tools & Compact Context', () => {
     expect(compact.length).toBeLessThan(prettyJson.length * 0.5)
   })
 
-  it('maps effort levels to token budgets and temperatures', () => {
+  it('maps effort levels to token budgets, temperatures, and thinking mode', () => {
     // Low must be large enough for a full tool-call JSON plus reasoning tokens (B3).
     expect(getEffortConfig('Low').maxTokens).toBe(3072)
+    expect(getEffortConfig('Low').enableThinking).toBe(false)
     expect(getEffortConfig('Medium').maxTokens).toBe(4096)
+    expect(getEffortConfig('Medium').enableThinking).toBe(false)
     expect(getEffortConfig('High').maxTokens).toBe(5120)
+    expect(getEffortConfig('High').enableThinking).toBe(true)
     expect(getEffortConfig('Extra').maxTokens).toBe(6144)
+    expect(getEffortConfig('Extra').enableThinking).toBe(true)
     expect(getEffortConfig('Max').maxTokens).toBe(8000)
+    expect(getEffortConfig('Max').enableThinking).toBe(true)
   })
 
   it('executes set_architecture, add_nodes, update_nodes, connect_nodes, remove_nodes, annotate_canvas, and auto_layout', () => {

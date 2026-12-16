@@ -18,9 +18,9 @@ Ghost AI is a real-time collaborative system design workspace. It enables engine
 | **Starter System Templates**          | Curated library of system design patterns (Microservices, Event-driven, Serverless, etc.) importable into canvas. | ✅ Live |
 | **Multi-User Presence & Cursors**     | Live user cursors, presence indicators, and collaborator avatars.                                                 | ✅ Live |
 | **Canvas Autosave & Recovery**        | Debounced autosave to Vercel Blob, structural fingerprinting, and automatic state rehydration.                    | ✅ Live |
-| **AI Architecture Generation**        | Durable background actions translating natural language prompts into canvas nodes & edges with Mistral AI.        | ✅ Live |
+| **AI Architecture Generation**        | Durable background actions translating natural language prompts into canvas nodes & edges with NVIDIA NIM.        | ✅ Live |
 | **Multi-Turn AI Refinement**          | Context-aware architecture modifications preserving existing component IDs, positions, and styling.               | ✅ Live |
-| **Technical Spec Generator & Export** | Compiling the canvas graph into persistent Markdown technical specifications via Mistral Large.                   | ✅ Live |
+| **Technical Spec Generator & Export** | Compiling the canvas graph into persistent Markdown technical specifications via NVIDIA NIM.                      | ✅ Live |
 | **Spec PDF & Print Export**           | Direct PDF compilation and formatted multi-page technical document downloads.                                     | ✅ Live |
 | **Visual Architecture Diffs**         | Highlight newly added or modified nodes/edges after AI refinement passes.                                         | ✅ Live |
 
@@ -36,7 +36,7 @@ Ghost AI is a real-time collaborative system design workspace. It enables engine
 | **Authentication**     | [Clerk](https://clerk.com/)                                                      | Identity management, route protection, and Convex JWT integration                  |
 | **Collaboration**      | [Liveblocks](https://liveblocks.io/)                                             | Real-time room state synchronization, presence, and history                        |
 | **Canvas Engine**      | [@xyflow/react](https://reactflow.dev/)                                          | High-performance visual node-based graph rendering                                 |
-| **AI Workflows**       | [Mistral AI](https://mistral.ai/) via Convex Actions                             | Architecture synthesis (JSON mode) and Markdown technical spec drafting            |
+| **AI Workflows**       | [NVIDIA NIM](https://build.nvidia.com/) via Convex Actions                         | Tool-calling architecture synthesis and Markdown technical spec drafting           |
 | **Artifact Storage**   | [Vercel Blob](https://vercel.com/storage/blob)                                   | Storage for large canvas snapshots and generated Markdown specs                    |
 | **Language**           | TypeScript                                                                       | Strict end-to-end type safety                                                      |
 

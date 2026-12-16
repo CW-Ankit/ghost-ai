@@ -15,7 +15,7 @@ import {
 } from '../lib/canvasGraph'
 
 /**
- * Ultra-compact system prompt (~1260 chars) for Mistral Architect with Canvas Tools.
+ * Ultra-compact system prompt (~1260 chars) for NVIDIA NIM Architect with Canvas Tools.
  */
 export const ARCHITECT_SYSTEM_PROMPT = `You are Ghost AI, a senior system architect operating a live canvas via tools.
 SHAPES: rectangle(service), diamond(gateway/router), circle(event/client), pill(worker/microservice), cylinder(db/cache), hexagon(external/3p), frame(VPC/tier container via encloseIds), text(header/note).
@@ -31,7 +31,7 @@ RULES:
 - After tools, give a crisp 1-2 sentence summary.`
 
 /**
- * Ultra-compact system prompt (~715 chars) for Mistral Technical Spec generation.
+ * Ultra-compact system prompt (~715 chars) for NVIDIA NIM Technical Spec generation.
  */
 export const COMPACT_SPEC_SYSTEM_PROMPT = `You are Ghost AI, a principal systems architect. Generate a production-grade Markdown technical specification from the architecture graph (including frame boundaries, nodes, and edge protocols).
 Include:
@@ -46,6 +46,7 @@ Be concrete and specific to the graph. Output ONLY raw Markdown.`
 export function getEffortConfig(effort?: string): {
   maxTokens: number
   temperature: number
+  enableThinking: boolean
   detailHint: string
 } {
   switch (effort) {
@@ -54,18 +55,21 @@ export function getEffortConfig(effort?: string): {
       return {
         maxTokens: 3072,
         temperature: 0.35,
+        enableThinking: false,
         detailHint: 'Keep it minimal and essential (4-7 nodes).',
       }
     case 'High':
       return {
         maxTokens: 5120,
         temperature: 0.5,
+        enableThinking: true,
         detailHint: 'Include observability, caching, and resilience layers.',
       }
     case 'Extra':
       return {
         maxTokens: 6144,
         temperature: 0.55,
+        enableThinking: true,
         detailHint:
           'Design a thorough production topology with frame boundaries, tier annotations, async flows, security, and observability.',
       }
@@ -73,12 +77,13 @@ export function getEffortConfig(effort?: string): {
       return {
         maxTokens: 8000,
         temperature: 0.55,
+        enableThinking: true,
         detailHint:
           'Before emitting tools, silently plan the topology in stages: list tiers, place components, group with frames, then wire connections. Design an exhaustive production topology with security boundaries, async/streaming edges, and observability.',
       }
     case 'Medium':
     default:
-      return { maxTokens: 4096, temperature: 0.45, detailHint: '' }
+      return { maxTokens: 4096, temperature: 0.45, enableThinking: false, detailHint: '' }
   }
 }
 
@@ -126,7 +131,7 @@ const EDGE_COMMON_PROPERTIES = {
   strokeColor: { type: 'string' },
 }
 
-export const MISTRAL_CANVAS_TOOLS = [
+export const NIM_CANVAS_TOOLS = [
   {
     type: 'function' as const,
     function: {

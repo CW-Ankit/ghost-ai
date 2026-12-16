@@ -245,19 +245,55 @@ export function shouldRefitViewportAfterAi(params: {
 }
 
 export interface AiDefaults {
-  modelKey: 'ministral-14b-latest' | 'ministral-8b-latest'
-  modelName: 'Ministral 14B' | 'Ministral 8B'
+  modelKey: string
+  modelName: string
   effort: 'Low' | 'Medium' | 'High'
 }
 
-/** Maps user AppSettings AI preferences into concrete Mistral model & effort defaults. */
-export function resolveAiDefaults(settings?: {
-  aiModel?: string
-  aiDetailLevel?: string
-}): AiDefaults {
-  const isFast = settings?.aiModel === 'ministral-8b'
-  const modelKey = isFast ? 'ministral-8b-latest' : 'ministral-14b-latest'
-  const modelName = isFast ? 'Ministral 8B' : 'Ministral 14B'
+export interface ActiveNimModelOption {
+  modelId: string
+  name: string
+  tier: 'smart' | 'fast' | 'spec'
+}
+
+/** Maps user AppSettings AI preferences into concrete NVIDIA NIM model & effort defaults. */
+export function resolveAiDefaults(
+  settings?: {
+    aiModel?: string
+    aiDetailLevel?: string
+  },
+  activeModels?: ReadonlyArray<ActiveNimModelOption>
+): AiDefaults {
+  const targetTier: 'smart' | 'fast' | 'spec' =
+    settings?.aiModel === 'nim-fast'
+      ? 'fast'
+      : settings?.aiModel === 'nim-spec'
+        ? 'spec'
+        : 'smart'
+
+  const matched =
+    activeModels?.find((m) => m.tier === targetTier) ??
+    activeModels?.find((m) => m.tier === 'smart') ??
+    activeModels?.[0]
+
+  const fallbackByTier: Record<'smart' | 'fast' | 'spec', { modelKey: string; modelName: string }> =
+    {
+      smart: {
+        modelKey: 'nvidia/nemotron-3.5-super-vl-120b-a12b',
+        modelName: 'Nemotron 3.5 Super',
+      },
+      fast: {
+        modelKey: 'minimaxai/minimax-m3.1-flash',
+        modelName: 'MiniMax M3.1 Flash',
+      },
+      spec: {
+        modelKey: 'qwen/qwen4-35b-a3b',
+        modelName: 'Qwen4 35B',
+      },
+    }
+
+  const modelKey = matched?.modelId || fallbackByTier[targetTier].modelKey
+  const modelName = matched?.name || fallbackByTier[targetTier].modelName
   const effort =
     settings?.aiDetailLevel === 'concise'
       ? 'Low'
@@ -281,7 +317,7 @@ export function enrichPromptWithAttachments(
   return `${prompt}\n\nATTACHED CONTEXT:\n${snippets.join('\n\n')}`
 }
 
-/** Formats the most recent non-error chat messages for multi-turn Mistral context. */
+/** Formats the most recent non-error chat messages for multi-turn NVIDIA NIM context. */
 export function buildAiHistoryPayload(
   messages: ReadonlyArray<{ sender: 'user' | 'assistant'; content: string; isError?: boolean }>,
   limit = 4

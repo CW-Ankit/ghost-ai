@@ -9,14 +9,19 @@
  */
 
 import type * as ai from "../ai.js";
+import type * as aiModels from "../aiModels.js";
 import type * as crons from "../crons.js";
 import type * as http from "../http.js";
 import type * as lib_access from "../lib/access.js";
+import type * as lib_canvasGraph from "../lib/canvasGraph.js";
 import type * as lib_canvasSnapshot from "../lib/canvasSnapshot.js";
+import type * as lib_claims from "../lib/claims.js";
 import type * as lib_templateValidators from "../lib/templateValidators.js";
 import type * as model_aiOffline from "../model/aiOffline.js";
 import type * as model_aiPipeline from "../model/aiPipeline.js";
+import type * as model_aiToolSchemas from "../model/aiToolSchemas.js";
 import type * as model_aiTools from "../model/aiTools.js";
+import type * as model_nimCatalog from "../model/nimCatalog.js";
 import type * as model_projects from "../model/projects.js";
 import type * as notifications from "../notifications.js";
 import type * as presence from "../presence.js";
@@ -33,14 +38,19 @@ import type {
 
 declare const fullApi: ApiFromModules<{
   ai: typeof ai;
+  aiModels: typeof aiModels;
   crons: typeof crons;
   http: typeof http;
   "lib/access": typeof lib_access;
+  "lib/canvasGraph": typeof lib_canvasGraph;
   "lib/canvasSnapshot": typeof lib_canvasSnapshot;
+  "lib/claims": typeof lib_claims;
   "lib/templateValidators": typeof lib_templateValidators;
   "model/aiOffline": typeof model_aiOffline;
   "model/aiPipeline": typeof model_aiPipeline;
+  "model/aiToolSchemas": typeof model_aiToolSchemas;
   "model/aiTools": typeof model_aiTools;
+  "model/nimCatalog": typeof model_nimCatalog;
   "model/projects": typeof model_projects;
   notifications: typeof notifications;
   presence: typeof presence;

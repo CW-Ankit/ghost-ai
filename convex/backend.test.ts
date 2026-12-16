@@ -230,7 +230,7 @@ describe('Convex Backend Architecture', () => {
       asOwner.action(api.ai.generateDesign, { projectId, prompt: '   ' })
     ).rejects.toThrow(/empty/)
 
-    // Authorized design generation (offline fallback when MISTRAL_API_KEY is unset)
+    // Authorized design generation (offline fallback when NVIDIA_API_KEY is unset)
     const design = await asOwner.action(api.ai.generateDesign, {
       projectId,
       prompt: 'Design an e-commerce microservices backend',
@@ -625,5 +625,70 @@ describe('Convex Backend Architecture', () => {
     if (!listed) throw new Error('projects.list returned null for an authenticated user')
     expect(listed.owned).toHaveLength(300)
     expect(listed.hasMore).toBe(true)
+  })
+
+  it('stores and lists active verified NVIDIA NIM models and preserves fallback on failed syncs', async () => {
+    const t = convexTest(schema, modules)
+
+    // Before first daily sync, listActiveModels serves curated fallback defaults
+    const initial = await t.query(api.aiModels.listActiveModels, {})
+    expect(initial.length).toBeGreaterThan(0)
+    expect(initial.some((m) => m.modelId === 'nvidia/nemotron-3.5-super-vl-120b-a12b')).toBe(true)
+
+    // Upsert verified sync catalog with one active and one inactive endpoint
+    await t.mutation(internal.aiModels.upsertCatalog, {
+      syncedAt: 1000,
+      models: [
+        {
+          modelId: 'nvidia/nemotron-3.5-lightning-30b-a3b',
+          name: 'Nemotron 3.5 Lightning',
+          tag: 'Smart',
+          tier: 'smart',
+          supportsTools: true,
+          supportsThinking: true,
+          isDefault: true,
+          active: true,
+          priority: 15,
+          lastVerifiedAt: 1000,
+        },
+        {
+          modelId: 'qwen/qwen4-35b-a3b',
+          name: 'Qwen4 35B',
+          tag: 'Spec',
+          tier: 'spec',
+          supportsTools: true,
+          supportsThinking: true,
+          active: false,
+          priority: 20,
+          lastVerifiedAt: 1000,
+          lastError: 'HTTP 429',
+        },
+      ],
+    })
+
+    const activeAfterSync = await t.query(api.aiModels.listActiveModels, {})
+    expect(activeAfterSync).toHaveLength(1)
+    expect(activeAfterSync[0].modelId).toBe('nvidia/nemotron-3.5-lightning-30b-a3b')
+
+    // Subsequent sync retiring lightning in favor of minimax deactivates lightning
+    await t.mutation(internal.aiModels.upsertCatalog, {
+      syncedAt: 2000,
+      models: [
+        {
+          modelId: 'minimaxai/minimax-m3.1-flash',
+          name: 'MiniMax M3.1 Flash',
+          tag: 'Fast',
+          tier: 'fast',
+          supportsTools: true,
+          supportsThinking: false,
+          active: true,
+          priority: 30,
+          lastVerifiedAt: 2000,
+        },
+      ],
+    })
+
+    const activeAfterRotation = await t.query(api.aiModels.listActiveModels, {})
+    expect(activeAfterRotation.map((m) => m.modelId)).toEqual(['minimaxai/minimax-m3.1-flash'])
   })
 })

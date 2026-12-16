@@ -3,11 +3,12 @@ import { action } from './_generated/server'
 import { internal } from './_generated/api'
 import { Id } from './_generated/dataModel'
 import {
-  createMistralLlmAdapter,
+  createNvidiaNimLlmAdapter,
   runDesignPipeline,
   runSpecPipeline,
   type SpecUploadPort,
 } from './model/aiPipeline'
+import type { NimModelSpec } from './model/nimCatalog'
 
 /**
  * Canonical origin of the Next.js app that owns /api/specs/upload (B1).
@@ -26,9 +27,9 @@ function resolveUploadOrigin(): string | null {
   }
 }
 
-function getMistralAdapter() {
-  const apiKey = process.env.MISTRAL_API_KEY
-  return apiKey ? createMistralLlmAdapter(apiKey) : null
+function getNvidiaNimAdapter(activeModels: readonly NimModelSpec[]) {
+  const apiKey = (process.env.NVIDIA_API_KEY || '').trim()
+  return apiKey ? createNvidiaNimLlmAdapter(apiKey, fetch, activeModels) : null
 }
 
 function createSpecUploadAdapter(projectId: Id<'projects'>): SpecUploadPort | null {
@@ -91,6 +92,8 @@ export const generateDesign = action({
       type: 'design',
       prompt: cleanPrompt,
       initiatedByEmail: (await ctx.auth.getUserIdentity())?.email,
+      model: args.model,
+      effort: args.effort,
     })
 
     try {
@@ -98,6 +101,11 @@ export const generateDesign = action({
         taskRunId,
         status: 'running',
       })
+
+      const activeModels: NimModelSpec[] = await ctx.runQuery(
+        internal.aiModels.getActiveModelsInternal,
+        {}
+      )
 
       const resultPayload = await runDesignPipeline(
         {
@@ -111,12 +119,17 @@ export const generateDesign = action({
           viewportCenter: args.viewportCenter,
           history: args.history,
         },
-        { llm: getMistralAdapter() }
+        {
+          llm: getNvidiaNimAdapter(activeModels),
+          activeModels,
+        }
       )
 
       await ctx.runMutation(internal.taskRuns.patchTaskRun, {
         taskRunId,
         status: 'completed',
+        model: resultPayload.model,
+        ...(resultPayload.usage ? { usage: resultPayload.usage } : {}),
         result: resultPayload,
       })
 
@@ -162,6 +175,8 @@ export const generateSpec = action({
       type: 'spec',
       prompt: 'Generate technical specification from canvas graph',
       initiatedByEmail: (await ctx.auth.getUserIdentity())?.email,
+      model: args.model,
+      effort: args.effort,
     })
 
     try {
@@ -169,6 +184,11 @@ export const generateSpec = action({
         taskRunId,
         status: 'running',
       })
+
+      const activeModels: NimModelSpec[] = await ctx.runQuery(
+        internal.aiModels.getActiveModelsInternal,
+        {}
+      )
 
       const specResult = await runSpecPipeline(
         {
@@ -178,8 +198,9 @@ export const generateSpec = action({
           effort: args.effort,
         },
         {
-          llm: getMistralAdapter(),
+          llm: getNvidiaNimAdapter(activeModels),
           uploadSpec: createSpecUploadAdapter(args.projectId),
+          activeModels,
         }
       )
 
@@ -193,6 +214,8 @@ export const generateSpec = action({
       await ctx.runMutation(internal.taskRuns.patchTaskRun, {
         taskRunId,
         status: 'completed',
+        model: specResult.model,
+        ...(specResult.usage ? { usage: specResult.usage } : {}),
         result: {
           specId: specDocId,
           clientSpecId: specResult.clientSpecId,
@@ -208,6 +231,7 @@ export const generateSpec = action({
         title: specResult.title,
         filePath: specResult.filePath,
         markdown: specResult.markdown,
+        model: specResult.model,
       }
     } catch (error: unknown) {
       const errorMessage =

@@ -281,7 +281,7 @@ describe('Next.js Backend API Routes', () => {
         projectId: 'proj_1',
         nodes: [{ id: 'n1' }],
         edges: [],
-        model: 'ministral-8b-latest',
+        model: 'minimaxai/minimax-m3.1-flash',
         effort: 'High',
       }),
     })
@@ -291,7 +291,7 @@ describe('Next.js Backend API Routes', () => {
       expect.anything(),
       expect.objectContaining({
         projectId: 'proj_1',
-        model: 'ministral-8b-latest',
+        model: 'minimaxai/minimax-m3.1-flash',
         effort: 'High',
       })
     )

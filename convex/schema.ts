@@ -70,6 +70,15 @@ export default defineSchema({
     ),
     prompt: v.optional(v.string()),
     initiatedByEmail: v.optional(v.string()),
+    model: v.optional(v.string()),
+    effort: v.optional(v.string()),
+    usage: v.optional(
+      v.object({
+        promptTokens: v.number(),
+        completionTokens: v.number(),
+        totalTokens: v.number(),
+      })
+    ),
     result: v.optional(v.any()),
     error: v.optional(v.string()),
     startedAt: v.number(),
@@ -126,4 +135,20 @@ export default defineSchema({
     .index('by_slug', ['slug'])
     .index('by_category', ['category'])
     .index('by_order', ['order']),
+
+  aiModels: defineTable({
+    modelId: v.string(),
+    name: v.string(),
+    tag: v.string(),
+    tier: v.union(v.literal('smart'), v.literal('fast'), v.literal('spec')),
+    supportsTools: v.boolean(),
+    supportsThinking: v.boolean(),
+    isDefault: v.optional(v.boolean()),
+    active: v.boolean(),
+    priority: v.number(),
+    lastVerifiedAt: v.number(),
+    lastError: v.optional(v.string()),
+  })
+    .index('by_modelId', ['modelId'])
+    .index('by_active_and_priority', ['active', 'priority']),
 })

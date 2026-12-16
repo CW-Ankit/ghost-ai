@@ -1,7 +1,7 @@
 import {
   ARCHITECT_SYSTEM_PROMPT,
   COMPACT_SPEC_SYSTEM_PROMPT,
-  MISTRAL_CANVAS_TOOLS,
+  NIM_CANVAS_TOOLS,
   executeCanvasToolCall,
   getEffortConfig,
   serializeGraphCompact,
@@ -14,48 +14,77 @@ import {
   generateOfflineArchitecture,
   generateOfflineSpecMarkdown,
 } from './aiOffline'
+import {
+  CURATED_NIM_MODELS,
+  NVIDIA_NIM_BASE_URL,
+  getCuratedModelSpec,
+  pickModelForTier,
+  type NimModelSpec,
+  type NimModelTier,
+} from './nimCatalog'
 
-export const ALLOWED_MISTRAL_MODELS = new Set([
-  'ministral-14b-latest',
-  'ministral-8b-latest',
-  'ministral-3b-latest',
-  'codestral-latest',
-  'mistral-code-latest',
-])
-
-export const MODEL_ALIASES: Record<string, string> = {
-  // App settings keys (`useAppSettings`)
-  'ministral-14b': 'ministral-14b-latest',
-  'ministral-8b': 'ministral-8b-latest',
-  codestral: 'codestral-latest',
-  // Legacy aliases
-  'mistral-small-latest': 'ministral-8b-latest',
-  'mistral-small': 'ministral-8b-latest',
-  'magistral-small-latest': 'ministral-14b-latest',
-  'magistral-small': 'ministral-14b-latest',
+const TIER_ALIASES: Record<string, NimModelTier> = {
+  smart: 'smart',
+  'nim-smart': 'smart',
+  fast: 'fast',
+  'nim-fast': 'fast',
+  spec: 'spec',
+  'nim-spec': 'spec',
 }
 
-export function resolveMistralModel(requested?: string, fallback = 'ministral-14b-latest'): string {
+export function resolveNimModel(
+  requested?: string,
+  activeModels?: readonly NimModelSpec[],
+  fallbackTier: NimModelTier = 'smart'
+): string {
+  const pool =
+    activeModels && activeModels.length > 0 ? activeModels : CURATED_NIM_MODELS
+
   if (requested) {
-    if (ALLOWED_MISTRAL_MODELS.has(requested)) return requested
-    if (requested in MODEL_ALIASES) return MODEL_ALIASES[requested]
+    const trimmed = requested.trim()
+    if (pool.some((m) => m.modelId === trimmed)) {
+      return trimmed
+    }
+    const tierAlias = TIER_ALIASES[trimmed]
+    if (tierAlias) {
+      return pickModelForTier(tierAlias, pool)
+    }
   }
-  return fallback
+
+  return pickModelForTier(fallbackTier, pool)
 }
 
-export function isMistralFallbackStatus(error: unknown): boolean {
+export function isNimFallbackStatus(error: unknown): boolean {
   const status = (error as { statusCode?: number } | null)?.statusCode
-  if (status === 401 || status === 402 || status === 403 || status === 404 || status === 429) {
+  if (
+    status === 400 ||
+    status === 401 ||
+    status === 402 ||
+    status === 403 ||
+    status === 404 ||
+    status === 429
+  ) {
+    return true
+  }
+  if (error instanceof Error && (error.name === 'AbortError' || error.name === 'TimeoutError')) {
     return true
   }
   const msg = error instanceof Error ? error.message : String(error)
   return (
-    msg.includes('Mistral API error (401)') ||
-    msg.includes('Mistral API error (402)') ||
-    msg.includes('Mistral API error (403)') ||
-    msg.includes('Mistral API error (404)') ||
-    msg.includes('Mistral API error (429)')
+    msg.includes('NVIDIA NIM API error (400)') ||
+    msg.includes('NVIDIA NIM API error (401)') ||
+    msg.includes('NVIDIA NIM API error (402)') ||
+    msg.includes('NVIDIA NIM API error (403)') ||
+    msg.includes('NVIDIA NIM API error (404)') ||
+    msg.includes('NVIDIA NIM API error (429)') ||
+    msg.toLowerCase().includes('aborted due to timeout')
   )
+}
+
+export interface LlmTokenUsage {
+  promptTokens: number
+  completionTokens: number
+  totalTokens: number
 }
 
 export interface LlmToolCall {
@@ -81,19 +110,30 @@ export interface LlmChatMessage {
   name?: string
 }
 
+export interface LlmToolDefinition {
+  type: 'function'
+  function: {
+    name: string
+    description: string
+    parameters: Record<string, unknown>
+  }
+}
+
 export interface LlmChatRequest {
   model: string
   messages: LlmChatMessage[]
   temperature?: number
   maxTokens?: number
+  enableThinking?: boolean
   responseFormat?: { type: 'json_object' }
-  tools?: typeof MISTRAL_CANVAS_TOOLS
-  toolChoice?: 'auto' | 'any' | 'none'
+  tools?: readonly LlmToolDefinition[]
+  toolChoice?: 'auto' | 'any' | 'required' | 'none'
 }
 
 export interface LlmChatResponse {
   content: string
   toolCalls: LlmToolCall[]
+  usage?: LlmTokenUsage
 }
 
 export interface LlmChatPort {
@@ -105,8 +145,47 @@ export type SpecUploadPort = (payload: {
   content: string
 }) => Promise<string | null>
 
-/** Parses raw Mistral Chat Completions JSON into normalized `LlmChatResponse`. */
-export function parseMistralChatResponse(data: unknown): LlmChatResponse {
+/**
+ * Removes inline `<think>...</think>` reasoning blocks emitted by thinking
+ * models so user-facing chat summaries and Markdown specs stay clean.
+ */
+export function stripThinkingTags(text: string): string {
+  const withoutClosed = text.replace(/<think>[\s\S]*?<\/think>/gi, '')
+  const openIdx = withoutClosed.toLowerCase().indexOf('<think>')
+  const cleaned = openIdx >= 0 ? withoutClosed.slice(0, openIdx) : withoutClosed
+  return cleaned.trim()
+}
+
+function parseUsage(rawUsage: unknown): LlmTokenUsage | undefined {
+  if (rawUsage === null || typeof rawUsage !== 'object' || Array.isArray(rawUsage)) {
+    return undefined
+  }
+  const record = rawUsage as Record<string, unknown>
+  const promptTokens = typeof record.prompt_tokens === 'number' ? record.prompt_tokens : 0
+  const completionTokens =
+    typeof record.completion_tokens === 'number' ? record.completion_tokens : 0
+  const totalTokens =
+    typeof record.total_tokens === 'number'
+      ? record.total_tokens
+      : promptTokens + completionTokens
+  if (promptTokens === 0 && completionTokens === 0 && totalTokens === 0) {
+    return undefined
+  }
+  return { promptTokens, completionTokens, totalTokens }
+}
+
+function addUsage(acc: LlmTokenUsage | undefined, next: LlmTokenUsage | undefined): LlmTokenUsage | undefined {
+  if (!next) return acc
+  if (!acc) return { ...next }
+  return {
+    promptTokens: acc.promptTokens + next.promptTokens,
+    completionTokens: acc.completionTokens + next.completionTokens,
+    totalTokens: acc.totalTokens + next.totalTokens,
+  }
+}
+
+/** Parses raw NVIDIA NIM OpenAI-compatible Chat Completions JSON into `LlmChatResponse`. */
+export function parseNvidiaNimChatResponse(data: unknown): LlmChatResponse {
   const dataRecord =
     data !== null && typeof data === 'object' && !Array.isArray(data)
       ? (data as Record<string, unknown>)
@@ -128,11 +207,11 @@ export function parseMistralChatResponse(data: unknown): LlmChatResponse {
     )
   }
 
-  let content = ''
+  let rawContent = ''
   if (typeof message?.content === 'string') {
-    content = message.content.trim()
+    rawContent = message.content
   } else if (Array.isArray(message?.content)) {
-    content = (message.content as unknown[])
+    rawContent = (message.content as unknown[])
       .map((part) => {
         if (typeof part === 'string') return part
         if (part && typeof part === 'object' && 'text' in part) {
@@ -142,8 +221,8 @@ export function parseMistralChatResponse(data: unknown): LlmChatResponse {
         return ''
       })
       .join('')
-      .trim()
   }
+  const content = stripThinkingTags(rawContent)
 
   const rawToolCalls = Array.isArray(message?.tool_calls) ? message.tool_calls : []
   const toolCalls: LlmToolCall[] = []
@@ -163,16 +242,38 @@ export function parseMistralChatResponse(data: unknown): LlmChatResponse {
   }
 
   if (!content && toolCalls.length === 0) {
-    throw new Error('Mistral AI returned an empty response')
+    throw new Error('NVIDIA NIM returned an empty response')
   }
 
-  return { content, toolCalls }
+  const usage = parseUsage(dataRecord?.usage)
+  return usage ? { content, toolCalls, usage } : { content, toolCalls }
 }
 
-/** Creates a production Mistral HTTP adapter implementing `LlmChatPort`. */
-export function createMistralLlmAdapter(
+function modelSupportsThinking(
+  modelId: string,
+  activeModels?: readonly NimModelSpec[]
+): boolean {
+  const fromActive = activeModels?.find((m) => m.modelId === modelId)
+  if (fromActive) return fromActive.supportsThinking
+  return getCuratedModelSpec(modelId)?.supportsThinking ?? false
+}
+
+function isThinkingKwargsRejection(status: number, bodyText: string): boolean {
+  if (status !== 400 && status !== 422) return false
+  const lower = bodyText.toLowerCase()
+  return (
+    lower.includes('chat_template_kwargs') ||
+    lower.includes('enable_thinking') ||
+    lower.includes('extra_forbidden') ||
+    lower.includes('extra inputs are not permitted')
+  )
+}
+
+/** Creates a production NVIDIA NIM HTTP adapter implementing `LlmChatPort`. */
+export function createNvidiaNimLlmAdapter(
   apiKey: string,
-  fetchFn: typeof fetch = fetch
+  fetchFn: typeof fetch = fetch,
+  activeModels?: readonly NimModelSpec[]
 ): LlmChatPort {
   return {
     async complete({
@@ -180,44 +281,67 @@ export function createMistralLlmAdapter(
       messages,
       temperature = 0.5,
       maxTokens,
+      enableThinking,
       responseFormat,
       tools,
       toolChoice,
     }) {
-      const payload: Record<string, unknown> = {
-        model,
-        messages,
-        temperature,
-      }
-      if (typeof maxTokens === 'number') {
-        payload.max_tokens = maxTokens
-      }
-      if (responseFormat) {
-        payload.response_format = responseFormat
-      }
-      if (tools && tools.length > 0) {
-        payload.tools = tools
-        payload.tool_choice = toolChoice || 'auto'
+      const sendRequest = async (includeThinkingKwargs: boolean) => {
+        const payload: Record<string, unknown> = {
+          model,
+          messages,
+          temperature,
+          stream: false,
+        }
+        if (typeof maxTokens === 'number') {
+          payload.max_tokens = maxTokens
+        }
+        if (responseFormat) {
+          payload.response_format = responseFormat
+        }
+        if (tools && tools.length > 0) {
+          payload.tools = tools
+          payload.tool_choice = toolChoice === 'any' ? 'required' : toolChoice || 'auto'
+        }
+        if (includeThinkingKwargs && typeof enableThinking === 'boolean') {
+          payload.chat_template_kwargs = { enable_thinking: enableThinking }
+        }
+
+        return fetchFn(`${NVIDIA_NIM_BASE_URL}/chat/completions`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${apiKey}`,
+          },
+          signal: AbortSignal.timeout(45000),
+          body: JSON.stringify(payload),
+        })
       }
 
-      const res = await fetchFn('https://api.mistral.ai/v1/chat/completions', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${apiKey}`,
-        },
-        body: JSON.stringify(payload),
-      })
+      const shouldSendThinking =
+        typeof enableThinking === 'boolean' && modelSupportsThinking(model, activeModels)
+
+      let res = await sendRequest(shouldSendThinking)
+      if (!res.ok && shouldSendThinking) {
+        const errorText = await res.text()
+        if (isThinkingKwargsRejection(res.status, errorText)) {
+          res = await sendRequest(false)
+        } else {
+          const err = new Error(`NVIDIA NIM API error (${res.status}): ${errorText}`)
+          ;(err as Error & { statusCode?: number }).statusCode = res.status
+          throw err
+        }
+      }
 
       if (!res.ok) {
         const errorText = await res.text()
-        const err = new Error(`Mistral API error (${res.status}): ${errorText}`)
+        const err = new Error(`NVIDIA NIM API error (${res.status}): ${errorText}`)
         ;(err as Error & { statusCode?: number }).statusCode = res.status
         throw err
       }
 
       const data: unknown = await res.json()
-      return parseMistralChatResponse(data)
+      return parseNvidiaNimChatResponse(data)
     },
   }
 }
@@ -238,6 +362,7 @@ export interface DesignPipelineOutput {
   summary: string
   steps: CanvasToolStep[]
   model: string
+  usage?: LlmTokenUsage
   nodes?: CanvasNodeLike[]
   edges?: CanvasEdgeLike[]
 }
@@ -247,15 +372,18 @@ const MAX_TOOL_ROUNDS = 3
 async function completeWithModelFallback(
   llm: LlmChatPort,
   selectedModel: string,
+  fastFallbackModel: string,
   request: Omit<LlmChatRequest, 'model'>
-): Promise<LlmChatResponse> {
+): Promise<{ response: LlmChatResponse; modelUsed: string }> {
   try {
-    return await llm.complete({ ...request, model: selectedModel })
+    const response = await llm.complete({ ...request, model: selectedModel })
+    return { response, modelUsed: selectedModel }
   } catch (primaryErr) {
-    if (!isMistralFallbackStatus(primaryErr) || selectedModel === 'ministral-8b-latest') {
+    if (!isNimFallbackStatus(primaryErr) || selectedModel === fastFallbackModel) {
       throw primaryErr
     }
-    return await llm.complete({ ...request, model: 'ministral-8b-latest' })
+    const response = await llm.complete({ ...request, model: fastFallbackModel })
+    return { response, modelUsed: fastFallbackModel }
   }
 }
 
@@ -276,16 +404,19 @@ function serializeToolBatchSignature(toolCalls: LlmToolCall[]): string {
  */
 export async function runDesignPipeline(
   input: DesignPipelineInput,
-  deps: { llm?: LlmChatPort | null } = {}
+  deps: { llm?: LlmChatPort | null; activeModels?: readonly NimModelSpec[] } = {}
 ): Promise<DesignPipelineOutput> {
   const cleanPrompt = input.prompt.trim()
-  const selectedModel = resolveMistralModel(input.model, 'ministral-14b-latest')
+  const selectedModel = resolveNimModel(input.model, deps.activeModels, 'smart')
+  const fastFallbackModel = resolveNimModel('fast', deps.activeModels, 'fast')
   const effortConfig = getEffortConfig(input.effort)
   const hasExistingNodes = Array.isArray(input.currentNodes) && input.currentNodes.length > 0
 
   let graph: { nodes: CanvasNodeLike[]; edges: CanvasEdgeLike[] } | null = null
   let summary = ''
   let steps: CanvasToolStep[] = []
+  let modelUsed = selectedModel
+  let totalUsage: LlmTokenUsage | undefined
 
   if (!deps.llm) {
     const offlineResult = generateOfflineArchitecture(
@@ -351,13 +482,22 @@ export async function runDesignPipeline(
     messages.push({ role: 'user', content: userInstruction })
 
     try {
-      let response = await completeWithModelFallback(deps.llm, selectedModel, {
-        messages,
-        temperature: effortConfig.temperature,
-        maxTokens: effortConfig.maxTokens,
-        tools: MISTRAL_CANVAS_TOOLS,
-        toolChoice: 'auto',
-      })
+      const initialCompletion = await completeWithModelFallback(
+        deps.llm,
+        selectedModel,
+        fastFallbackModel,
+        {
+          messages,
+          temperature: effortConfig.temperature,
+          maxTokens: effortConfig.maxTokens,
+          enableThinking: effortConfig.enableThinking,
+          tools: NIM_CANVAS_TOOLS,
+          toolChoice: 'auto',
+        }
+      )
+      let response = initialCompletion.response
+      modelUsed = initialCompletion.modelUsed
+      totalUsage = addUsage(totalUsage, response.usage)
 
       let workingState: { nodes: CanvasNodeLike[]; edges: CanvasEdgeLike[] } = {
         nodes: hasExistingNodes ? [...input.currentNodes!] : [],
@@ -435,13 +575,22 @@ export async function runDesignPipeline(
               tool_calls: assistantToolCalls,
             })
             messages.push(...toolResultMessages)
-            response = await completeWithModelFallback(deps.llm, selectedModel, {
-              messages,
-              temperature: Math.max(0.2, effortConfig.temperature - 0.1),
-              maxTokens: effortConfig.maxTokens,
-              tools: MISTRAL_CANVAS_TOOLS,
-              toolChoice: 'auto',
-            })
+            const retryCompletion = await completeWithModelFallback(
+              deps.llm,
+              modelUsed,
+              fastFallbackModel,
+              {
+                messages,
+                temperature: Math.max(0.2, effortConfig.temperature - 0.1),
+                maxTokens: effortConfig.maxTokens,
+                enableThinking: effortConfig.enableThinking,
+                tools: NIM_CANVAS_TOOLS,
+                toolChoice: 'auto',
+              }
+            )
+            response = retryCompletion.response
+            modelUsed = retryCompletion.modelUsed
+            totalUsage = addUsage(totalUsage, response.usage)
             if (response.toolCalls.length === 0 && response.content) {
               lastContent = response.content
               break
@@ -502,10 +651,10 @@ export async function runDesignPipeline(
           ]
         }
       }
-    } catch (mistralErr) {
-      if (!isMistralFallbackStatus(mistralErr)) throw mistralErr
-      const errMsg = mistralErr instanceof Error ? mistralErr.message : String(mistralErr)
-      console.warn('Mistral API unavailable, falling back to offline design generator:', errMsg)
+    } catch (nimErr) {
+      if (!isNimFallbackStatus(nimErr)) throw nimErr
+      const errMsg = nimErr instanceof Error ? nimErr.message : String(nimErr)
+      console.warn('NVIDIA NIM API unavailable, falling back to offline design generator:', errMsg)
       const offlineResult = generateOfflineArchitecture(
         cleanPrompt,
         input.currentNodes,
@@ -515,8 +664,8 @@ export async function runDesignPipeline(
       )
       graph = { nodes: offlineResult.nodes, edges: offlineResult.edges }
       summary = offlineResult.summary.replace(
-        /Note: Configure MISTRAL_API_KEY.*$/,
-        `Mistral API returned an error (${errMsg}). Used local fallback.`
+        /Note: Configure NVIDIA_API_KEY.*$/,
+        `NVIDIA NIM API returned an error (${errMsg}). Used local fallback.`
       )
       steps = [
         {
@@ -529,7 +678,12 @@ export async function runDesignPipeline(
     }
   }
 
-  const baseResult: DesignPipelineOutput = { summary, steps, model: selectedModel }
+  const baseResult: DesignPipelineOutput = {
+    summary,
+    steps,
+    model: modelUsed,
+    ...(totalUsage ? { usage: totalUsage } : {}),
+  }
   return graph ? { ...baseResult, nodes: graph.nodes, edges: graph.edges } : baseResult
 }
 
@@ -546,6 +700,8 @@ export interface SpecPipelineOutput {
   title: string
   filePath: string
   markdown: string
+  model: string
+  usage?: LlmTokenUsage
 }
 
 /**
@@ -555,12 +711,21 @@ export interface SpecPipelineOutput {
  */
 export async function runSpecPipeline(
   input: SpecPipelineInput,
-  deps: { llm?: LlmChatPort | null; uploadSpec?: SpecUploadPort | null } = {}
+  deps: {
+    llm?: LlmChatPort | null
+    uploadSpec?: SpecUploadPort | null
+    activeModels?: readonly NimModelSpec[]
+  } = {}
 ): Promise<SpecPipelineOutput> {
-  const primaryModel = resolveMistralModel(input.model, 'ministral-14b-latest')
+  const primaryModel = resolveNimModel(input.model, deps.activeModels, 'spec')
+  const smartFallback = resolveNimModel('smart', deps.activeModels, 'smart')
+  const fastFallback = resolveNimModel('fast', deps.activeModels, 'fast')
   const effortConfig = getEffortConfig(input.effort)
 
   let markdown = ''
+  let modelUsed = primaryModel
+  let usage: LlmTokenUsage | undefined
+
   if (!deps.llm) {
     markdown = generateOfflineSpecMarkdown(input.nodes, input.edges)
   } else {
@@ -571,7 +736,7 @@ export async function runSpecPipeline(
     ]
 
     const specCandidates = Array.from(
-      new Set([primaryModel, 'ministral-8b-latest', 'codestral-latest'])
+      new Set([primaryModel, smartFallback, fastFallback])
     )
 
     let lastErr: unknown = null
@@ -582,18 +747,21 @@ export async function runSpecPipeline(
           messages: specMessages,
           temperature: 0.45,
           maxTokens: Math.max(2048, effortConfig.maxTokens),
+          enableThinking: effortConfig.enableThinking,
         })
         markdown = res.content
+        modelUsed = candidateModel
+        usage = res.usage
         lastErr = null
         break
       } catch (err) {
-        if (!isMistralFallbackStatus(err)) throw err
+        if (!isNimFallbackStatus(err)) throw err
         lastErr = err
       }
     }
 
     if (!markdown) {
-      console.warn('Mistral API unavailable, falling back to offline spec generator:', lastErr)
+      console.warn('NVIDIA NIM API unavailable, falling back to offline spec generator:', lastErr)
       markdown = generateOfflineSpecMarkdown(input.nodes, input.edges)
     }
   }
@@ -613,5 +781,12 @@ export async function runSpecPipeline(
     }
   }
 
-  return { clientSpecId, title, filePath, markdown }
+  return {
+    clientSpecId,
+    title,
+    filePath,
+    markdown,
+    model: modelUsed,
+    ...(usage ? { usage } : {}),
+  }
 }

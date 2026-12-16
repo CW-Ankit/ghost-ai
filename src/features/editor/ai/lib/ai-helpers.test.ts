@@ -164,14 +164,29 @@ describe('AI Architecture Diffs', () => {
     const next = [{ id: 'n1', data: { label: 'API', opacity: 0.5 } }]
     expect(computeArchitectureDiffs(prev, next)[0].data.diff).toBeNull()
 
-    expect(resolveAiDefaults({ aiModel: 'ministral-8b', aiDetailLevel: 'concise' })).toEqual({
-      modelKey: 'ministral-8b-latest',
-      modelName: 'Ministral 8B',
+    expect(resolveAiDefaults({ aiModel: 'nim-fast', aiDetailLevel: 'concise' })).toEqual({
+      modelKey: 'minimaxai/minimax-m3.1-flash',
+      modelName: 'MiniMax M3.1 Flash',
       effort: 'Low',
     })
+    expect(resolveAiDefaults({ aiModel: 'nim-spec', aiDetailLevel: 'comprehensive' })).toEqual({
+      modelKey: 'qwen/qwen4-35b-a3b',
+      modelName: 'Qwen4 35B',
+      effort: 'High',
+    })
     expect(resolveAiDefaults()).toEqual({
-      modelKey: 'ministral-14b-latest',
-      modelName: 'Ministral 14B',
+      modelKey: 'nvidia/nemotron-3.5-super-vl-120b-a12b',
+      modelName: 'Nemotron 3.5 Super',
+      effort: 'Medium',
+    })
+    expect(
+      resolveAiDefaults(
+        { aiModel: 'nim-smart' },
+        [{ modelId: 'nvidia/nemotron-3.5-lightning-30b-a3b', name: 'Nemotron 3.5 Lightning', tier: 'smart' }]
+      )
+    ).toEqual({
+      modelKey: 'nvidia/nemotron-3.5-lightning-30b-a3b',
+      modelName: 'Nemotron 3.5 Lightning',
       effort: 'Medium',
     })
 

@@ -52,5 +52,6 @@ export const failStaleTaskRuns = internalMutation({
 const crons = cronJobs()
 crons.interval('prune-presence', { minutes: 5 }, internal.crons.prunePresence)
 crons.interval('fail-stale-task-runs', { minutes: 5 }, internal.crons.failStaleTaskRuns)
+crons.interval('sync-nim-free-models', { hours: 24 }, internal.aiModels.syncFreeModels, {})
 
 export default crons

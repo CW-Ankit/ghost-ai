@@ -1116,19 +1116,19 @@ export function GhostAccountDialog({
                     <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
                       {[
                         {
-                          id: 'ministral-14b' as const,
-                          name: 'Ministral 14B',
-                          desc: 'Smart tool-calling architecture & spec generation',
+                          id: 'nim-smart' as const,
+                          name: 'NIM Smart',
+                          desc: 'Tool-calling architecture & complex system design',
                         },
                         {
-                          id: 'ministral-8b' as const,
-                          name: 'Ministral 8B',
+                          id: 'nim-fast' as const,
+                          name: 'NIM Fast',
                           desc: 'Fast diagram edits & quick iterations',
                         },
                         {
-                          id: 'codestral' as const,
-                          name: 'Codestral',
-                          desc: 'Technical Markdown specification fallback',
+                          id: 'nim-spec' as const,
+                          name: 'NIM Spec',
+                          desc: 'Long-form technical Markdown specifications',
                         },
                       ].map((model) => (
                         <button

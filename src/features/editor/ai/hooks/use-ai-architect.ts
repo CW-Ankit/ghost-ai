@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useRef, useEffect, useCallback } from 'react'
+import { useState, useRef, useEffect, useCallback, useMemo } from 'react'
 import { useAction, useQuery, useMutation } from 'convex/react'
 import { useUpdateMyPresence, useOthers } from '@liveblocks/react'
 import { useReactFlow, useStore } from '@xyflow/react'
@@ -20,13 +20,13 @@ import {
   shouldRefitViewportAfterAi,
 } from '@/features/editor/ai/lib/ai-helpers'
 import {
-  MISTRAL_MODELS,
+  NIM_FALLBACK_MODELS,
   type AiDesignResult,
   type ChatMessage,
   type PreviewSpecState,
   type ToolStepItem,
 } from '@/features/editor/ai/lib/ai-catalog'
-import type { PromptBarSendDetail } from '@/features/editor/ai/components/prompt-bar'
+import type { PromptBarModel, PromptBarSendDetail } from '@/features/editor/ai/components/prompt-bar'
 
 const DIFF_CLEAR_DELAY_MS = 12000
 const nextId = (prefix: string) => `${prefix}-${Date.now()}`
@@ -68,10 +68,25 @@ export function useAiArchitectSession(params: { projectId?: string; isReadOnly?:
   const diffClearTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
 
   const { settings } = useAppSettings()
-  const { modelKey: preferredDefaultModel, modelName: preferredModelName, effort: preferredDefaultEffort } =
-    resolveAiDefaults(settings)
+  const activeModelsQuery = useQuery(api.aiModels.listActiveModels)
+  const availableModels: PromptBarModel[] = useMemo(() => {
+    if (!activeModelsQuery || activeModelsQuery.length === 0) {
+      return NIM_FALLBACK_MODELS
+    }
+    return activeModelsQuery.map((m) => ({
+      key: m.modelId,
+      name: m.name,
+      tag: m.tag,
+    }))
+  }, [activeModelsQuery])
+
+  const {
+    modelKey: preferredDefaultModel,
+    modelName: preferredModelName,
+    effort: preferredDefaultEffort,
+  } = resolveAiDefaults(settings, activeModelsQuery)
   const preferredModelDisplay =
-    MISTRAL_MODELS.find((m) => m.key === preferredDefaultModel)?.name || preferredModelName
+    availableModels.find((m) => m.key === preferredDefaultModel)?.name || preferredModelName
 
   const { fitView, getNodes, getEdges, screenToFlowPosition } = useReactFlow()
   const selectedCount = useStore(
@@ -177,7 +192,7 @@ export function useAiArchitectSession(params: { projectId?: string; isReadOnly?:
           {
             id: `cancelled-${Date.now()}`,
             tool: 'abort',
-            label: 'Cancelled Mistral architect run',
+            label: 'Cancelled NVIDIA NIM architect run',
             status: 'cancelled',
           },
         ],
@@ -272,8 +287,8 @@ export function useAiArchitectSession(params: { projectId?: string; isReadOnly?:
     const startedAt = performance.now()
     setLiveSteps(
       hasExisting
-        ? ['Inspecting existing canvas topology', 'Invoking Mistral canvas tools']
-        : ['Analyzing system requirements', 'Invoking Mistral canvas tools']
+        ? ['Inspecting existing canvas topology', 'Invoking NVIDIA NIM canvas tools']
+        : ['Analyzing system requirements', 'Invoking NVIDIA NIM canvas tools']
     )
     updateMyPresence({ thinking: true })
     setIsGeneratingDesign(true)
@@ -382,7 +397,7 @@ export function useAiArchitectSession(params: { projectId?: string; isReadOnly?:
             {
               id: nextId('err'),
               tool: 'error',
-              label: 'Mistral tool execution failed',
+              label: 'NVIDIA NIM tool execution failed',
               status: 'failed',
             },
           ],
@@ -505,6 +520,7 @@ export function useAiArchitectSession(params: { projectId?: string; isReadOnly?:
     messagesEndRef,
     specMarkdownRef,
     fileInputRef,
+    availableModels,
     preferredDefaultModel,
     preferredDefaultEffort,
     selectedCount,

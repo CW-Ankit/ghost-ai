@@ -73,9 +73,10 @@ export interface PromptSuggestionItem {
   prompt: string
 }
 
-export const MISTRAL_MODELS: PromptBarModel[] = [
-  { key: 'ministral-14b-latest', name: 'Ministral 14B', tag: 'Smart' },
-  { key: 'ministral-8b-latest', name: 'Ministral 8B', tag: 'Fast' },
+export const NIM_FALLBACK_MODELS: PromptBarModel[] = [
+  { key: 'nvidia/nemotron-3.5-super-vl-120b-a12b', name: 'Nemotron 3.5 Super', tag: 'Smart' },
+  { key: 'minimaxai/minimax-m3.1-flash', name: 'MiniMax M3.1 Flash', tag: 'Fast' },
+  { key: 'qwen/qwen4-35b-a3b', name: 'Qwen4 35B', tag: 'Spec' },
 ]
 
 export const EFFORT_LEVELS = ['Low', 'Medium', 'High', 'Extra', 'Max']

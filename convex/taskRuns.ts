@@ -40,6 +40,8 @@ export const insertTaskRun = internalMutation({
     type: v.union(v.literal('design'), v.literal('spec')),
     prompt: v.optional(v.string()),
     initiatedByEmail: v.optional(v.string()),
+    model: v.optional(v.string()),
+    effort: v.optional(v.string()),
   },
   handler: async (ctx, args) => {
     return await ctx.db.insert('taskRuns', {
@@ -48,6 +50,8 @@ export const insertTaskRun = internalMutation({
       status: 'pending',
       prompt: args.prompt,
       initiatedByEmail: args.initiatedByEmail,
+      model: args.model,
+      effort: args.effort,
       startedAt: Date.now(),
     })
   },
@@ -62,6 +66,14 @@ export const patchTaskRun = internalMutation({
       v.literal('completed'),
       v.literal('failed')
     ),
+    model: v.optional(v.string()),
+    usage: v.optional(
+      v.object({
+        promptTokens: v.number(),
+        completionTokens: v.number(),
+        totalTokens: v.number(),
+      })
+    ),
     result: v.optional(v.any()),
     error: v.optional(v.string()),
   },
@@ -71,11 +83,19 @@ export const patchTaskRun = internalMutation({
 
     const updates: {
       status: 'pending' | 'running' | 'completed' | 'failed'
+      model?: string
+      usage?: {
+        promptTokens: number
+        completionTokens: number
+        totalTokens: number
+      }
       result?: unknown
       error?: string
       completedAt?: number
     } = { status: args.status }
 
+    if (args.model !== undefined) updates.model = args.model
+    if (args.usage !== undefined) updates.usage = args.usage
     if (args.result !== undefined) updates.result = args.result
     if (args.error !== undefined) updates.error = args.error
     if (args.status === 'completed' || args.status === 'failed') {

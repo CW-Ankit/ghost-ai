@@ -37,7 +37,7 @@ import {
 export {
   ARCHITECT_SYSTEM_PROMPT,
   COMPACT_SPEC_SYSTEM_PROMPT,
-  MISTRAL_CANVAS_TOOLS,
+  NIM_CANVAS_TOOLS,
   getEffortConfig,
 } from './aiToolSchemas'
 
@@ -368,7 +368,7 @@ export function normalizeEdge(
 
 /**
  * Compact DSL serialization (~70% fewer tokens than pretty-printed JSON)
- * to conserve Mistral context window and API rate limits.
+ * to conserve NVIDIA NIM context window and API rate limits.
  */
 export function serializeGraphCompact(
   nodes: CanvasNodeLike[],

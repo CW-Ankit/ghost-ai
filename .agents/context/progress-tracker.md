@@ -22,6 +22,17 @@ Update this file whenever the current phase, active feature, or implementation s
 
 ## Completed
 
+- [x] NVIDIA NIM Frontend UI & Full Mistral Removal (Phase 2 — Frontend):
+  - Migrated `AiModelPreference` in `src/hooks/use-app-settings.ts` and `src/features/auth/components/ghost-account-dialog.tsx` to `nim-smart`, `nim-fast`, and `nim-spec`.
+  - Updated `src/features/editor/ai/lib/ai-catalog.ts` (`NIM_FALLBACK_MODELS`), `src/features/editor/ai/lib/ai-helpers.ts` (`resolveAiDefaults` matching live catalog tiers), `src/features/editor/ai/hooks/use-ai-architect.ts` (subscribing to `api.aiModels.listActiveModels`), `src/features/editor/ai/components/ai-sidebar.tsx`, and `src/features/editor/ai/components/prompt-bar.tsx` (`modelOverride` preserving reactive default resolution).
+  - Replaced `public/logos/mistral.svg` with `public/logos/nvidia.svg`, updated `src/features/landing/components/built-with-marquee.tsx` and `README.md`, and removed all remaining legacy Mistral aliases and test strings.
+
+- [x] NVIDIA NIM Backend & Daily Free-Endpoint Sync (Phase 1 — Backend):
+  - Added `aiModels` table (`by_modelId`, `by_active_and_priority` indexes) and extended `taskRuns` with optional `model`, `effort`, and `usage` (`promptTokens`, `completionTokens`, `totalTokens`) in `convex/schema.ts` and `convex/taskRuns.ts` to prepare for future per-account rate limiting and billing.
+  - Created `convex/model/nimCatalog.ts` and `convex/aiModels.ts` with `CURATED_NIM_MODELS`, non-LLM filtering (`isExcludedNimModelId`), live endpoint probing (`probeNimToolEndpoint`), `upsertCatalog`, `getActiveModelsInternal`, `listActiveModels`, and a 24-hour Convex cron (`sync-nim-free-models` in `convex/crons.ts`).
+  - Migrated `convex/model/aiToolSchemas.ts` (`NIM_CANVAS_TOOLS`, effort-gated `enableThinking` for `High`/`Extra`/`Max`), `convex/model/aiTools.ts`, `convex/model/aiOffline.ts` (`NVIDIA_API_KEY`), `convex/model/aiPipeline.ts` (`createNvidiaNimLlmAdapter`, `parseNvidiaNimChatResponse`, `stripThinkingTags`, `chat_template_kwargs` fallback retry, `toolChoice: 'any' -> 'required'`, token usage aggregation, legacy alias compatibility), and `convex/ai.ts` (`NVIDIA_API_KEY`, active model resolution, usage recording).
+  - Updated `.env.example`, `.agents/context/architecture-context.md`, and backend unit tests (`convex/model/nimCatalog.test.ts`, `convex/model/aiPipeline.test.ts`, `convex/model/aiTools.test.ts`, `convex/backend.test.ts`); frontend UI migration (`AISidebar`, `use-app-settings.ts`, `GhostAccountDialog`, `BuiltWithMarquee`) deferred to Phase 2 per user request.
+
 - [x] Second-Pass Deepening & Post-AI-Harness Unification (`refactor/deepen-ai-canvas-shared`):
   - Unified cross-tier canvas domain primitives, palette hex resolution, default shape sizes, opacity scaling, alignment, distribution, tiered layer z-index ordering, frame enclosure/fitting, de-overlapping, and Kahn layered topological auto-layout in `convex/lib/canvasGraph.ts` (re-exported by `src/lib/canvas/types.ts` and consumed by both `convex/model/aiTools.ts` and `src/features/editor/canvas/lib/canvas-actions.ts`), cutting ~1,300+ lines of duplicated code across `convex/model/aiTools.ts` and `src/features/editor/canvas/lib/canvas-actions.ts`, with tests in `convex/lib/canvasGraph.test.ts`.
   - Split Mistral tool JSON schemas & system prompts into `convex/model/aiToolSchemas.ts`, modularized `executeCanvasToolCall` into per-tool handlers in `convex/model/aiTools.ts`, and aligned offline node deletion in `convex/model/aiOffline.ts` through `executeCanvasToolCall`.
@@ -352,7 +363,7 @@ Update this file whenever the current phase, active feature, or implementation s
 
 - Switched from Prisma/PostgreSQL to Convex as the backend.
 - Using Convex actions (with Node runtime) for AI generation workflows instead of external Trigger.dev.
-- Using Mistral AI (`mistral-small-latest` for fast JSON graph generation, `mistral-large-latest` for technical spec writing).
+- Using NVIDIA NIM (`https://integrate.api.nvidia.com/v1`) via Convex actions (`NVIDIA_API_KEY`), backed by a daily-verified `aiModels` catalog of free tool-calling and spec-writing models (with effort-gated thinking and token usage tracking on `taskRuns`).
 - Using Vercel Blob for large canvas JSON and Markdown spec storage, with metadata in Convex.
 - Track postmortems, bugs, and edge-case lessons in `context/lessons-learned.md`.
 
