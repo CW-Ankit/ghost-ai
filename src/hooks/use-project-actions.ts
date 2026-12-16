@@ -8,7 +8,7 @@ import { Id } from '@/convex/_generated/dataModel'
 import { toast } from 'sonner'
 import { createRoomId } from '@/lib/utils'
 
-export type ProjectDialogType = 'create' | 'rename' | 'delete' | 'share' | 'tags' | null
+export type ProjectDialogType = 'create' | 'rename' | 'delete' | 'share' | 'tags' | 'details' | null
 
 export type ProjectStatus = 'DRAFT' | 'REVIEW' | 'ARCHIVED'
 
@@ -22,7 +22,16 @@ export interface ProjectActionTarget {
   publicAccess?: ProjectAccess
   canManage?: boolean
   tags?: string[]
+  status?: ProjectStatus
+  nodeCount?: number
+  edgeCount?: number
+  templateSlug?: string
+  createdAt?: number
+  updatedAt?: number
   trashedAt?: number
+  trashExpiresAt?: number
+  activeUsers?: number
+  isPinned?: boolean
 }
 
 interface BulkResult {
@@ -85,6 +94,11 @@ export function useProjectActions() {
   const openTagsDialog = (project: ProjectActionTarget) => {
     setSelectedProject(project)
     setActiveDialog('tags')
+  }
+
+  const openDetailsDialog = (project: ProjectActionTarget) => {
+    setSelectedProject(project)
+    setActiveDialog('details')
   }
 
   const closeDialog = () => {
@@ -351,6 +365,7 @@ export function useProjectActions() {
     openDeleteDialog,
     openShareDialog,
     openTagsDialog,
+    openDetailsDialog,
     closeDialog,
     handleCreateProject,
     handleRenameProject,

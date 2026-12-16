@@ -9,6 +9,7 @@ import {
   Copy,
   FileText,
   Folder,
+  Info,
   MoreVertical,
   Pencil,
   Pin,
@@ -441,6 +442,17 @@ export function ProjectSidebar({
                 <Pin className="h-3.5 w-3.5 text-text-muted shrink-0" />
               )}
               <span>{menuState.project.isPinned ? 'Unpin' : 'Pin to top'}</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                actions.openDetailsDialog(menuState.project)
+                setMenuState(null)
+              }}
+              className="w-full flex items-center gap-2.5 rounded-xl px-2.5 py-2 text-left text-xs font-medium text-text-secondary hover:bg-white/[0.07] hover:text-text-primary focus-visible:bg-white/[0.09] focus-visible:text-text-primary focus-visible:outline-none transition-colors cursor-pointer"
+            >
+              <Info className="h-3.5 w-3.5 text-text-muted shrink-0" />
+              <span>Details</span>
             </button>
             <button
               type="button"

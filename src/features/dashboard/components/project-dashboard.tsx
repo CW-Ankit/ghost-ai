@@ -15,6 +15,7 @@ import {
   ExternalLink,
   Folder,
   Grid3X3,
+  Info,
   List,
   MoreVertical,
   Pencil,
@@ -95,6 +96,7 @@ interface ProjectMenuContentProps {
   onTogglePin: (id: string) => void
   onShare: (project: ProjectWithMeta) => void
   onEditTags: (project: ProjectWithMeta) => void
+  onViewDetails: (project: ProjectWithMeta) => void
   onDuplicate: (project: ProjectWithMeta) => void
   onRename: (project: ProjectWithMeta) => void
   onUpdateStatus: (id: string, status: ProjectStatus) => void
@@ -111,6 +113,7 @@ function ProjectMenuContent({
   onTogglePin,
   onShare,
   onEditTags,
+  onViewDetails,
   onDuplicate,
   onRename,
   onUpdateStatus,
@@ -135,6 +138,18 @@ function ProjectMenuContent({
         >
           <RotateCcw className="h-3.5 w-3.5 text-accent-primary shrink-0" />
           <span>Restore project</span>
+        </button>
+        <button
+          type="button"
+          onClick={(e) => {
+            e.stopPropagation()
+            onViewDetails(project)
+            onClose()
+          }}
+          className={itemClass}
+        >
+          <Info className="h-3.5 w-3.5 text-text-muted shrink-0" />
+          <span>Details</span>
         </button>
         <hr className="my-1 border-white/[0.06]" />
         <button
@@ -198,6 +213,19 @@ function ProjectMenuContent({
       >
         <Share2 className="h-3.5 w-3.5 text-accent-primary shrink-0" />
         <span>Share &amp; invite</span>
+      </button>
+
+      <button
+        type="button"
+        onClick={(e) => {
+          e.stopPropagation()
+          onViewDetails(project)
+          onClose()
+        }}
+        className={itemClass}
+      >
+        <Info className="h-3.5 w-3.5 text-text-muted shrink-0" />
+        <span>Details</span>
       </button>
 
       <button
@@ -311,6 +339,7 @@ interface ProjectCardProps {
   onTogglePin: (id: string) => void
   onShare: (project: ProjectWithMeta) => void
   onEditTags: (project: ProjectWithMeta) => void
+  onViewDetails: (project: ProjectWithMeta) => void
   onDuplicate: (project: ProjectWithMeta) => void
   onUpdateStatus: (id: string, status: ProjectStatus) => void
   onRestoreTrash: (id: string) => void
@@ -328,6 +357,7 @@ function ProjectCard({
   onTogglePin,
   onShare,
   onEditTags,
+  onViewDetails,
   onDuplicate,
   onUpdateStatus,
   onRestoreTrash,
@@ -445,6 +475,7 @@ function ProjectCard({
               onTogglePin={onTogglePin}
               onShare={onShare}
               onEditTags={onEditTags}
+              onViewDetails={onViewDetails}
               onDuplicate={onDuplicate}
               onRename={onRename}
               onUpdateStatus={onUpdateStatus}
@@ -525,15 +556,8 @@ function ProjectCard({
           </EditorButton>
         </div>
       ) : (
-        <div className="mt-3 pt-2 flex items-center justify-between text-[11px] text-text-muted">
-          <span>
-            {project.nodeCount
-              ? `${project.nodeCount} node${project.nodeCount === 1 ? '' : 's'}${
-                  project.edgeCount ? ` · ${project.edgeCount} edge${project.edgeCount === 1 ? '' : 's'}` : ''
-                }`
-              : 'Blank board'}
-          </span>
-          <span className="text-text-faint">{formatRelativeTime(project.updatedAt)}</span>
+        <div className="mt-3 pt-1.5 flex items-center text-[11px] text-text-faint">
+          <span>Edited {formatRelativeTime(project.updatedAt)}</span>
         </div>
       )}
     </div>
@@ -552,6 +576,7 @@ interface ProjectListViewProps {
   onTogglePin: (id: string) => void
   onShare: (project: ProjectWithMeta) => void
   onEditTags: (project: ProjectWithMeta) => void
+  onViewDetails: (project: ProjectWithMeta) => void
   onDuplicate: (project: ProjectWithMeta) => void
   onUpdateStatus: (id: string, status: ProjectStatus) => void
   onRestoreTrash: (id: string) => void
@@ -571,6 +596,7 @@ function ProjectListView({
   onTogglePin,
   onShare,
   onEditTags,
+  onViewDetails,
   onDuplicate,
   onUpdateStatus,
   onRestoreTrash,
@@ -604,8 +630,7 @@ function ProjectListView({
         <div className="col-span-6 sm:col-span-4">Blueprint</div>
         <div className="hidden md:block md:col-span-2">{isTrash ? 'Expires' : 'Tags'}</div>
         <div className="hidden sm:block sm:col-span-2">Status</div>
-        <div className="hidden lg:block lg:col-span-1">Graph</div>
-        <div className="col-span-3 sm:col-span-3 md:col-span-2 lg:col-span-1 text-right">Edited</div>
+        <div className="col-span-3 sm:col-span-3 md:col-span-2 text-right">Edited</div>
         <div className="col-span-2 sm:col-span-2 md:col-span-1 text-right">Actions</div>
       </div>
 
@@ -713,11 +738,7 @@ function ProjectListView({
                 )}
               </div>
 
-              <div className="hidden lg:block lg:col-span-1 text-xs text-text-muted">
-                {project.nodeCount ? `${project.nodeCount}n` : '—'}
-              </div>
-
-              <div className="col-span-3 sm:col-span-3 md:col-span-2 lg:col-span-1 text-right text-xs text-text-muted">
+              <div className="col-span-3 sm:col-span-3 md:col-span-2 text-right text-xs text-text-muted">
                 {formatRelativeTime(project.updatedAt)}
               </div>
 
@@ -800,6 +821,7 @@ function ProjectListView({
             onTogglePin={onTogglePin}
             onShare={onShare}
             onEditTags={onEditTags}
+            onViewDetails={onViewDetails}
             onDuplicate={onDuplicate}
             onRename={onRename}
             onUpdateStatus={onUpdateStatus}
@@ -1290,6 +1312,7 @@ export function ProjectDashboard({
                       onTogglePin={(id) => actions.handleTogglePin(id)}
                       onShare={(p) => actions.openShareDialog(p)}
                       onEditTags={(p) => actions.openTagsDialog(p)}
+                      onViewDetails={(p) => actions.openDetailsDialog(p)}
                       onDuplicate={(p) => actions.handleDuplicateProject(p)}
                       onUpdateStatus={(id, status) => actions.handleUpdateStatus(id, status)}
                       onRestoreTrash={(id) => actions.handleRestoreFromTrash(id)}
@@ -1312,6 +1335,7 @@ export function ProjectDashboard({
                   onTogglePin={(id) => actions.handleTogglePin(id)}
                   onShare={(p) => actions.openShareDialog(p)}
                   onEditTags={(p) => actions.openTagsDialog(p)}
+                  onViewDetails={(p) => actions.openDetailsDialog(p)}
                   onDuplicate={(p) => actions.handleDuplicateProject(p)}
                   onUpdateStatus={(id, status) => actions.handleUpdateStatus(id, status)}
                   onRestoreTrash={(id) => actions.handleRestoreFromTrash(id)}
