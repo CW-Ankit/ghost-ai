@@ -12,7 +12,7 @@ import { GhostScrollArea } from '@/components/ui/ghost-scroll-area'
 import { extractClerkError, formatOrgRole, GhostAvatar } from './clerk-shared'
 import { EditorButton } from '@/components/ui/editor-button'
 import { GhostCreateOrgDialog } from './org-dialogs'
-import { GhostOrganizationDialog, type OrganizationDialogTab } from './org-profile-dialog'
+import { useOrganizationModal } from './org-profile-dialog'
 import { toast } from 'sonner'
 
 export function GhostOrgSwitcher({ className }: { className?: string }) {
@@ -29,8 +29,7 @@ export function GhostOrgSwitcher({ className }: { className?: string }) {
   const [switchingId, setSwitchingId] = useState<string | null>(null)
   const [acceptingInviteId, setAcceptingInviteId] = useState<string | null>(null)
   const [createOpen, setCreateOpen] = useState(false)
-  const [orgOpen, setOrgOpen] = useState(false)
-  const [orgTab, setOrgTab] = useState<OrganizationDialogTab>('default')
+  const { openOrganizationModal, orgModalPortals } = useOrganizationModal()
 
   const triggerRef = useRef<HTMLButtonElement>(null)
   const panelId = useId()
@@ -338,8 +337,7 @@ export function GhostOrgSwitcher({ className }: { className?: string }) {
                 type="button"
                 onClick={() => {
                   setOpen(false)
-                  setOrgTab('invite')
-                  setOrgOpen(true)
+                  openOrganizationModal('invite')
                 }}
                 className="w-full flex items-center gap-2.5 rounded-xl px-2.5 py-2 text-left text-xs font-medium text-text-secondary hover:bg-white/[0.06] hover:text-text-primary transition-colors cursor-pointer"
               >
@@ -353,8 +351,7 @@ export function GhostOrgSwitcher({ className }: { className?: string }) {
                 type="button"
                 onClick={() => {
                   setOpen(false)
-                  setOrgTab('default')
-                  setOrgOpen(true)
+                  openOrganizationModal('default')
                 }}
                 className="w-full flex items-center gap-2.5 rounded-xl px-2.5 py-2 text-left text-xs font-medium text-text-secondary hover:bg-white/[0.06] hover:text-text-primary transition-colors cursor-pointer"
               >
@@ -379,7 +376,7 @@ export function GhostOrgSwitcher({ className }: { className?: string }) {
       </AnchoredPopup>
 
       <GhostCreateOrgDialog open={createOpen} onOpenChange={setCreateOpen} />
-      <GhostOrganizationDialog open={orgOpen} onOpenChange={setOrgOpen} initialTab={orgTab} />
+      {orgModalPortals}
     </div>
   )
 }

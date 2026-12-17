@@ -99,7 +99,7 @@ export default function RootLayout({
                 'text-text-secondary hover:text-text-primary hover:bg-white/[0.06]',
               userButtonPopoverFooter: 'bg-white/[0.02] border-0!',
               userButtonAvatarBox: 'h-8 w-8',
-              modalContent: 'bg-[#0e141c] border-0! rounded-3xl shadow-2xl',
+              modalContent: 'bg-transparent! border-0! shadow-none!',
             },
           }}
         >

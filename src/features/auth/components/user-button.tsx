@@ -16,7 +16,7 @@ import {
 import { AnchoredPopup } from '@/components/ui/anchored-popup'
 import { cn } from '@/lib/utils'
 import { GhostAvatar } from './clerk-shared'
-import { GhostOrganizationDialog } from './org-profile-dialog'
+import { useOrganizationModal } from './org-profile-dialog'
 import { GhostWorkspaceSettingsDialog } from './settings-dialog'
 
 interface GhostUserButtonProps {
@@ -67,8 +67,8 @@ export function GhostUserButton({ variant = 'header', className }: GhostUserButt
 
   const [open, setOpen] = useState(false)
   const [workspaceOpen, setWorkspaceOpen] = useState(false)
-  const [orgOpen, setOrgOpen] = useState(false)
   const [signingOut, setSigningOut] = useState(false)
+  const { openOrganizationModal, orgModalPortals } = useOrganizationModal()
 
   const triggerRef = useRef<HTMLButtonElement>(null)
   const menuId = useId()
@@ -118,7 +118,7 @@ export function GhostUserButton({ variant = 'header', className }: GhostUserButt
 
   const openOrganizationSettings = () => {
     setOpen(false)
-    setOrgOpen(true)
+    openOrganizationModal('default')
   }
 
   const handleSignOut = async () => {
@@ -279,7 +279,7 @@ export function GhostUserButton({ variant = 'header', className }: GhostUserButt
         open={workspaceOpen}
         onOpenChange={setWorkspaceOpen}
       />
-      <GhostOrganizationDialog open={orgOpen} onOpenChange={setOrgOpen} />
+      {orgModalPortals}
     </div>
   )
 }
