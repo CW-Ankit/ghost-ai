@@ -15,7 +15,7 @@ import {
   OAUTH_PROVIDER_META,
   OAuthProviderIcon,
   saveLastAuthStrategy,
-} from './ghost-clerk-shared'
+} from './clerk-shared'
 
 interface ClerkEnvShape {
   client?: {

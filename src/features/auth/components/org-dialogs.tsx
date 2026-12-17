@@ -17,7 +17,7 @@ import {
   extractClerkError,
   ghostAuthInputClass,
   slugifyWorkspaceName,
-} from './ghost-clerk-shared'
+} from './clerk-shared'
 import { cn } from '@/lib/utils'
 import { toast } from 'sonner'
 

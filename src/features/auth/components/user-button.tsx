@@ -15,8 +15,8 @@ import {
 } from 'lucide-react'
 import { AnchoredPopup } from '@/components/ui/anchored-popup'
 import { cn } from '@/lib/utils'
-import { GhostAvatar } from './ghost-clerk-shared'
-import { GhostWorkspaceSettingsDialog } from './ghost-workspace-settings-dialog'
+import { GhostAvatar } from './clerk-shared'
+import { GhostWorkspaceSettingsDialog } from './settings-dialog'
 
 interface GhostUserButtonProps {
   /** `header` renders a tactile button for the app bar; `compact` renders an avatar ring for the canvas dock. */

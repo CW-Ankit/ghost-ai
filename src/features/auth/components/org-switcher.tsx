@@ -7,9 +7,9 @@ import { Check, ChevronsUpDown, Loader2, Plus, Settings } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { AnchoredPopup } from '@/components/ui/anchored-popup'
 import { GhostScrollArea } from '@/components/ui/ghost-scroll-area'
-import { extractClerkError, formatOrgRole, GhostAvatar } from './ghost-clerk-shared'
+import { extractClerkError, formatOrgRole, GhostAvatar } from './clerk-shared'
 import { EditorButton } from '@/components/ui/editor-button'
-import { GhostCreateOrgDialog } from './ghost-org-dialogs'
+import { GhostCreateOrgDialog } from './org-dialogs'
 import { toast } from 'sonner'
 
 export function GhostOrgSwitcher({ className }: { className?: string }) {
