@@ -2,7 +2,7 @@
 
 import React, { useEffect, useId, useMemo, useState } from 'react'
 import Link from 'next/link'
-import { usePathname, useRouter } from 'next/navigation'
+import { usePathname, useRouter, useSearchParams } from 'next/navigation'
 import { HandleSSOCallback, useClerk, useSignIn, useSignUp } from '@clerk/nextjs'
 import { AlertCircle, Check, Eye, EyeOff, Loader2, Pencil } from 'lucide-react'
 import { EditorButton } from '@/components/ui/editor-button'
@@ -33,10 +33,19 @@ interface ClerkEnvShape {
   }
 }
 
+function resolveSafeRedirectUrl(raw: string | null): string {
+  if (!raw) return '/editor'
+  const trimmed = raw.trim()
+  if (!trimmed.startsWith('/') || trimmed.startsWith('//')) return '/editor'
+  return trimmed
+}
+
 function useNavigateAfterAuth() {
   const router = useRouter()
+  const searchParams = useSearchParams()
+  const fallbackDest = resolveSafeRedirectUrl(searchParams.get('redirect_url'))
   return ({ decorateUrl }: { decorateUrl: (url: string) => string }) => {
-    const dest = decorateUrl('/editor')
+    const dest = decorateUrl(fallbackDest)
     if (dest.startsWith('http')) {
       window.location.href = dest
       return
@@ -76,7 +85,7 @@ function useLastAuthStrategy(): string | null {
 
 function LastUsedBadge() {
   return (
-    <span className="rounded-md bg-accent-primary-dim border border-accent-primary/25 px-1.5 py-0.5 text-[10px] font-medium text-accent-primary leading-none shrink-0">
+    <span className="rounded-md bg-accent-primary-dim px-1.5 py-0.5 text-[10px] font-medium text-accent-primary leading-none shrink-0">
       Last used
     </span>
   )
@@ -94,7 +103,7 @@ function AuthCardShell({
   children: React.ReactNode
 }) {
   return (
-    <div className="w-full rounded-2xl bg-[#0e141c]/90 backdrop-blur-2xl border border-white/[0.08] shadow-[0_28px_80px_-16px_rgba(0,0,0,0.88),inset_0_1px_0_rgba(255,255,255,0.06)] overflow-hidden">
+    <div className="w-full rounded-2xl bg-[#0e141c]/90 backdrop-blur-2xl shadow-[0_28px_80px_-16px_rgba(0,0,0,0.88)] overflow-hidden">
       <div className="p-6 sm:p-8 space-y-5">
         <h2 className="font-heading text-xl font-semibold tracking-tight text-text-primary">
           {title}
@@ -103,7 +112,7 @@ function AuthCardShell({
         {error && (
           <div
             role="alert"
-            className="flex items-start gap-2.5 rounded-xl bg-state-error/10 border border-state-error/25 px-3.5 py-2.5 text-xs text-state-error"
+            className="flex items-start gap-2.5 rounded-xl bg-state-error/10 px-3.5 py-2.5 text-xs text-state-error"
           >
             <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
             <span>{error}</span>
@@ -114,7 +123,7 @@ function AuthCardShell({
       </div>
 
       {footer && (
-        <div className="px-6 sm:px-8 py-4 bg-white/[0.025] border-t border-white/[0.06] text-center">
+        <div className="px-6 sm:px-8 py-4 bg-white/[0.025] text-center">
           {footer}
         </div>
       )}
@@ -124,7 +133,7 @@ function AuthCardShell({
 
 function IdentifierSummaryChip({ value, onEdit }: { value: string; onEdit: () => void }) {
   return (
-    <div className="flex items-center justify-between gap-2 rounded-xl bg-white/[0.04] border border-white/[0.07] px-3 py-2 text-xs">
+    <div className="flex items-center justify-between gap-2 rounded-xl bg-white/[0.04] px-3 py-2 text-xs">
       <span className="truncate font-medium text-text-secondary">{value}</span>
       <button
         type="button"
@@ -317,10 +326,16 @@ export function GhostSignIn() {
     setLoadingOAuth(strategy)
     saveLastAuthStrategy(strategy)
     try {
+      const params = new URLSearchParams(window.location.search)
+      const redirectTarget = resolveSafeRedirectUrl(params.get('redirect_url'))
+      const callbackUrl =
+        redirectTarget !== '/editor'
+          ? `/sign-in/sso-callback?redirect_url=${encodeURIComponent(redirectTarget)}`
+          : '/sign-in/sso-callback'
       const { error } = await signIn.sso({
         strategy,
-        redirectUrl: '/editor',
-        redirectCallbackUrl: '/sign-in/sso-callback',
+        redirectUrl: redirectTarget,
+        redirectCallbackUrl: callbackUrl,
       })
       if (error) {
         setLocalError(extractClerkError(error))
@@ -1005,10 +1020,16 @@ export function GhostSignUp() {
     setLoadingOAuth(strategy)
     saveLastAuthStrategy(strategy)
     try {
+      const params = new URLSearchParams(window.location.search)
+      const redirectTarget = resolveSafeRedirectUrl(params.get('redirect_url'))
+      const callbackUrl =
+        redirectTarget !== '/editor'
+          ? `/sign-up/sso-callback?redirect_url=${encodeURIComponent(redirectTarget)}`
+          : '/sign-up/sso-callback'
       const { error } = await signUp.sso({
         strategy,
-        redirectUrl: '/editor',
-        redirectCallbackUrl: '/sign-up/sso-callback',
+        redirectUrl: redirectTarget,
+        redirectCallbackUrl: callbackUrl,
       })
       if (error) {
         setLocalError(extractClerkError(error))

@@ -297,6 +297,18 @@ export const syncRecipientIdentity = mutation({
           synced += 1
         }
       }
+
+      const orgInvites = await ctx.db
+        .query('orgInvites')
+        .withIndex('by_email_and_status', (q) => q.eq('email', email).eq('status', 'pending'))
+        .take(50)
+
+      for (const invite of orgInvites) {
+        if (!invite.recipientUserId) {
+          await ctx.db.patch(invite._id, { recipientUserId: userId })
+          synced += 1
+        }
+      }
     }
 
     return { synced }

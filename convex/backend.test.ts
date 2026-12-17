@@ -785,4 +785,72 @@ describe('Convex Backend Architecture', () => {
     const afterRead = await asCollabNoEmailJwt.query(api.notifications.listMine, {})
     expect(afterRead.unreadCount).toBe(0)
   })
+
+  it('creates, lists, revokes, and accepts custom orgInvites with admin authorization', async () => {
+    const t = convexTest(schema, modules)
+    const asOrgAdmin = t.withIdentity({
+      ...OWNER_IDENTITY,
+      org_id: 'org_custom_1',
+      org_role: 'org:admin',
+    })
+    const asOrgMember = t.withIdentity({
+      ...COLLAB_IDENTITY,
+      org_id: 'org_custom_1',
+      org_role: 'org:member',
+    })
+    const asInvitee = t.withIdentity({
+      tokenIdentifier: 'clerk|invitee-99',
+      subject: 'invitee-99',
+      name: 'Invitee User',
+      email: 'invitee@example.com',
+    })
+
+    await expect(
+      asOrgMember.mutation(api.orgInvites.createInvite, {
+        orgId: 'org_custom_1',
+        orgName: 'Custom Org',
+        email: 'invitee@example.com',
+        role: 'org:member',
+        token: 'tok-1234567890abcdef',
+      })
+    ).rejects.toThrow()
+
+    const created = await asOrgAdmin.mutation(api.orgInvites.createInvite, {
+      orgId: 'org_custom_1',
+      orgName: 'Custom Org',
+      email: 'Invitee@Example.com',
+      role: 'org:member',
+      token: 'tok-1234567890abcdef',
+      recipientUserId: 'invitee-99',
+      invitedByName: 'Owner User',
+    })
+
+    const orgList = await asOrgAdmin.query(api.orgInvites.listForOrg, { orgId: 'org_custom_1' })
+    expect(orgList).toHaveLength(1)
+    expect(orgList[0].email).toBe('invitee@example.com')
+
+    const minePending = await asInvitee.query(api.orgInvites.listMinePending, {})
+    expect(minePending).toHaveLength(1)
+    expect(minePending[0].orgName).toBe('Custom Org')
+
+    const byToken = await t.query(api.orgInvites.getByToken, { token: created.token })
+    expect(byToken?.status).toBe('pending')
+
+    await asInvitee.mutation(api.orgInvites.markAccepted, { inviteId: created.inviteId })
+    const afterAccept = await asOrgAdmin.query(api.orgInvites.listForOrg, {
+      orgId: 'org_custom_1',
+    })
+    expect(afterAccept).toHaveLength(0)
+
+    const second = await asOrgAdmin.mutation(api.orgInvites.createInvite, {
+      orgId: 'org_custom_1',
+      orgName: 'Custom Org',
+      email: 'second@example.com',
+      role: 'org:admin',
+      token: 'tok-abcdef1234567890',
+    })
+    await asOrgAdmin.mutation(api.orgInvites.revokeInvite, { inviteId: second.inviteId })
+    const revokedToken = await t.query(api.orgInvites.getByToken, { token: second.token })
+    expect(revokedToken?.status).toBe('revoked')
+  })
 })

@@ -37,6 +37,7 @@
 - Users can work under their personal profile (`orgId` unset) or switch into an active Clerk organization (`orgId` set).
 - Personal projects (`!orgId`) are owned by `ownerId` and can include additional email-invited collaborators.
 - Organization projects (`orgId` set) grant automatic edit access to active members of that Clerk organization (`org:admin` or the creator can manage/delete/configure sharing; `org:member` has editor access), and also support external email collaborators.
+- Organization invitations (`orgInvites` in Convex) support standalone email + shareable `/invite/[token]` link flows without requiring a Clerk custom domain: `POST /api/organizations/invites` records pending invites + in-app `organization_invited` notifications, and `POST /api/organizations/invites/accept` adds the authenticated user directly via Clerk's `createOrganizationMembership` Backend SDK.
 - Only authenticated users can access protected routes.
 - Only authorized editors/owners (not `VIEW_ONLY` public viewers) can mutate project resources.
 - Liveblocks room tokens are issued only after verifying project membership (`READ_ACCESS` vs `FULL_ACCESS`).

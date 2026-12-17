@@ -251,3 +251,10 @@
   .react-flow__edge:focus {
     outline: none;
   }
+
+  /* Hide Clerk's built-in Invite button & Invitations tab (replaced by custom Invite tab) */
+  .cl-membersPageInviteButton,
+  .cl-profilePage__organizationMembers [role='tab']#cl-tab-1,
+  .cl-profilePage__organizationMembers [data-localization-key='organizationProfile.membersPage.start.headerTitle__invitations'] {
+    display: none !important;
+  }

@@ -25,6 +25,7 @@ import type * as model_aiTools from "../model/aiTools.js";
 import type * as model_nimCatalog from "../model/nimCatalog.js";
 import type * as model_projects from "../model/projects.js";
 import type * as notifications from "../notifications.js";
+import type * as orgInvites from "../orgInvites.js";
 import type * as presence from "../presence.js";
 import type * as projects from "../projects.js";
 import type * as specs from "../specs.js";
@@ -55,6 +56,7 @@ declare const fullApi: ApiFromModules<{
   "model/nimCatalog": typeof model_nimCatalog;
   "model/projects": typeof model_projects;
   notifications: typeof notifications;
+  orgInvites: typeof orgInvites;
   presence: typeof presence;
   projects: typeof projects;
   specs: typeof specs;

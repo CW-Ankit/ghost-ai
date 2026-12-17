@@ -251,9 +251,9 @@ export function PropertiesPanel() {
       data-canvas-chrome="true"
       className="absolute left-4 top-4 z-40 w-[228px] max-h-[calc(100vh-170px)] overflow-y-auto no-scrollbar"
     >
-      <div className="flex flex-col gap-3 p-3 bg-[#0d1117]/92 backdrop-blur-xl border border-white/[0.09] rounded-xl shadow-[0_12px_36px_rgba(0,0,0,0.55)]">
+      <div className="flex flex-col gap-3 p-3 bg-[#0d1117]/92 backdrop-blur-xl rounded-xl shadow-[0_12px_36px_rgba(0,0,0,0.55)]">
         {/* Header */}
-        <div className="flex items-center justify-between border-b border-white/[0.06] pb-2">
+        <div className="flex items-center justify-between pb-1">
           <span className="text-[11px] font-semibold text-text-secondary tracking-wide">
             {isMulti
               ? `${selectedNodes.length + selectedEdges.length} selected`

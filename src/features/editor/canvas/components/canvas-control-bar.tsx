@@ -138,7 +138,7 @@ export function CanvasControlBar({
       className="absolute bottom-4 left-4 z-40 flex items-center gap-2"
     >
       {/* Excalidraw-style Zoom Capsule */}
-      <div className="relative flex items-center gap-0.5 p-1 bg-[#0d1117]/92 backdrop-blur-xl border border-white/[0.09] rounded-xl shadow-xl">
+      <div className="relative flex items-center gap-0.5 p-1 bg-[#0d1117]/92 backdrop-blur-xl rounded-xl shadow-xl">
         <EditorButton
           tone="socket"
           size="icon-sm"
@@ -180,7 +180,7 @@ export function CanvasControlBar({
         </EditorButton>
 
         {zoomMenuOpen && (
-          <div className="absolute bottom-full left-0 mb-2 w-44 p-1 bg-[#0e141c]/95 backdrop-blur-2xl border border-white/[0.09] rounded-xl shadow-2xl z-50">
+          <div className="absolute bottom-full left-0 mb-2 w-44 p-1 bg-[#0e141c]/95 backdrop-blur-2xl rounded-xl shadow-2xl z-50">
             {ZOOM_PRESETS.map((level) => (
               <button
                 key={level}
@@ -226,7 +226,7 @@ export function CanvasControlBar({
 
       {/* Undo / Redo Capsule */}
       {!isReadOnly && (
-        <div className="flex items-center gap-0.5 p-1 bg-[#0d1117]/92 backdrop-blur-xl border border-white/[0.09] rounded-xl shadow-xl">
+        <div className="flex items-center gap-0.5 p-1 bg-[#0d1117]/92 backdrop-blur-xl rounded-xl shadow-xl">
           <EditorButton
             tone="socket"
             size="icon-sm"
@@ -251,7 +251,7 @@ export function CanvasControlBar({
       )}
 
       {/* Quick Canvas Toggles & Export Capsule */}
-      <div className="relative flex items-center gap-0.5 p-1 bg-[#0d1117]/92 backdrop-blur-xl border border-white/[0.09] rounded-xl shadow-xl">
+      <div className="relative flex items-center gap-0.5 p-1 bg-[#0d1117]/92 backdrop-blur-xl rounded-xl shadow-xl">
         {!isReadOnly && onAutoLayout && (
           <EditorButton
             tone="socket"
@@ -305,7 +305,7 @@ export function CanvasControlBar({
         </EditorButton>
 
         {exportMenuOpen && (
-          <div className="absolute bottom-full right-0 mb-2 w-48 p-1 bg-[#0e141c]/95 backdrop-blur-2xl border border-white/[0.09] rounded-xl shadow-2xl z-50">
+          <div className="absolute bottom-full right-0 mb-2 w-48 p-1 bg-[#0e141c]/95 backdrop-blur-2xl rounded-xl shadow-2xl z-50">
             <button
               type="button"
               onClick={() => runExport('png')}

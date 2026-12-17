@@ -96,9 +96,7 @@ export function ProjectDialogsComponent({ state }: ProjectDialogsProps) {
       <Dialog open={true} onOpenChange={closeDialog}>
         <DialogContent showCloseButton className="sm:max-w-[540px]">
           <DialogHeader className="flex-row items-center gap-3 pr-8">
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-[linear-gradient(180deg,var(--bg-shell-surface)_0%,var(--bg-shell)_100%)] text-accent-primary ring-1 ring-white/10">
-              <FolderPlus className="h-5 w-5" />
-            </div>
+            <FolderPlus className="h-5 w-5 shrink-0 text-accent-primary" />
             <div>
               <DialogTitle className="text-base font-semibold">New project</DialogTitle>
               <DialogDescription className="text-xs text-text-muted">
@@ -213,9 +211,7 @@ export function ProjectDialogsComponent({ state }: ProjectDialogsProps) {
       <Dialog open={true} onOpenChange={closeDialog}>
         <DialogContent showCloseButton className="sm:max-w-[460px]">
           <DialogHeader className="flex-row items-center gap-3 pr-8">
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-[linear-gradient(180deg,var(--bg-shell-surface)_0%,var(--bg-shell)_100%)] text-accent-primary ring-1 ring-white/10">
-              <Pencil className="h-5 w-5" />
-            </div>
+            <Pencil className="h-5 w-5 shrink-0 text-accent-primary" />
             <div>
               <DialogTitle className="text-base font-semibold">Rename project</DialogTitle>
               <DialogDescription className="text-xs text-text-muted">
@@ -271,9 +267,7 @@ export function ProjectDialogsComponent({ state }: ProjectDialogsProps) {
       <Dialog open={true} onOpenChange={closeDialog}>
         <DialogContent showCloseButton className="sm:max-w-[460px]">
           <DialogHeader className="flex-row items-center gap-3 pr-8">
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-state-error/10 text-state-error ring-1 ring-state-error/25">
-              <Trash2 className="h-5 w-5" />
-            </div>
+            <Trash2 className="h-5 w-5 shrink-0 text-state-error" />
             <div>
               <DialogTitle className="text-base font-semibold">
                 {isAlreadyTrashed ? 'Delete forever?' : 'Move to Trash?'}
@@ -360,9 +354,7 @@ export function ProjectDialogsComponent({ state }: ProjectDialogsProps) {
       <Dialog open={true} onOpenChange={closeDialog}>
         <DialogContent showCloseButton className="sm:max-w-[480px]">
           <DialogHeader className="flex-row items-center gap-3 pr-8">
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-bg-elevated text-accent-primary">
-              <Tag className="h-5 w-5" />
-            </div>
+            <Tag className="h-5 w-5 shrink-0 text-accent-primary" />
             <div className="min-w-0">
               <DialogTitle className="text-base font-semibold">Manage tags</DialogTitle>
               <DialogDescription className="text-xs text-text-muted truncate">
@@ -424,7 +416,7 @@ export function ProjectDialogsComponent({ state }: ProjectDialogsProps) {
             </div>
 
             {suggestions.length > 0 && (
-              <div className="space-y-2 pt-2 border-t border-border-default">
+              <div className="space-y-2 pt-2">
                 <div className="text-[11px] font-medium uppercase tracking-wider text-text-muted">
                   Workspace tags
                 </div>
@@ -493,9 +485,7 @@ export function ProjectDialogsComponent({ state }: ProjectDialogsProps) {
       <Dialog open={true} onOpenChange={closeDialog}>
         <DialogContent showCloseButton className="sm:max-w-[480px]">
           <DialogHeader className="flex-row items-center gap-3 pr-8">
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-bg-elevated text-accent-primary">
-              <Info className="h-5 w-5" />
-            </div>
+            <Info className="h-5 w-5 shrink-0 text-accent-primary" />
             <div className="min-w-0">
               <DialogTitle className="text-base font-semibold truncate">
                 {selectedProject.name}

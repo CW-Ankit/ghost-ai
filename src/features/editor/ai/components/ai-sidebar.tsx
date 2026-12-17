@@ -156,14 +156,14 @@ export function AISidebar({ isOpen, onClose, projectId, isReadOnly = false }: AI
               className="flex-1 flex flex-col overflow-hidden mt-3 p-0 data-active:flex"
             >
               {isReadOnly && (
-                <div className="flex items-center gap-2 p-2.5 mx-1 mb-2 rounded-xl bg-accent-primary-dim/60 border border-accent-primary/40 text-xs text-text-secondary select-none">
+                <div className="flex items-center gap-2 p-2.5 mx-1 mb-2 rounded-xl bg-accent-primary-dim/60 text-xs text-text-secondary select-none">
                   <Eye className="h-4 w-4 text-accent-primary shrink-0" />
                   <span>View only. AI edits are disabled.</span>
                 </div>
               )}
 
               {isSomeoneElseThinking && (
-                <div className="flex items-center gap-2 px-2.5 py-1.5 mx-1 mb-2 rounded-xl bg-accent-ai/10 border border-accent-ai/30 text-xs text-accent-ai-text select-none">
+                <div className="flex items-center gap-2 px-2.5 py-1.5 mx-1 mb-2 rounded-xl bg-accent-ai/10 text-xs text-accent-ai-text select-none">
                   <GhostThinking width={36} theme="dark" className="shrink-0" />
                   <span>{collaboratorThinkingName} is generating...</span>
                 </div>
@@ -412,7 +412,7 @@ export function AISidebar({ isOpen, onClose, projectId, isReadOnly = false }: AI
               className="flex-1 flex flex-col overflow-hidden mt-3 p-0 data-active:flex"
             >
               {isReadOnly && (
-                <div className="flex items-center gap-2 p-2.5 mx-1 mb-2 rounded-xl bg-accent-primary-dim/60 border border-accent-primary/40 text-xs text-text-secondary select-none">
+                <div className="flex items-center gap-2 p-2.5 mx-1 mb-2 rounded-xl bg-accent-primary-dim/60 text-xs text-text-secondary select-none">
                   <Eye className="h-4 w-4 text-accent-primary shrink-0" />
                   <span>View only. Spec generation and editing are disabled.</span>
                 </div>
@@ -434,7 +434,7 @@ export function AISidebar({ isOpen, onClose, projectId, isReadOnly = false }: AI
                   </div>
 
                   {isGeneratingSpec && (
-                    <div className="rounded-2xl bg-bg-elevated border border-accent-primary/35 px-3.5 py-3 flex items-center gap-3">
+                    <div className="rounded-2xl bg-bg-elevated px-3.5 py-3 flex items-center gap-3">
                       <Loader2 className="h-4 w-4 animate-spin text-accent-primary shrink-0" />
                       <div className="min-w-0">
                         <p className="text-xs font-medium text-text-primary">
@@ -448,14 +448,14 @@ export function AISidebar({ isOpen, onClose, projectId, isReadOnly = false }: AI
                   )}
 
                   {isSomeoneElseThinking && !isGeneratingSpec && (
-                    <div className="rounded-2xl bg-accent-ai/10 border border-accent-ai/30 px-3 py-2 flex items-center gap-2 text-xs text-accent-ai-text select-none">
+                    <div className="rounded-2xl bg-accent-ai/10 px-3 py-2 flex items-center gap-2 text-xs text-accent-ai-text select-none">
                       <GhostThinking width={32} theme="dark" className="shrink-0" />
                       <span>{collaboratorThinkingName} is generating...</span>
                     </div>
                   )}
 
                   {!hasCanvasNodes && !isGeneratingSpec && (
-                    <div className="flex items-center gap-2 rounded-xl bg-state-warning/10 border border-state-warning/25 px-3 py-2 text-[11px] text-state-warning">
+                    <div className="flex items-center gap-2 rounded-xl bg-state-warning/10 px-3 py-2 text-[11px] text-state-warning">
                       <AlertTriangle className="h-3.5 w-3.5 flex-shrink-0" />
                       <span>Add at least one node to the canvas to generate a spec.</span>
                     </div>

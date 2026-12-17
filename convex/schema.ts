@@ -130,6 +130,26 @@ export default defineSchema({
     .index('by_recipientUserId_and_createdAt', ['recipientUserId', 'createdAt'])
     .index('by_projectId', ['projectId']),
 
+  orgInvites: defineTable({
+    orgId: v.string(),
+    orgName: v.string(),
+    email: v.string(),
+    role: v.union(v.literal('org:admin'), v.literal('org:member')),
+    token: v.string(),
+    status: v.union(v.literal('pending'), v.literal('accepted'), v.literal('revoked')),
+    invitedByUserId: v.string(),
+    invitedByName: v.optional(v.string()),
+    recipientUserId: v.optional(v.string()),
+    acceptedByUserId: v.optional(v.string()),
+    createdAt: v.number(),
+    expiresAt: v.number(),
+  })
+    .index('by_orgId_and_status', ['orgId', 'status'])
+    .index('by_orgId_and_email', ['orgId', 'email'])
+    .index('by_email_and_status', ['email', 'status'])
+    .index('by_recipientUserId_and_status', ['recipientUserId', 'status'])
+    .index('by_token', ['token']),
+
   templates: defineTable({
     slug: v.string(),
     name: v.string(),

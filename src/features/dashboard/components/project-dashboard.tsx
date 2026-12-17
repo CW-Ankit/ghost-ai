@@ -151,7 +151,7 @@ function ProjectMenuContent({
           <Info className="h-3.5 w-3.5 text-text-muted shrink-0" />
           <span>Details</span>
         </button>
-        <hr className="my-1 border-white/[0.06]" />
+        <div className="my-1" />
         <button
           type="button"
           onClick={(e) => {
@@ -311,7 +311,7 @@ function ProjectMenuContent({
             </button>
           )}
 
-          <hr className="my-1 border-white/[0.06]" />
+          <div className="my-1" />
           <button
             type="button"
             onClick={(e) => {
@@ -393,7 +393,7 @@ function ProjectCard({
       }
       onMouseEnter={isTrash ? undefined : () => router.prefetch(`/editor/${project.roomId}`)}
       className={cn(
-        'relative flex flex-col rounded-2xl p-3.5 transition-colors duration-150 outline-none',
+        'group relative flex flex-col rounded-2xl p-3.5 transition-colors duration-150 outline-none',
         'bg-bg-surface',
         !isTrash &&
           'cursor-pointer hover:bg-bg-elevated focus-visible:ring-2 focus-visible:ring-accent-primary/60'
@@ -420,8 +420,15 @@ function ProjectCard({
           )}
         </div>
 
-        {/* Top-right Always-Visible Actions */}
-        <div className="absolute top-2.5 right-2.5 flex items-center gap-1">
+        {/* Top-right Hover-Revealed Actions */}
+        <div
+          className={cn(
+            'absolute top-2.5 right-2.5 flex items-center gap-1 transition-opacity duration-150',
+            showMenu
+              ? 'opacity-100 pointer-events-auto'
+              : 'opacity-0 pointer-events-none group-hover:opacity-100 group-hover:pointer-events-auto focus-within:opacity-100 focus-within:pointer-events-auto [@media(hover:none)]:opacity-100 [@media(hover:none)]:pointer-events-auto'
+          )}
+        >
           {collectionView === 'active' && (
             <EditorButton
               tone={project.isPinned ? 'primarySoft' : 'socket'}
@@ -570,8 +577,6 @@ interface ProjectListViewProps {
   selectedProjects: string[]
   setSelectedProjects: React.Dispatch<React.SetStateAction<string[]>>
   canManageRows: boolean
-  activeTag: string | null
-  onSelectTag: (tag: string) => void
   onOpen: (roomId: string) => void
   onTogglePin: (id: string) => void
   onShare: (project: ProjectWithMeta) => void
@@ -590,8 +595,6 @@ function ProjectListView({
   selectedProjects,
   setSelectedProjects,
   canManageRows,
-  activeTag,
-  onSelectTag,
   onOpen,
   onTogglePin,
   onShare,
@@ -614,31 +617,38 @@ function ProjectListView({
     allManageableIds.length > 0 && allManageableIds.every((id) => selectedProjects.includes(id))
 
   return (
-    <div className="rounded-2xl bg-bg-surface overflow-hidden">
-      <div className="grid grid-cols-12 items-center gap-2 px-4 sm:px-5 py-2.5 bg-bg-elevated/80 border-b border-white/[0.05] text-[10px] font-semibold text-text-muted uppercase tracking-[0.12em]">
-        <div className="col-span-1 flex items-center">
+    <div className="space-y-1">
+      <div className="grid grid-cols-12 items-center gap-3 px-3 py-2 text-[11px] font-medium text-text-muted">
+        <div className="col-span-6 sm:col-span-6 flex items-center gap-3">
           {allManageableIds.length > 0 && (
-            <Checkbox
-              checked={allSelected}
-              aria-label="Select all projects"
-              onCheckedChange={(checked) => {
-                setSelectedProjects(checked ? allManageableIds : [])
-              }}
-            />
+            <div
+              className={cn(
+                'flex items-center transition-opacity',
+                allSelected || selectedProjects.length > 0
+                  ? 'opacity-100'
+                  : 'opacity-40 hover:opacity-100 focus-within:opacity-100'
+              )}
+            >
+              <Checkbox
+                checked={allSelected}
+                aria-label="Select all projects"
+                onCheckedChange={(checked) => {
+                  setSelectedProjects(checked ? allManageableIds : [])
+                }}
+              />
+            </div>
           )}
+          <span>Blueprint</span>
         </div>
-        <div className="col-span-6 sm:col-span-4">Blueprint</div>
-        <div className="hidden md:block md:col-span-2">{isTrash ? 'Expires' : 'Tags'}</div>
-        <div className="hidden sm:block sm:col-span-2">Status</div>
-        <div className="col-span-3 sm:col-span-3 md:col-span-2 text-right">Edited</div>
-        <div className="col-span-2 sm:col-span-2 md:col-span-1 text-right">Actions</div>
+        <div className="hidden sm:block sm:col-span-2">{isTrash ? 'Expires' : 'Status'}</div>
+        <div className="col-span-4 sm:col-span-2 text-right">Edited</div>
+        <div className="col-span-2 sm:col-span-2 text-right">Actions</div>
       </div>
 
-      <div>
+      <div className="space-y-0.5">
         {projects.map((project) => {
           const isRowManageable = canManageRows && (project.canManage ?? true)
           const checked = selectedProjects.includes(project._id)
-          const tags = project.tags ?? []
 
           return (
             <div
@@ -647,32 +657,45 @@ function ProjectListView({
                 if (!isTrash) onOpen(project.roomId)
               }}
               className={cn(
-                'grid grid-cols-12 items-center gap-2 px-4 sm:px-5 py-3 border-b border-border-default/70 last:border-b-0 transition-colors',
-                !isTrash && 'hover:bg-bg-elevated/70 cursor-pointer'
+                'group grid grid-cols-12 items-center gap-3 rounded-xl px-3 py-2.5 transition-colors',
+                checked && 'bg-white/[0.04]',
+                !isTrash && 'hover:bg-white/[0.04] cursor-pointer'
               )}
             >
-              <div className="col-span-1 flex items-center" onClick={(e) => e.stopPropagation()}>
-                {isRowManageable ? (
-                  <Checkbox
-                    checked={checked}
-                    aria-label={`Select ${project.name}`}
-                    onCheckedChange={(next) => {
-                      if (next) {
-                        setSelectedProjects((prev) => [...prev, project._id])
-                      } else {
-                        setSelectedProjects((prev) => prev.filter((id) => id !== project._id))
-                      }
-                    }}
-                  />
-                ) : null}
-              </div>
+              <div className="col-span-6 sm:col-span-6 flex items-center gap-3 min-w-0 pr-2">
+                {allManageableIds.length > 0 && (
+                  <div
+                    className={cn(
+                      'flex items-center shrink-0 transition-opacity',
+                      checked || selectedProjects.length > 0
+                        ? 'opacity-100'
+                        : 'opacity-0 group-hover:opacity-100 focus-within:opacity-100'
+                    )}
+                    onClick={(e) => e.stopPropagation()}
+                  >
+                    {isRowManageable ? (
+                      <Checkbox
+                        checked={checked}
+                        aria-label={`Select ${project.name}`}
+                        onCheckedChange={(next) => {
+                          if (next) {
+                            setSelectedProjects((prev) => [...prev, project._id])
+                          } else {
+                            setSelectedProjects((prev) => prev.filter((id) => id !== project._id))
+                          }
+                        }}
+                      />
+                    ) : (
+                      <span className="h-4 w-4" />
+                    )}
+                  </div>
+                )}
 
-              <div className="col-span-6 sm:col-span-4 flex items-center gap-3 min-w-0 pr-2">
                 <div className="h-9 w-9 shrink-0 rounded-lg overflow-hidden">
                   <CanvasPreview snapshot={project.canvasSnapshot} compact />
                 </div>
-                <div className="min-w-0">
-                  <div className="flex items-center gap-1.5">
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center gap-2">
                     <span className="text-xs sm:text-sm font-medium text-text-primary truncate">
                       {project.name}
                     </span>
@@ -686,102 +709,57 @@ function ProjectListView({
                 </div>
               </div>
 
-              <div
-                className="hidden md:flex md:col-span-2 items-center gap-1 flex-wrap"
-                onClick={(e) => e.stopPropagation()}
-              >
+              <div className="hidden sm:block sm:col-span-2">
                 {isTrash ? (
                   <span className="text-xs text-state-error font-medium">
                     {formatTrashCountdown(project.trashExpiresAt)}
-                  </span>
-                ) : tags.length > 0 ? (
-                  <>
-                    {tags.slice(0, 2).map((tag) => (
-                      <button
-                        key={tag}
-                        type="button"
-                        onClick={() => onSelectTag(tag)}
-                        className={cn(
-                          'rounded-md px-1.5 py-0.5 text-[10px] cursor-pointer transition-colors',
-                          activeTag?.toLowerCase() === tag.toLowerCase()
-                            ? 'bg-accent-primary-dim text-accent-primary font-medium'
-                            : 'bg-bg-elevated text-text-secondary hover:bg-bg-subtle hover:text-text-primary'
-                        )}
-                      >
-                        #{tag}
-                      </button>
-                    ))}
-                    {tags.length > 2 && (
-                      <span className="text-[10px] text-text-muted">+{tags.length - 2}</span>
-                    )}
-                  </>
-                ) : isRowManageable ? (
-                  <button
-                    type="button"
-                    onClick={() => onEditTags(project)}
-                    className="text-[11px] text-text-faint hover:text-text-secondary cursor-pointer"
-                  >
-                    + Add tag
-                  </button>
-                ) : (
-                  <span className="text-xs text-text-faint">—</span>
-                )}
-              </div>
-
-              <div className="hidden sm:block sm:col-span-2">
-                {isTrash ? (
-                  <span className="inline-flex items-center rounded-md px-2 py-0.5 text-[10px] font-medium uppercase tracking-wider bg-state-error/12 text-state-error">
-                    Trashed
                   </span>
                 ) : (
                   <StatusBadge status={project.status} />
                 )}
               </div>
 
-              <div className="col-span-3 sm:col-span-3 md:col-span-2 text-right text-xs text-text-muted">
+              <div className="col-span-4 sm:col-span-2 text-right text-xs text-text-muted">
                 {formatRelativeTime(project.updatedAt)}
               </div>
 
               <div
-                className="col-span-2 sm:col-span-2 md:col-span-1 flex items-center justify-end gap-1"
+                className="col-span-2 sm:col-span-2 flex items-center justify-end gap-1"
                 onClick={(e) => e.stopPropagation()}
               >
                 {collectionView === 'active' && (
-                  <EditorButton
-                    tone={project.isPinned ? 'primarySoft' : 'ghost3d'}
-                    size="icon-sm"
+                  <button
+                    type="button"
                     aria-label={project.isPinned ? `Unpin ${project.name}` : `Pin ${project.name}`}
                     title={project.isPinned ? 'Unpin' : 'Pin to top'}
-                    className="h-7 w-7"
+                    className={cn(
+                      'inline-flex h-7 w-7 items-center justify-center rounded-lg transition-all cursor-pointer hover:bg-white/[0.06]',
+                      project.isPinned
+                        ? 'opacity-100 text-accent-primary'
+                        : 'opacity-0 group-hover:opacity-100 focus-visible:opacity-100 text-text-muted hover:text-text-primary'
+                    )}
                     onClick={() => onTogglePin(project._id)}
                   >
-                    <Pin
-                      className={cn(
-                        'h-3.5 w-3.5',
-                        project.isPinned ? 'text-accent-primary' : 'text-text-muted'
-                      )}
-                    />
-                  </EditorButton>
+                    <Pin className="h-3.5 w-3.5" />
+                  </button>
                 )}
 
                 {isTrash && (
-                  <EditorButton
-                    tone="ghost3d"
-                    size="icon-sm"
+                  <button
+                    type="button"
                     aria-label={`Restore ${project.name}`}
                     title="Restore"
-                    className="h-7 w-7 text-accent-primary"
+                    className="inline-flex h-7 w-7 items-center justify-center rounded-lg text-accent-primary transition-colors hover:bg-white/[0.06] cursor-pointer"
                     onClick={() => onRestoreTrash(project._id)}
                   >
                     <RotateCcw className="h-3.5 w-3.5" />
-                  </EditorButton>
+                  </button>
                 )}
 
-                <EditorButton
-                  tone="ghost3d"
-                  size="icon-sm"
+                <button
+                  type="button"
                   aria-label={`Project options for ${project.name}`}
-                  className="h-7 w-7 text-text-muted hover:text-text-primary"
+                  className="inline-flex h-7 w-7 items-center justify-center rounded-lg text-text-muted transition-colors hover:bg-white/[0.06] hover:text-text-primary cursor-pointer"
                   onClick={(e) => {
                     e.stopPropagation()
                     if (menuProject?._id === project._id) {
@@ -793,7 +771,7 @@ function ProjectListView({
                   }}
                 >
                   <MoreVertical className="h-3.5 w-3.5" />
-                </EditorButton>
+                </button>
               </div>
             </div>
           )
@@ -1112,7 +1090,7 @@ export function ProjectDashboard({
 
                 <Select.Portal>
                   <Select.Positioner sideOffset={8} align="end" className="z-[70]">
-                    <Select.Popup className="min-w-[168px] rounded-2xl bg-bg-elevated/95 backdrop-blur-2xl border border-border-default p-1.5 shadow-[0_24px_64px_-12px_rgba(0,0,0,0.88)] outline-none transition-[opacity,transform] duration-150 data-[starting-style]:opacity-0 data-[starting-style]:-translate-y-1 data-[ending-style]:opacity-0 data-[ending-style]:-translate-y-1">
+                    <Select.Popup className="min-w-[168px] rounded-2xl bg-bg-elevated/95 backdrop-blur-2xl p-1.5 shadow-[0_24px_64px_-12px_rgba(0,0,0,0.88)] outline-none transition-[opacity,transform] duration-150 data-[starting-style]:opacity-0 data-[starting-style]:-translate-y-1 data-[ending-style]:opacity-0 data-[ending-style]:-translate-y-1">
                       <Select.List className="flex flex-col gap-0.5">
                         {SORT_ITEMS.map((item) => (
                           <Select.Item
@@ -1210,7 +1188,7 @@ export function ProjectDashboard({
 
           {/* Bulk Action Bar */}
           {selectedProjects.length > 0 && (
-            <div className="p-3.5 bg-bg-elevated border border-accent-primary/30 rounded-2xl flex flex-wrap items-center justify-between gap-3">
+            <div className="p-3.5 bg-bg-elevated rounded-2xl flex flex-wrap items-center justify-between gap-3">
               <span className="text-xs sm:text-sm font-medium text-accent-primary">
                 {selectedProjects.length} selected
               </span>
@@ -1336,8 +1314,6 @@ export function ProjectDashboard({
                   selectedProjects={selectedProjects}
                   setSelectedProjects={setSelectedProjects}
                   canManageRows={canManageCurrentView}
-                  activeTag={activeTag}
-                  onSelectTag={toggleTagFilter}
                   onOpen={handleProjectClick}
                   onTogglePin={(id) => actions.handleTogglePin(id)}
                   onShare={(p) => actions.openShareDialog(p)}

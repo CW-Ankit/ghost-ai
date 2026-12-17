@@ -287,7 +287,7 @@ export function ProjectSidebar({
         </div>
 
         {/* Workspace Views: Active, Archive, Trash */}
-        <div className="pt-2 border-t border-white/[0.06] space-y-1 shrink-0">
+        <div className="pt-2 space-y-1 shrink-0">
           <button
             type="button"
             onClick={() => navigateCollection('active')}
@@ -380,7 +380,7 @@ export function ProjectSidebar({
         aria-hidden={!isMobileOpen}
         inert={!isMobileOpen ? true : undefined}
         className={cn(
-          'fixed inset-y-0 left-0 z-50 w-[276px] p-3 bg-[linear-gradient(180deg,var(--bg-shell)_0%,var(--bg-shell-deep)_100%)] border-r border-border-shell shadow-2xl transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none lg:hidden',
+          'fixed inset-y-0 left-0 z-50 w-[276px] p-3 bg-[linear-gradient(180deg,var(--bg-shell)_0%,var(--bg-shell-deep)_100%)] shadow-2xl transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none lg:hidden',
           isMobileOpen ? 'translate-x-0' : '-translate-x-full'
         )}
       >
@@ -500,7 +500,7 @@ export function ProjectSidebar({
                   <Archive className="h-3.5 w-3.5 text-text-muted shrink-0" />
                   <span>Archive</span>
                 </button>
-                <hr className="my-1 border-white/[0.06]" />
+                <div className="my-1" />
                 <button
                   type="button"
                   onClick={() => {

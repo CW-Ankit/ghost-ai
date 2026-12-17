@@ -16,6 +16,7 @@ import {
 import { AnchoredPopup } from '@/components/ui/anchored-popup'
 import { cn } from '@/lib/utils'
 import { GhostAvatar } from './clerk-shared'
+import { GhostOrganizationDialog } from './org-profile-dialog'
 import { GhostWorkspaceSettingsDialog } from './settings-dialog'
 
 interface GhostUserButtonProps {
@@ -30,7 +31,6 @@ interface MenuActionRowProps {
   hint?: string
   onClick: () => void
   iconClassName?: string
-  iconWrapClassName?: string
 }
 
 function MenuActionRow({
@@ -39,23 +39,15 @@ function MenuActionRow({
   hint,
   onClick,
   iconClassName,
-  iconWrapClassName,
 }: MenuActionRowProps) {
   return (
     <button
       type="button"
       role="menuitem"
       onClick={onClick}
-      className="group flex w-full items-center gap-2.5 rounded-xl px-2 py-2 text-left transition-colors hover:bg-white/[0.06] focus-visible:bg-white/[0.06] focus-visible:outline-none cursor-pointer"
+      className="group flex w-full items-center gap-2.5 rounded-xl px-2.5 py-2 text-left transition-colors hover:bg-white/[0.06] focus-visible:bg-white/[0.06] focus-visible:outline-none cursor-pointer"
     >
-      <div
-        className={cn(
-          'flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-white/[0.05] transition-colors',
-          iconWrapClassName
-        )}
-      >
-        <Icon className={cn('h-3.5 w-3.5 text-text-secondary', iconClassName)} />
-      </div>
+      <Icon className={cn('h-4 w-4 shrink-0 text-text-secondary', iconClassName)} />
       <div className="min-w-0 flex-1">
         <div className="truncate text-xs font-medium text-text-primary">{label}</div>
         {hint && <div className="truncate text-[11px] text-text-muted">{hint}</div>}
@@ -75,6 +67,7 @@ export function GhostUserButton({ variant = 'header', className }: GhostUserButt
 
   const [open, setOpen] = useState(false)
   const [workspaceOpen, setWorkspaceOpen] = useState(false)
+  const [orgOpen, setOrgOpen] = useState(false)
   const [signingOut, setSigningOut] = useState(false)
 
   const triggerRef = useRef<HTMLButtonElement>(null)
@@ -125,7 +118,7 @@ export function GhostUserButton({ variant = 'header', className }: GhostUserButt
 
   const openOrganizationSettings = () => {
     setOpen(false)
-    clerk.openOrganizationProfile()
+    setOrgOpen(true)
   }
 
   const handleSignOut = async () => {
@@ -245,7 +238,6 @@ export function GhostUserButton({ variant = 'header', className }: GhostUserButt
               label="Settings"
               hint="Canvas, AI & exports"
               iconClassName="text-accent-primary"
-              iconWrapClassName="bg-accent-primary-dim"
               onClick={openWorkspaceSettings}
             />
             <MenuActionRow
@@ -263,9 +255,8 @@ export function GhostUserButton({ variant = 'header', className }: GhostUserButt
             )}
           </div>
 
-          <div className="my-1 h-px bg-white/[0.06]" />
-
-          {/* Sign Out */}
+          <div className="pt-1">
+            {/* Sign Out */}
           <button
             type="button"
             role="menuitem"
@@ -280,6 +271,7 @@ export function GhostUserButton({ variant = 'header', className }: GhostUserButt
             )}
             <span>{signingOut ? 'Signing out...' : 'Sign out'}</span>
           </button>
+          </div>
         </div>
       </AnchoredPopup>
 
@@ -287,6 +279,7 @@ export function GhostUserButton({ variant = 'header', className }: GhostUserButt
         open={workspaceOpen}
         onOpenChange={setWorkspaceOpen}
       />
+      <GhostOrganizationDialog open={orgOpen} onOpenChange={setOrgOpen} />
     </div>
   )
 }

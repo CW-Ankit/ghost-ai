@@ -460,8 +460,8 @@ function TemplateThumbnail({ template }: { template: CanvasTemplate }) {
       className={cn(
         'relative w-full h-44 rounded-xl overflow-hidden flex items-center justify-center p-2.5',
         'bg-[linear-gradient(180deg,var(--bg-shell-deep)_0%,var(--bg-shell)_100%)]',
-        'border border-white/[0.08] group-hover:border-accent-primary/30 transition-all duration-300',
-        'shadow-[inset_0_16px_32px_-16px_rgba(0,0,0,0.95),inset_0_1px_0_rgba(255,255,255,0.06),0_10px_24px_-16px_rgba(0,0,0,0.9)]'
+        'transition-all duration-300',
+        'shadow-[inset_0_16px_32px_-16px_rgba(0,0,0,0.95),0_10px_24px_-16px_rgba(0,0,0,0.9)]'
       )}
     >
       {/* Dot-matrix studio floor */}
@@ -548,8 +548,8 @@ function InteractiveTemplatePreview({ template }: { template: CanvasTemplate }) 
         onWheel={handleWheel}
         className={cn(
           'relative flex-1 min-h-0 rounded-2xl overflow-hidden select-none',
-          'bg-[linear-gradient(180deg,var(--bg-shell-deep)_0%,var(--bg-shell)_100%)] border border-white/[0.08]',
-          'shadow-[inset_0_20px_44px_-18px_rgba(0,0,0,0.95),inset_0_1px_0_rgba(255,255,255,0.06)]',
+          'bg-[linear-gradient(180deg,var(--bg-shell-deep)_0%,var(--bg-shell)_100%)]',
+          'shadow-[inset_0_20px_44px_-18px_rgba(0,0,0,0.95)]',
           isDragging ? 'cursor-grabbing' : 'cursor-grab'
         )}
       >
@@ -583,7 +583,7 @@ function InteractiveTemplatePreview({ template }: { template: CanvasTemplate }) 
         {/* Floating Zoom / Fit Controls */}
         <div
           onPointerDown={(e) => e.stopPropagation()}
-          className="absolute bottom-3 left-3 z-20 flex items-center gap-1 p-1 rounded-xl bg-shell/90 backdrop-blur-xl border border-white/[0.08] shadow-[0_12px_28px_-8px_rgba(0,0,0,0.9)]"
+          className="absolute bottom-3 left-3 z-20 flex items-center gap-1 p-1 rounded-xl bg-shell/90 backdrop-blur-xl shadow-[0_12px_28px_-8px_rgba(0,0,0,0.9)]"
         >
           <EditorButton
             tone="ghost3d"
@@ -615,7 +615,7 @@ function InteractiveTemplatePreview({ template }: { template: CanvasTemplate }) 
           </EditorButton>
         </div>
 
-        <div className="pointer-events-none absolute bottom-3 right-3 z-20 px-2.5 py-1 rounded-lg bg-black/45 border border-white/[0.06] text-[10px] font-mono text-text-muted">
+        <div className="pointer-events-none absolute bottom-3 right-3 z-20 px-2.5 py-1 rounded-lg bg-black/45 text-[10px] font-mono text-text-muted">
           Drag to pan · Scroll to zoom
         </div>
       </div>
@@ -631,7 +631,7 @@ function InteractiveTemplatePreview({ template }: { template: CanvasTemplate }) 
               {template.tags.map((tag) => (
                 <span
                   key={tag}
-                  className="text-[10px] font-mono px-1.5 py-0.5 rounded-md bg-white/[0.04] text-text-muted border border-white/[0.06]"
+                  className="text-[10px] font-mono px-1.5 py-0.5 rounded-md bg-white/[0.04] text-text-muted"
                 >
                   #{tag}
                 </span>
@@ -792,7 +792,7 @@ export function StarterTemplatesModal({
         >
           {previewTemplate ? (
             <>
-              <DialogHeader className="pb-4 border-b border-white/[0.06] pr-10">
+              <DialogHeader className="pb-2 pr-10">
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <div className="flex items-center gap-3 min-w-0">
                     <EditorButton
@@ -835,13 +835,11 @@ export function StarterTemplatesModal({
           ) : (
             <>
               {/* Header with Heading on Left & Expandable Main-Nav Search Bar on Right */}
-              <DialogHeader className="pb-4 border-b border-white/[0.06] pr-10">
+              <DialogHeader className="pb-2 pr-10">
                 <div className="relative flex items-center justify-between gap-3 min-h-[40px]">
                   {!searchExpanded && (
-                    <div className="flex items-center gap-3 min-w-0">
-                      <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-[linear-gradient(180deg,var(--bg-shell-surface)_0%,var(--bg-shell)_100%)] text-accent-primary ring-1 ring-white/10">
-                        <LayoutTemplate className="h-5 w-5" />
-                      </div>
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <LayoutTemplate className="h-5 w-5 shrink-0 text-accent-primary" />
                       <DialogTitle className="text-lg font-semibold truncate">
                         Starter Blueprints
                       </DialogTitle>
@@ -1015,7 +1013,7 @@ export function StarterTemplatesModal({
                             )}
                           </div>
 
-                          <div className="mt-3 pt-3 border-t border-white/[0.06] flex items-center justify-between gap-2">
+                          <div className="mt-3 pt-2 flex items-center justify-between gap-2">
                             <EditorButton
                               tone="socket"
                               size="sm"
@@ -1060,9 +1058,7 @@ export function StarterTemplatesModal({
       <Dialog open={Boolean(activePending)} onOpenChange={(isOpen) => !isOpen && dismissPending()}>
         <DialogContent showCloseButton className="sm:max-w-[440px]">
           <DialogHeader className="flex-row items-center gap-3 pr-8">
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-state-warning/10 text-state-warning ring-1 ring-state-warning/20">
-              <AlertTriangle className="h-5 w-5" />
-            </div>
+            <AlertTriangle className="h-5 w-5 shrink-0 text-state-warning" />
             <div>
               <DialogTitle className="text-base font-semibold">
                 Replace canvas?

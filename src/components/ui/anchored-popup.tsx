@@ -5,7 +5,7 @@ import { createPortal } from 'react-dom'
 import { cn } from '@/lib/utils'
 
 export const GHOST_POPUP_SURFACE_CLASS =
-  'rounded-2xl bg-[#0e141c]/95 backdrop-blur-2xl border border-white/[0.08] shadow-[0_24px_64px_-12px_rgba(0,0,0,0.88),inset_0_1px_0_rgba(255,255,255,0.06)] text-text-primary'
+  'rounded-2xl bg-[#0e141c]/95 backdrop-blur-2xl shadow-[0_24px_64px_-12px_rgba(0,0,0,0.88),inset_0_1px_0_rgba(255,255,255,0.06)] text-text-primary'
 
 interface AnchoredPopupProps {
   open: boolean

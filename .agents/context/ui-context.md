@@ -107,10 +107,11 @@ Never add pill-shaped options, status badges, or tag chips (`rounded-full` badge
 ## Layout Patterns
 
 - Editor workspace: full-viewport layout — floating sidebar overlay on the left, center canvas, slide-over AI sidebar on the right.
-- Sidebars: floating overlay with dark semi-transparent background and subtle border.
-- Modals and dialogs: centered overlay, `rounded-3xl`, dark background with backdrop blur.
-- Navbar: top bar with dark background and bottom border.
+- Sidebars: floating overlay with dark semi-transparent background (borderless, separated by surface tone and shadow depth).
+- Modals, popups, and dialogs: centered overlay (`rounded-3xl` for modals, `rounded-2xl` for popups), dark background with backdrop blur and shadow depth (no outer borders/outlines).
+- List rows & menus: borderless flat rows whose background reveals on hover; menu/dialog headers use standalone Lucide stroke icons without boxed icon backgrounds.
+- Navbar: top bar with dark background.
 
 ## Icons
 
-Lucide React. Stroke-based icons only — no filled variants. Icon sizes: `h-4 w-4` for inline, `h-5 w-5` for buttons, `h-8 w-8` for feature icons in empty states.
+Lucide React. Stroke-based icons only — no filled variants and no square/rounded icon wrapper boxes in menus or dialog headers. Icon sizes: `h-4 w-4` for inline/menu actions, `h-5 w-5` for buttons/dialog headers, `h-8 w-8` for feature icons in empty states.

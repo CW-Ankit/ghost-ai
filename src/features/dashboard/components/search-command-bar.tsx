@@ -442,7 +442,7 @@ export function SearchCommandBar({
             id={listboxId}
             role="listbox"
             aria-label="Search suggestions and results"
-            className="absolute left-1/2 -translate-x-1/2 w-[max(100%,min(92vw,600px))] max-w-[calc(100vw-1.5rem)] top-[calc(100%+8px)] rounded-2xl bg-shell/95 backdrop-blur-2xl border border-white/[0.08] shadow-[0_28px_70px_-12px_rgba(0,0,0,0.92),inset_0_1px_0_rgba(255,255,255,0.06)] overflow-hidden max-h-[min(74vh,640px)] flex flex-col animate-in fade-in slide-in-from-top-1 duration-150"
+            className="absolute left-1/2 -translate-x-1/2 w-[max(100%,min(92vw,600px))] max-w-[calc(100vw-1.5rem)] top-[calc(100%+8px)] rounded-2xl bg-shell/95 backdrop-blur-2xl shadow-[0_28px_70px_-12px_rgba(0,0,0,0.92)] overflow-hidden max-h-[min(74vh,640px)] flex flex-col animate-in fade-in slide-in-from-top-1 duration-150"
           >
             <GhostScrollArea
               orientation="vertical"

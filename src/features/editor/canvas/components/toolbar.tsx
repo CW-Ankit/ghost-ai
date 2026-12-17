@@ -82,7 +82,7 @@ function ToolButton({
       </span>
       {showTooltip && (
         <div className="pointer-events-none absolute top-full mt-2 left-1/2 -translate-x-1/2 opacity-0 group-hover:opacity-100 transition-opacity z-50">
-          <div className="flex items-center gap-1.5 px-2 py-1 bg-[#0b1016]/95 backdrop-blur-xl border border-white/[0.1] rounded-md shadow-xl whitespace-nowrap">
+          <div className="flex items-center gap-1.5 px-2 py-1 bg-[#0b1016]/95 backdrop-blur-xl rounded-md shadow-xl whitespace-nowrap">
             <span className="text-[11px] text-text-primary">{label}</span>
             <kbd className="text-[10px] text-text-muted font-mono bg-white/[0.06] px-1 rounded">
               {hotkey}
@@ -133,7 +133,7 @@ export function CanvasToolbar() {
       className="absolute top-3.5 left-1/2 -translate-x-1/2 z-40 max-w-[calc(100%-2rem)]"
     >
       <div className={cn(
-        'flex items-center gap-0.5 bg-[#0d1117]/92 backdrop-blur-xl border border-white/[0.09] rounded-xl shadow-[0_8px_32px_rgba(0,0,0,0.55)] overflow-x-auto no-scrollbar',
+        'flex items-center gap-0.5 bg-[#0d1117]/92 backdrop-blur-xl rounded-xl shadow-[0_8px_32px_rgba(0,0,0,0.55)] overflow-x-auto no-scrollbar',
         compact ? 'px-1 py-0.5' : 'px-1.5 py-1'
       )}>
         {/* Lock active tool toggle */}

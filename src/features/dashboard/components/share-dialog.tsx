@@ -196,15 +196,11 @@ export function ShareDialog({
           <div className="p-3.5 rounded-2xl bg-white/[0.03] space-y-2.5">
             <div className="flex items-center justify-between gap-3">
               <div className="flex items-center gap-2.5 min-w-0">
-                <div
-                  className={`p-2 rounded-xl flex items-center justify-center transition-colors shrink-0 ${
-                    isPublic
-                      ? 'bg-accent-primary-dim text-accent-primary'
-                      : 'bg-white/[0.05] text-text-muted'
-                  }`}
-                >
-                  {isPublic ? <Globe className="h-4 w-4" /> : <Lock className="h-4 w-4" />}
-                </div>
+                {isPublic ? (
+                  <Globe className="h-4 w-4 shrink-0 text-accent-primary" />
+                ) : (
+                  <Lock className="h-4 w-4 shrink-0 text-text-muted" />
+                )}
                 <div className="min-w-0">
                   <div className="flex items-center gap-2">
                     <h4 className="text-xs font-semibold text-text-primary">Public Link Sharing</h4>
@@ -237,7 +233,7 @@ export function ShareDialog({
             </div>
 
             {!isOwner && (
-              <p className="text-[10px] text-text-faint italic pt-1 border-t border-white/[0.06]">
+              <p className="text-[10px] text-text-faint italic pt-1">
                 Only the owner or an organization admin can change link access.
               </p>
             )}
@@ -346,7 +342,7 @@ export function ShareDialog({
           )}
 
           {/* Copy Link Section */}
-          <div className="pt-2 border-t border-white/[0.06]">
+          <div className="pt-1">
             <EditorButton
               tone="socket"
               size="md"

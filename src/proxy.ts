@@ -6,6 +6,7 @@ const PUBLIC_ROUTE_PATTERNS = [
   /^\/$/,
   /^\/sign-in(?:\/.*)?$/,
   /^\/sign-up(?:\/.*)?$/,
+  /^\/invite(?:\/.*)?$/,
   /^\/api\/health(?:\/.*)?$/,
   /^\/api\/specs\/upload(?:\/.*)?$/,
   /^\/api\/specs\/.+$/,

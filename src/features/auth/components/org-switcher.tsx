@@ -2,30 +2,35 @@
 
 import React, { useId, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { useClerk, useOrganization, useOrganizationList, useUser } from '@clerk/nextjs'
-import { Check, ChevronsUpDown, Loader2, Plus, Settings } from 'lucide-react'
+import { useOrganization, useOrganizationList, useUser } from '@clerk/nextjs'
+import { useQuery } from 'convex/react'
+import { Check, ChevronsUpDown, Loader2, Plus, Settings, UserPlus } from 'lucide-react'
+import { api } from '@/convex/_generated/api'
 import { cn } from '@/lib/utils'
 import { AnchoredPopup } from '@/components/ui/anchored-popup'
 import { GhostScrollArea } from '@/components/ui/ghost-scroll-area'
 import { extractClerkError, formatOrgRole, GhostAvatar } from './clerk-shared'
 import { EditorButton } from '@/components/ui/editor-button'
 import { GhostCreateOrgDialog } from './org-dialogs'
+import { GhostOrganizationDialog, type OrganizationDialogTab } from './org-profile-dialog'
 import { toast } from 'sonner'
 
 export function GhostOrgSwitcher({ className }: { className?: string }) {
   const router = useRouter()
-  const clerk = useClerk()
   const { user } = useUser()
   const { organization, membership } = useOrganization()
   const { isLoaded, setActive, userMemberships, userInvitations } = useOrganizationList({
     userMemberships: { infinite: true },
     userInvitations: { infinite: true },
   })
+  const convexInvites = useQuery(api.orgInvites.listMinePending)
 
   const [open, setOpen] = useState(false)
   const [switchingId, setSwitchingId] = useState<string | null>(null)
   const [acceptingInviteId, setAcceptingInviteId] = useState<string | null>(null)
   const [createOpen, setCreateOpen] = useState(false)
+  const [orgOpen, setOrgOpen] = useState(false)
+  const [orgTab, setOrgTab] = useState<OrganizationDialogTab>('default')
 
   const triggerRef = useRef<HTMLButtonElement>(null)
   const panelId = useId()
@@ -39,7 +44,14 @@ export function GhostOrgSwitcher({ className }: { className?: string }) {
   const activeName = organization ? organization.name : personalLabel
   const activeSubtitle = organization ? formatOrgRole(membership?.role) : 'Personal workspace'
   const orgMemberships = userMemberships.data || []
-  const pendingInvites = (userInvitations.data || []).filter((inv) => inv.status === 'pending')
+  const clerkPendingInvites = (userInvitations.data || []).filter((inv) => inv.status === 'pending')
+  const convexPendingInvites = (convexInvites || []).filter(
+    (inv) =>
+      !clerkPendingInvites.some((c) => c.publicOrganizationData?.id === inv.orgId) &&
+      !orgMemberships.some((m) => m.organization.id === inv.orgId)
+  )
+  const hasAnyPendingInvites = clerkPendingInvites.length > 0 || convexPendingInvites.length > 0
+  const isOrgAdmin = membership?.role === 'org:admin'
 
   const handleSelectWorkspace = async (orgId: string | null) => {
     if (!setActive) return
@@ -57,21 +69,54 @@ export function GhostOrgSwitcher({ className }: { className?: string }) {
   }
 
   const handleAcceptInvite = async (inviteId: string) => {
-    const target = pendingInvites.find((inv) => inv.id === inviteId)
-    if (!target) return
+    const clerkTarget = clerkPendingInvites.find((inv) => inv.id === inviteId)
+    if (clerkTarget) {
+      setAcceptingInviteId(inviteId)
+      try {
+        await clerkTarget.accept()
+        await userMemberships.revalidate?.()
+        await userInvitations.revalidate?.()
+        if (setActive && clerkTarget.publicOrganizationData?.id) {
+          await setActive({ organization: clerkTarget.publicOrganizationData.id })
+        }
+        toast.success(`Joined ${clerkTarget.publicOrganizationData?.name || 'workspace'}`)
+        setOpen(false)
+        router.push('/editor')
+      } catch (err) {
+        toast.error(extractClerkError(err, 'Could not accept invitation'))
+      } finally {
+        setAcceptingInviteId(null)
+      }
+      return
+    }
+
+    const convexTarget = convexPendingInvites.find((inv) => inv._id === inviteId)
+    if (!convexTarget) return
     setAcceptingInviteId(inviteId)
     try {
-      await target.accept()
-      await userMemberships.revalidate?.()
-      await userInvitations.revalidate?.()
-      if (setActive && target.publicOrganizationData?.id) {
-        await setActive({ organization: target.publicOrganizationData.id })
+      const res = await fetch('/api/organizations/invites/accept', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ inviteId: convexTarget._id }),
+      })
+      const data = (await res.json().catch(() => ({}))) as {
+        error?: string
+        orgId?: string
+        orgName?: string
       }
-      toast.success(`Joined ${target.publicOrganizationData?.name || 'workspace'}`)
+      if (!res.ok) {
+        toast.error(data.error || 'Could not accept invitation')
+        return
+      }
+      await userMemberships.revalidate?.()
+      if (setActive && data.orgId) {
+        await setActive({ organization: data.orgId })
+      }
+      toast.success(`Joined ${data.orgName || convexTarget.orgName}`)
       setOpen(false)
       router.push('/editor')
-    } catch (err) {
-      toast.error(extractClerkError(err, 'Could not accept invitation'))
+    } catch {
+      toast.error('Could not accept invitation')
     } finally {
       setAcceptingInviteId(null)
     }
@@ -231,14 +276,13 @@ export function GhostOrgSwitcher({ className }: { className?: string }) {
           )}
 
           {/* Pending Invites */}
-          {pendingInvites.length > 0 && (
-            <>
-              <hr className="my-1.5 border-white/[0.06]" />
-              <div className="px-2 pb-1 text-[10px] font-semibold uppercase tracking-[0.12em] text-text-muted">
+          {hasAnyPendingInvites && (
+            <div className="pt-1.5 space-y-1">
+              <div className="px-2 pb-0.5 text-[10px] font-semibold uppercase tracking-[0.12em] text-text-muted">
                 Invitations
               </div>
               <div className="space-y-1">
-                {pendingInvites.map((inv) => (
+                {clerkPendingInvites.map((inv) => (
                   <div
                     key={inv.id}
                     className="flex items-center justify-between gap-2 rounded-xl bg-white/[0.03] px-2.5 py-1.5"
@@ -262,41 +306,80 @@ export function GhostOrgSwitcher({ className }: { className?: string }) {
                     </EditorButton>
                   </div>
                 ))}
+                {convexPendingInvites.map((inv) => (
+                  <div
+                    key={inv._id}
+                    className="flex items-center justify-between gap-2 rounded-xl bg-white/[0.03] px-2.5 py-1.5"
+                  >
+                    <span className="text-xs text-text-primary truncate">{inv.orgName}</span>
+                    <EditorButton
+                      type="button"
+                      tone="primarySoft"
+                      size="xs"
+                      disabled={acceptingInviteId === inv._id}
+                      onClick={() => handleAcceptInvite(inv._id)}
+                      className="h-6 px-2 text-[11px]"
+                    >
+                      {acceptingInviteId === inv._id ? (
+                        <Loader2 className="h-3 w-3 animate-spin" />
+                      ) : (
+                        'Join'
+                      )}
+                    </EditorButton>
+                  </div>
+                ))}
               </div>
-            </>
+            </div>
           )}
 
-          <hr className="my-1.5 border-white/[0.06]" />
+          <div className="pt-1.5 space-y-0.5">
+            {organization && isOrgAdmin && (
+              <button
+                type="button"
+                onClick={() => {
+                  setOpen(false)
+                  setOrgTab('invite')
+                  setOrgOpen(true)
+                }}
+                className="w-full flex items-center gap-2.5 rounded-xl px-2.5 py-2 text-left text-xs font-medium text-text-secondary hover:bg-white/[0.06] hover:text-text-primary transition-colors cursor-pointer"
+              >
+                <UserPlus className="h-4 w-4 text-text-muted shrink-0" />
+                <span>Invite members</span>
+              </button>
+            )}
 
-          {organization && (
+            {organization && (
+              <button
+                type="button"
+                onClick={() => {
+                  setOpen(false)
+                  setOrgTab('default')
+                  setOrgOpen(true)
+                }}
+                className="w-full flex items-center gap-2.5 rounded-xl px-2.5 py-2 text-left text-xs font-medium text-text-secondary hover:bg-white/[0.06] hover:text-text-primary transition-colors cursor-pointer"
+              >
+                <Settings className="h-4 w-4 text-text-muted shrink-0" />
+                <span>Manage Workspace</span>
+              </button>
+            )}
+
             <button
               type="button"
               onClick={() => {
                 setOpen(false)
-                clerk.openOrganizationProfile()
+                setCreateOpen(true)
               }}
-              className="w-full flex items-center gap-2.5 rounded-xl px-2.5 py-2 text-left text-xs font-medium text-text-secondary hover:bg-white/[0.06] hover:text-text-primary transition-colors cursor-pointer"
+              className="w-full flex items-center gap-2.5 rounded-xl px-2.5 py-2 text-left text-xs font-medium text-[#8ee0ea] hover:bg-white/[0.06] transition-colors cursor-pointer"
             >
-              <Settings className="h-3.5 w-3.5 text-text-muted shrink-0" />
-              <span>Manage Workspace</span>
+              <Plus className="h-4 w-4 shrink-0" />
+              <span>Create Organization</span>
             </button>
-          )}
-
-          <button
-            type="button"
-            onClick={() => {
-              setOpen(false)
-              setCreateOpen(true)
-            }}
-            className="w-full flex items-center gap-2.5 rounded-xl px-2.5 py-2 text-left text-xs font-medium text-[#8ee0ea] hover:bg-white/[0.06] transition-colors cursor-pointer"
-          >
-            <Plus className="h-3.5 w-3.5 shrink-0" />
-            <span>Create Organization</span>
-          </button>
+          </div>
         </div>
       </AnchoredPopup>
 
       <GhostCreateOrgDialog open={createOpen} onOpenChange={setCreateOpen} />
+      <GhostOrganizationDialog open={orgOpen} onOpenChange={setOrgOpen} initialTab={orgTab} />
     </div>
   )
 }

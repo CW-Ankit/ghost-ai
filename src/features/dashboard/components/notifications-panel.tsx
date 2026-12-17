@@ -27,6 +27,7 @@ function formatNotificationTime(timestamp: number): string {
 export function NotificationsPanel({ isOpen, onClose }: NotificationsPanelProps) {
   const router = useRouter()
   const data = useQuery(api.notifications.listMine)
+  const convexOrgInvites = useQuery(api.orgInvites.listMinePending)
   const markRead = useMutation(api.notifications.markRead)
   const markAllRead = useMutation(api.notifications.markAllRead)
   const { setActive, userMemberships, userInvitations } = useOrganizationList({
@@ -37,49 +38,87 @@ export function NotificationsPanel({ isOpen, onClose }: NotificationsPanelProps)
 
   const notifications = data?.notifications ?? []
   const pendingOrgInvites = (userInvitations.data || []).filter((inv) => inv.status === 'pending')
+  const pendingConvexInvites = convexOrgInvites ?? []
 
   const handleAcceptOrgInvite = async (
     notificationId: Id<'notifications'>,
     orgId?: string
   ) => {
-    const invite = orgId
+    const clerkInvite = orgId
       ? pendingOrgInvites.find((inv) => inv.publicOrganizationData?.id === orgId)
       : pendingOrgInvites[0]
 
-    if (!invite) {
-      await markRead({ notificationId }).catch(() => {})
-      if (orgId && setActive) {
-        const alreadyMember = (userMemberships.data || []).some(
-          (m) => m.organization.id === orgId
-        )
-        if (alreadyMember) {
-          await setActive({ organization: orgId })
-          onClose()
-          router.push('/editor')
-          return
+    if (clerkInvite) {
+      setJoiningNotifId(notificationId)
+      try {
+        await clerkInvite.accept()
+        await userMemberships.revalidate?.()
+        await userInvitations.revalidate?.()
+        if (setActive && clerkInvite.publicOrganizationData?.id) {
+          await setActive({ organization: clerkInvite.publicOrganizationData.id })
         }
+        await markRead({ notificationId }).catch(() => {})
+        toast.success(`Joined ${clerkInvite.publicOrganizationData?.name || 'workspace'}`)
+        onClose()
+        router.push('/editor')
+      } catch (err) {
+        toast.error(err instanceof Error ? err.message : 'Could not accept invitation')
+      } finally {
+        setJoiningNotifId(null)
       }
-      toast.info('This workspace invitation is no longer pending.')
       return
     }
 
-    setJoiningNotifId(notificationId)
-    try {
-      await invite.accept()
-      await userMemberships.revalidate?.()
-      await userInvitations.revalidate?.()
-      if (setActive && invite.publicOrganizationData?.id) {
-        await setActive({ organization: invite.publicOrganizationData.id })
+    const convexInvite = orgId
+      ? pendingConvexInvites.find((inv) => inv.orgId === orgId)
+      : pendingConvexInvites[0]
+
+    if (convexInvite) {
+      setJoiningNotifId(notificationId)
+      try {
+        const res = await fetch('/api/organizations/invites/accept', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ inviteId: convexInvite._id }),
+        })
+        const payload = (await res.json().catch(() => ({}))) as {
+          error?: string
+          orgId?: string
+          orgName?: string
+        }
+        if (!res.ok) {
+          toast.error(payload.error || 'Could not accept invitation')
+          return
+        }
+        await userMemberships.revalidate?.()
+        if (setActive && payload.orgId) {
+          await setActive({ organization: payload.orgId })
+        }
+        await markRead({ notificationId }).catch(() => {})
+        toast.success(`Joined ${payload.orgName || convexInvite.orgName}`)
+        onClose()
+        router.push('/editor')
+      } catch {
+        toast.error('Could not accept invitation')
+      } finally {
+        setJoiningNotifId(null)
       }
-      await markRead({ notificationId }).catch(() => {})
-      toast.success(`Joined ${invite.publicOrganizationData?.name || 'workspace'}`)
-      onClose()
-      router.push('/editor')
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : 'Could not accept invitation')
-    } finally {
-      setJoiningNotifId(null)
+      return
     }
+
+    await markRead({ notificationId }).catch(() => {})
+    if (orgId && setActive) {
+      const alreadyMember = (userMemberships.data || []).some(
+        (m) => m.organization.id === orgId
+      )
+      if (alreadyMember) {
+        await setActive({ organization: orgId })
+        onClose()
+        router.push('/editor')
+        return
+      }
+    }
+    toast.info('This workspace invitation is no longer pending.')
   }
 
   return (
@@ -101,7 +140,7 @@ export function NotificationsPanel({ isOpen, onClose }: NotificationsPanelProps)
         aria-hidden={!isOpen}
         inert={!isOpen ? true : undefined}
         className={cn(
-          'absolute bottom-0 right-0 top-0 z-50 flex w-[min(390px,calc(100%-20px))] flex-col overflow-hidden rounded-2xl border border-white/[0.09] bg-shell/[0.98] shadow-[0_24px_64px_-12px_rgba(0,0,0,0.88),inset_0_1px_0_rgba(255,255,255,0.06)] backdrop-blur-2xl transition-[transform,opacity] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none lg:relative lg:bottom-auto lg:right-auto lg:top-auto lg:z-auto lg:h-full lg:w-[350px] lg:shrink-0 lg:rounded-none lg:border-0 lg:bg-transparent lg:shadow-none lg:backdrop-blur-none lg:transition-[width,opacity,transform,margin] lg:duration-300',
+          'absolute bottom-0 right-0 top-0 z-50 flex w-[min(390px,calc(100%-20px))] flex-col overflow-hidden rounded-2xl bg-shell/[0.98] shadow-[0_24px_64px_-12px_rgba(0,0,0,0.88)] backdrop-blur-2xl transition-[transform,opacity] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none lg:relative lg:bottom-auto lg:right-auto lg:top-auto lg:z-auto lg:h-full lg:w-[350px] lg:shrink-0 lg:rounded-none lg:bg-transparent lg:shadow-none lg:backdrop-blur-none lg:transition-[width,opacity,transform,margin] lg:duration-300',
           isOpen
             ? 'translate-x-0 opacity-100 pointer-events-auto lg:ml-3 lg:w-[350px]'
             : 'translate-x-[calc(100%+1rem)] opacity-0 pointer-events-none lg:ml-0 lg:w-0 lg:translate-x-4'
@@ -151,7 +190,8 @@ export function NotificationsPanel({ isOpen, onClose }: NotificationsPanelProps)
                     isOrgInvite && notification.orgId
                       ? pendingOrgInvites.find(
                           (inv) => inv.publicOrganizationData?.id === notification.orgId
-                        )
+                        ) ??
+                        pendingConvexInvites.find((inv) => inv.orgId === notification.orgId)
                       : undefined
 
                   const content = (

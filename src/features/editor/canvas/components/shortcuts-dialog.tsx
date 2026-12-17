@@ -55,7 +55,7 @@ export function ShortcutsDialog() {
 
   return (
     <Dialog open={showShortcuts} onOpenChange={setShowShortcuts}>
-      <DialogContent className="max-w-lg max-h-[85vh] flex flex-col overflow-hidden bg-[#0d1117] border-white/[0.09] text-text-primary">
+      <DialogContent className="max-w-lg max-h-[85vh] flex flex-col overflow-hidden bg-[#0d1117] text-text-primary">
         <DialogHeader className="shrink-0">
           <DialogTitle className="text-base font-heading">Canvas Shortcuts</DialogTitle>
           <DialogDescription className="text-xs text-text-muted">
@@ -72,7 +72,7 @@ export function ShortcutsDialog() {
                 {group.items.map((item) => (
                   <div
                     key={item.keys}
-                    className="flex items-center justify-between gap-2 text-xs py-1 border-b border-white/[0.05]"
+                    className="flex items-center justify-between gap-2 text-xs py-1 rounded-lg px-1.5 hover:bg-white/[0.04] transition-colors"
                   >
                     <span className="text-text-secondary">{item.label}</span>
                     <kbd className="px-1.5 py-0.5 rounded bg-white/[0.07] text-[10px] font-mono text-accent-primary shrink-0">
