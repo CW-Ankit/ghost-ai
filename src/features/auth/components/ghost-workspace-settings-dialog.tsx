@@ -1,32 +1,27 @@
 'use client'
 
-import React, { useEffect, useId, useState } from 'react'
-import { Bot, Check, Download, Palette, RotateCcw, Trash2, Users } from 'lucide-react'
-import { toast } from 'sonner'
-import { EditorButton } from '@/components/ui/editor-button'
+import React, { useState } from 'react'
 import {
-  type AiDetailLevel,
-  type AiModelPreference,
-  type ArrowheadStyle,
-  type CanvasTheme,
-  type ConnectorStyle,
-  type ExportBackground,
-  type ExportScale,
-  type GridStyle,
-  useAppSettings,
-} from '@/hooks/use-app-settings'
+  Check,
+  Download,
+  RotateCcw,
+  SlidersHorizontal,
+  Sparkles,
+  Trash2,
+} from 'lucide-react'
+import { useAppSettings } from '@/hooks/use-app-settings'
 import { SETTINGS_ACCENT_COLORS } from '@/lib/canvas/types'
-import { cn } from '@/lib/utils'
 import {
-  SettingsGroup,
-  SettingsModalShell,
-  type SettingsNavItem,
-  SettingsSectionHeader,
-  SettingsSegmentedRow,
+  SettingsDialogShell,
+  SettingsOptionRow,
+  SettingsSection,
   SettingsToggleRow,
+  type SettingsNavItem,
 } from './settings-shell'
+import { cn } from '@/lib/utils'
+import { toast } from 'sonner'
 
-export type WorkspaceSettingsTabId = 'canvas' | 'collaboration' | 'ai' | 'exports'
+export type WorkspaceSettingsTabId = 'canvas' | 'collaboration' | 'exports'
 
 export interface GhostWorkspaceSettingsDialogProps {
   open: boolean
@@ -35,20 +30,9 @@ export interface GhostWorkspaceSettingsDialogProps {
 }
 
 const WORKSPACE_NAV_ITEMS: ReadonlyArray<SettingsNavItem<WorkspaceSettingsTabId>> = [
-  { id: 'canvas', label: 'Canvas', icon: Palette },
-  { id: 'collaboration', label: 'Collaboration', icon: Users },
-  { id: 'ai', label: 'AI Architect', icon: Bot },
-  { id: 'exports', label: 'Exports & data', icon: Download },
-]
-
-const CANVAS_THEME_OPTIONS: ReadonlyArray<{
-  id: CanvasTheme
-  label: string
-  swatchClass: string
-}> = [
-  { id: 'obsidian', label: 'Obsidian', swatchClass: 'bg-bg-base' },
-  { id: 'blueprint', label: 'Blueprint', swatchClass: 'bg-bg-shell' },
-  { id: 'midnight', label: 'Midnight', swatchClass: 'bg-bg-shell-deep' },
+  { id: 'canvas', label: 'Canvas', icon: SlidersHorizontal },
+  { id: 'collaboration', label: 'Collaboration & AI', icon: Sparkles },
+  { id: 'exports', label: 'Exports & Data', icon: Download },
 ]
 
 export function GhostWorkspaceSettingsDialog({
@@ -58,102 +42,68 @@ export function GhostWorkspaceSettingsDialog({
 }: GhostWorkspaceSettingsDialogProps) {
   const { settings, updateSetting, resetSettings, clearLocalCache } = useAppSettings()
   const [activeTab, setActiveTab] = useState<WorkspaceSettingsTabId>(initialTab)
+  const [clearingCache, setClearingCache] = useState(false)
 
-  const snapId = useId()
-  const minimapId = useId()
-  const autoPanId = useId()
-  const presenceId = useId()
-  const cursorAvatarsId = useId()
-  const cursorLabelsId = useId()
-  const watermarkId = useId()
-  const tooltipsId = useId()
-  const compactToolbarId = useId()
-
-  useEffect(() => {
-    if (!open) return
-    const frame = requestAnimationFrame(() => {
+  const handleOpenChange = (nextOpen: boolean) => {
+    if (!nextOpen) {
       setActiveTab(initialTab)
-    })
-    return () => cancelAnimationFrame(frame)
-  }, [open, initialTab])
+    }
+    onOpenChange(nextOpen)
+  }
 
   const handleReset = () => {
     resetSettings()
-    toast.success('Workspace preferences reset')
+    toast.success('Settings reset to defaults')
   }
 
   const handleClearCache = () => {
-    clearLocalCache()
-    toast.success('Local canvas drafts cleared')
+    setClearingCache(true)
+    try {
+      clearLocalCache()
+      toast.success('Cached drafts cleared')
+    } finally {
+      setClearingCache(false)
+    }
   }
 
   return (
-    <SettingsModalShell
+    <SettingsDialogShell
       open={open}
-      onOpenChange={onOpenChange}
-      title="Ghost AI"
-      subtitle="Canvas, AI & export defaults"
-      navLabel="Ghost AI preferences"
+      onOpenChange={handleOpenChange}
+      title="Settings"
+      subtitle="Ghost AI preferences"
       navItems={WORKSPACE_NAV_ITEMS}
       activeTab={activeTab}
-      onSelectTab={setActiveTab}
+      onTabChange={setActiveTab}
       sidebarFooter={
-        <EditorButton
+        <button
           type="button"
-          tone="ghost3d"
-          size="xs"
           onClick={handleReset}
-          className="w-full justify-start text-text-muted hover:text-text-primary"
+          className="w-full flex items-center justify-center gap-1.5 rounded-xl bg-white/[0.04] px-3 py-2 text-xs font-medium text-text-muted hover:bg-white/[0.07] hover:text-text-primary transition-colors cursor-pointer"
         >
           <RotateCcw className="h-3.5 w-3.5" />
           <span>Reset defaults</span>
-        </EditorButton>
+        </button>
       }
     >
       {activeTab === 'canvas' && (
         <>
-          <SettingsSectionHeader
-            title="Canvas"
-            description="Appearance, grid snapping, and default connectors."
-          />
-
-          <SettingsGroup title="Surface">
-            <div className="space-y-2.5 p-4">
-              <div className="text-xs font-medium text-text-primary">Canvas theme</div>
-              <div className="grid grid-cols-3 gap-2">
-                {CANVAS_THEME_OPTIONS.map((theme) => {
-                  const active = settings.canvasTheme === theme.id
-                  return (
-                    <button
-                      key={theme.id}
-                      type="button"
-                      aria-pressed={active}
-                      onClick={() => updateSetting('canvasTheme', theme.id)}
-                      className={cn(
-                        'flex flex-col gap-2 rounded-xl border p-2.5 text-left text-xs font-medium transition-colors cursor-pointer',
-                        active
-                          ? 'border-accent-primary/45 bg-accent-primary-dim text-accent-primary'
-                          : 'border-transparent bg-bg-elevated/80 text-text-secondary hover:bg-bg-subtle hover:text-text-primary'
-                      )}
-                    >
-                      <div
-                        className={cn(
-                          'h-5 w-full rounded-lg border border-border-default',
-                          theme.swatchClass
-                        )}
-                      />
-                      <span className="truncate">{theme.label}</span>
-                    </button>
-                  )
-                })}
-              </div>
-            </div>
-
-            <SettingsSegmentedRow<GridStyle>
-              label="Grid pattern"
+          <SettingsSection title="Surface">
+            <SettingsOptionRow
+              label="Theme"
+              value={settings.canvasTheme}
+              onChange={(val) => updateSetting('canvasTheme', val)}
+              options={[
+                { value: 'obsidian', label: 'Obsidian' },
+                { value: 'blueprint', label: 'Blueprint' },
+                { value: 'midnight', label: 'Midnight' },
+              ]}
+            />
+            <SettingsOptionRow
+              label="Grid"
               value={settings.gridStyle}
+              columns={4}
               onChange={(val) => updateSetting('gridStyle', val)}
-              columnsClassName="grid-cols-2 sm:grid-cols-4"
               options={[
                 { value: 'dots', label: 'Dots' },
                 { value: 'lines', label: 'Lines' },
@@ -161,76 +111,80 @@ export function GhostWorkspaceSettingsDialog({
                 { value: 'none', label: 'None' },
               ]}
             />
-
-            <div className="space-y-2.5 p-4">
-              <div className="text-xs font-medium text-text-primary">Default shape accent</div>
-              <div className="flex flex-wrap items-center gap-2.5">
-                {SETTINGS_ACCENT_COLORS.map((color) => {
-                  const active = settings.defaultShapeColor === color.value
+            <div className="flex items-center justify-between gap-4 px-4 py-3">
+              <span className="text-[13px] font-medium text-text-primary">
+                Default shape color
+              </span>
+              <div className="flex items-center gap-2">
+                {SETTINGS_ACCENT_COLORS.map((swatch) => {
+                  const selected = settings.defaultShapeColor === swatch.value
                   return (
                     <button
-                      key={color.value}
+                      key={swatch.value}
                       type="button"
-                      aria-label={color.name}
-                      aria-pressed={active}
-                      title={color.name}
-                      onClick={() => updateSetting('defaultShapeColor', color.value)}
+                      title={swatch.name}
+                      aria-label={`Set default shape color to ${swatch.name}`}
+                      onClick={() => updateSetting('defaultShapeColor', swatch.value)}
                       className={cn(
-                        'flex h-7 w-7 items-center justify-center rounded-xl border transition-transform cursor-pointer hover:scale-105',
-                        active
-                          ? 'border-text-primary ring-2 ring-accent-primary/35'
-                          : 'border-border-default/60'
+                        'h-6 w-6 rounded-lg flex items-center justify-center transition-transform cursor-pointer',
+                        selected
+                          ? 'ring-2 ring-white/85 ring-offset-2 ring-offset-[#121821] scale-105'
+                          : 'opacity-80 hover:opacity-100 hover:scale-105'
                       )}
-                      style={{ backgroundColor: color.value }}
+                      style={{ backgroundColor: swatch.value }}
                     >
-                      {active && <Check className="h-3.5 w-3.5 text-bg-base stroke-[2.5]" />}
+                      {selected && <Check className="h-3 w-3 text-[#061015] stroke-[3]" />}
                     </button>
                   )
                 })}
               </div>
             </div>
-          </SettingsGroup>
+          </SettingsSection>
 
-          <SettingsGroup title="Navigation & snapping">
+          <SettingsSection title="Behavior & toolbar">
             <SettingsToggleRow
-              id={snapId}
               label="Snap to grid"
-              description="Align moved nodes to a 15px grid."
               checked={settings.snapToGrid}
               onCheckedChange={(val) => updateSetting('snapToGrid', val)}
             />
             <SettingsToggleRow
-              id={minimapId}
               label="Minimap"
-              description="Show an interactive overview in the bottom-right corner."
               checked={settings.showMinimap}
               onCheckedChange={(val) => updateSetting('showMinimap', val)}
             />
             <SettingsToggleRow
-              id={autoPanId}
               label="Center on select"
-              description="Pan the viewport when selecting a node."
               checked={settings.autoPanOnSelect}
               onCheckedChange={(val) => updateSetting('autoPanOnSelect', val)}
             />
-          </SettingsGroup>
+            <SettingsToggleRow
+              label="Shortcut hints"
+              checked={settings.showTooltips}
+              onCheckedChange={(val) => updateSetting('showTooltips', val)}
+            />
+            <SettingsToggleRow
+              label="Compact toolbar"
+              checked={settings.compactToolbar}
+              onCheckedChange={(val) => updateSetting('compactToolbar', val)}
+            />
+          </SettingsSection>
 
-          <SettingsGroup title="Default connectors">
-            <SettingsSegmentedRow<ConnectorStyle>
-              label="Edge path"
+          <SettingsSection title="Default connectors">
+            <SettingsOptionRow
+              label="Path"
               value={settings.defaultConnectorStyle}
               onChange={(val) => updateSetting('defaultConnectorStyle', val)}
               options={[
-                { value: 'bezier', label: 'Bezier' },
+                { value: 'bezier', label: 'Smooth' },
                 { value: 'straight', label: 'Straight' },
                 { value: 'step', label: 'Step' },
               ]}
             />
-            <SettingsSegmentedRow<ArrowheadStyle>
+            <SettingsOptionRow
               label="Arrowhead"
               value={settings.defaultArrowhead}
+              columns={4}
               onChange={(val) => updateSetting('defaultArrowhead', val)}
-              columnsClassName="grid-cols-2 sm:grid-cols-4"
               options={[
                 { value: 'arrow', label: 'Standard' },
                 { value: 'open', label: 'Open' },
@@ -238,166 +192,103 @@ export function GhostWorkspaceSettingsDialog({
                 { value: 'none', label: 'None' },
               ]}
             />
-          </SettingsGroup>
+          </SettingsSection>
         </>
       )}
 
       {activeTab === 'collaboration' && (
         <>
-          <SettingsSectionHeader
-            title="Collaboration"
-            description="Control how teammates and live cursors appear on the canvas."
-          />
-
-          <SettingsGroup title="Live presence">
+          <SettingsSection title="Live presence">
             <SettingsToggleRow
-              id={presenceId}
               label="Collaborator dock"
-              description="Show active teammates in the canvas corner."
               checked={settings.showPresenceAvatars}
               onCheckedChange={(val) => updateSetting('showPresenceAvatars', val)}
             />
             <SettingsToggleRow
-              id={cursorAvatarsId}
               label="Cursor avatars"
-              description="Show profile photos beside live cursors."
               checked={settings.showCursorAvatars}
               onCheckedChange={(val) => updateSetting('showCursorAvatars', val)}
             />
             <SettingsToggleRow
-              id={cursorLabelsId}
               label="Cursor names"
-              description="Display teammate names next to live cursors."
               checked={settings.showCursorLabels}
               onCheckedChange={(val) => updateSetting('showCursorLabels', val)}
             />
-          </SettingsGroup>
-        </>
-      )}
+          </SettingsSection>
 
-      {activeTab === 'ai' && (
-        <>
-          <SettingsSectionHeader
-            title="AI Architect"
-            description="Default model tier and output depth for new sessions."
-          />
-
-          <SettingsGroup title="Generation defaults">
-            <SettingsSegmentedRow<AiModelPreference>
+          <SettingsSection title="AI Architect">
+            <SettingsOptionRow
               label="Default model"
-              description="Override per prompt inside the AI sidebar."
               value={settings.aiModel}
               onChange={(val) => updateSetting('aiModel', val)}
-              columnsClassName="grid-cols-1 sm:grid-cols-3"
               options={[
-                { value: 'nim-smart', label: 'Smart', hint: 'Complex architectures' },
-                { value: 'nim-fast', label: 'Fast', hint: 'Quick diagram edits' },
-                { value: 'nim-spec', label: 'Spec', hint: 'Technical Markdown' },
+                { value: 'nim-smart', label: 'Smart' },
+                { value: 'nim-fast', label: 'Fast' },
+                { value: 'nim-spec', label: 'Spec' },
               ]}
             />
-
-            <SettingsSegmentedRow<AiDetailLevel>
-              label="Architecture depth"
-              description="Controls reasoning effort and component granularity."
+            <SettingsOptionRow
+              label="Architecture detail"
               value={settings.aiDetailLevel}
               onChange={(val) => updateSetting('aiDetailLevel', val)}
-              columnsClassName="grid-cols-1 sm:grid-cols-3"
               options={[
-                { value: 'concise', label: 'Concise', hint: 'Core tiers only' },
-                { value: 'balanced', label: 'Balanced', hint: 'Recommended' },
-                { value: 'comprehensive', label: 'In-depth', hint: 'Services & stores' },
+                { value: 'concise', label: 'Concise' },
+                { value: 'balanced', label: 'Balanced' },
+                { value: 'comprehensive', label: 'In-depth' },
               ]}
             />
-          </SettingsGroup>
+          </SettingsSection>
         </>
       )}
 
       {activeTab === 'exports' && (
         <>
-          <SettingsSectionHeader
-            title="Exports & data"
-            description="Image export quality, toolbar density, and local browser drafts."
-          />
-
-          <SettingsGroup title="Image exports">
-            <SettingsSegmentedRow<ExportScale>
-              label="Resolution scale"
+          <SettingsSection title="Image exports">
+            <SettingsOptionRow
+              label="Resolution"
               value={settings.exportScale}
               onChange={(val) => updateSetting('exportScale', val)}
-              columnsClassName="grid-cols-3"
               options={[
-                { value: 1, label: '1x', hint: 'Standard' },
-                { value: 2, label: '2x', hint: 'Retina' },
-                { value: 3, label: '3x', hint: 'Print' },
+                { value: 1, label: '1x' },
+                { value: 2, label: '2x' },
+                { value: 3, label: '3x' },
               ]}
             />
-
-            <SettingsSegmentedRow<ExportBackground>
+            <SettingsOptionRow
               label="Background"
+              columns={2}
               value={settings.exportBackground}
               onChange={(val) => updateSetting('exportBackground', val)}
-              columnsClassName="grid-cols-2"
               options={[
                 { value: 'dark', label: 'Canvas dark' },
                 { value: 'transparent', label: 'Transparent' },
               ]}
             />
-
             <SettingsToggleRow
-              id={watermarkId}
-              label="Export watermark"
-              description="Stamp Ghost AI attribution in the corner of exported images."
+              label="Watermark"
               checked={settings.exportIncludeWatermark}
               onCheckedChange={(val) => updateSetting('exportIncludeWatermark', val)}
             />
-          </SettingsGroup>
+          </SettingsSection>
 
-          <SettingsGroup title="Toolbar">
-            <SettingsToggleRow
-              id={tooltipsId}
-              label="Shortcut hints"
-              description="Show hotkey labels when hovering canvas tools."
-              checked={settings.showTooltips}
-              onCheckedChange={(val) => updateSetting('showTooltips', val)}
-            />
-            <SettingsToggleRow
-              id={compactToolbarId}
-              label="Compact toolbar"
-              description="Use tighter spacing on the canvas tool dock."
-              checked={settings.compactToolbar}
-              onCheckedChange={(val) => updateSetting('compactToolbar', val)}
-            />
-          </SettingsGroup>
-
-          <SettingsGroup title="Local browser data">
-            <div className="flex items-center justify-between gap-4 p-4">
-              <div>
-                <div className="text-xs font-medium text-text-primary">Clear local drafts</div>
-                <div className="mt-0.5 text-[11px] text-text-muted">
-                  Remove cached canvas drafts stored in this browser.
-                </div>
-              </div>
-              <EditorButton type="button" tone="socket" size="xs" onClick={handleClearCache}>
+          <SettingsSection title="Local data">
+            <div className="flex items-center justify-between gap-4 px-4 py-3">
+              <span className="text-[13px] font-medium text-text-primary">
+                Browser drafts
+              </span>
+              <button
+                type="button"
+                disabled={clearingCache}
+                onClick={handleClearCache}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-white/[0.06] px-3 py-1.5 text-xs font-medium text-text-secondary hover:bg-white/[0.1] hover:text-text-primary transition-colors cursor-pointer disabled:opacity-50"
+              >
                 <Trash2 className="h-3.5 w-3.5" />
                 <span>Clear cache</span>
-              </EditorButton>
+              </button>
             </div>
-
-            <div className="flex items-center justify-between gap-4 p-4">
-              <div>
-                <div className="text-xs font-medium text-text-primary">Reset preferences</div>
-                <div className="mt-0.5 text-[11px] text-text-muted">
-                  Restore canvas, AI, and export defaults.
-                </div>
-              </div>
-              <EditorButton type="button" tone="socket" size="xs" onClick={handleReset}>
-                <RotateCcw className="h-3.5 w-3.5" />
-                <span>Reset all</span>
-              </EditorButton>
-            </div>
-          </SettingsGroup>
+          </SettingsSection>
         </>
       )}
-    </SettingsModalShell>
+    </SettingsDialogShell>
   )
 }

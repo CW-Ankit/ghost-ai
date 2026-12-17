@@ -4,27 +4,19 @@ import React, { useId, useRef, useState } from 'react'
 import Link from 'next/link'
 import { useClerk, useOrganization, useUser } from '@clerk/nextjs'
 import {
-  Bot,
   Building2,
   ChevronDown,
   ChevronRight,
-  Download,
   Loader2,
   LogOut,
   type LucideIcon,
-  Palette,
-  Shield,
+  SlidersHorizontal,
   User as UserIcon,
 } from 'lucide-react'
 import { AnchoredPopup } from '@/components/ui/anchored-popup'
 import { cn } from '@/lib/utils'
-import { type AccountTabId, GhostAccountDialog } from './ghost-account-dialog'
 import { GhostAvatar } from './ghost-clerk-shared'
-import { GhostOrgProfileDialog } from './ghost-org-dialogs'
-import {
-  GhostWorkspaceSettingsDialog,
-  type WorkspaceSettingsTabId,
-} from './ghost-workspace-settings-dialog'
+import { GhostWorkspaceSettingsDialog } from './ghost-workspace-settings-dialog'
 
 interface GhostUserButtonProps {
   /** `header` renders a tactile button for the app bar; `compact` renders an avatar ring for the canvas dock. */
@@ -35,7 +27,7 @@ interface GhostUserButtonProps {
 interface MenuActionRowProps {
   icon: LucideIcon
   label: string
-  hint: string
+  hint?: string
   onClick: () => void
   iconClassName?: string
   iconWrapClassName?: string
@@ -54,11 +46,11 @@ function MenuActionRow({
       type="button"
       role="menuitem"
       onClick={onClick}
-      className="group flex w-full items-center gap-2.5 rounded-xl px-2 py-2 text-left transition-colors hover:bg-bg-elevated/90 focus-visible:bg-bg-elevated focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-accent-primary/45 cursor-pointer"
+      className="group flex w-full items-center gap-2.5 rounded-xl px-2 py-2 text-left transition-colors hover:bg-white/[0.06] focus-visible:bg-white/[0.06] focus-visible:outline-none cursor-pointer"
     >
       <div
         className={cn(
-          'flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-border-default/60 bg-bg-elevated/80 transition-colors group-hover:border-border-subtle',
+          'flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-white/[0.05] transition-colors',
           iconWrapClassName
         )}
       >
@@ -66,7 +58,7 @@ function MenuActionRow({
       </div>
       <div className="min-w-0 flex-1">
         <div className="truncate text-xs font-medium text-text-primary">{label}</div>
-        <div className="truncate text-[11px] text-text-muted">{hint}</div>
+        {hint && <div className="truncate text-[11px] text-text-muted">{hint}</div>}
       </div>
       <ChevronRight
         aria-hidden="true"
@@ -82,15 +74,7 @@ export function GhostUserButton({ variant = 'header', className }: GhostUserButt
   const clerk = useClerk()
 
   const [open, setOpen] = useState(false)
-
-  // Separate pop-up state: Ghost AI Workspace Features vs Clerk Account & Security vs Organization
   const [workspaceOpen, setWorkspaceOpen] = useState(false)
-  const [workspaceTab, setWorkspaceTab] = useState<WorkspaceSettingsTabId>('canvas')
-
-  const [accountOpen, setAccountOpen] = useState(false)
-  const [accountTab, setAccountTab] = useState<AccountTabId>('profile')
-
-  const [orgDialogOpen, setOrgDialogOpen] = useState(false)
   const [signingOut, setSigningOut] = useState(false)
 
   const triggerRef = useRef<HTMLButtonElement>(null)
@@ -129,21 +113,19 @@ export function GhostUserButton({ variant = 'header', className }: GhostUserButt
   const shortName = user.firstName || user.username || displayName.split(' ')[0]
   const email = user.primaryEmailAddress?.emailAddress || ''
 
-  const openWorkspaceSettings = (targetTab: WorkspaceSettingsTabId) => {
+  const openWorkspaceSettings = () => {
     setOpen(false)
-    setWorkspaceTab(targetTab)
     setWorkspaceOpen(true)
   }
 
-  const openAccountSettings = (targetTab: AccountTabId) => {
+  const openAccountSettings = () => {
     setOpen(false)
-    setAccountTab(targetTab)
-    setAccountOpen(true)
+    clerk.openUserProfile()
   }
 
   const openOrganizationSettings = () => {
     setOpen(false)
-    setOrgDialogOpen(true)
+    clerk.openOrganizationProfile()
   }
 
   const handleSignOut = async () => {
@@ -223,8 +205,8 @@ export function GhostUserButton({ variant = 'header', className }: GhostUserButt
         onOpenChange={setOpen}
         anchorRef={triggerRef}
         align="end"
-        minWidth={304}
-        maxWidth={320}
+        minWidth={280}
+        maxWidth={304}
         enableArrowNavigation
         id={menuId}
         role="menu"
@@ -233,7 +215,7 @@ export function GhostUserButton({ variant = 'header', className }: GhostUserButt
       >
         <div className="space-y-1">
           {/* Identity summary */}
-          <div className="flex items-center gap-3 rounded-xl border border-border-default/70 bg-bg-elevated/70 px-3 py-2.5">
+          <div className="flex items-center gap-3 rounded-xl bg-white/[0.04] px-3 py-2.5">
             <GhostAvatar
               imageUrl={user.imageUrl}
               hasImage={user.hasImage}
@@ -257,61 +239,31 @@ export function GhostUserButton({ variant = 'header', className }: GhostUserButt
             </div>
           </div>
 
-          {/* Category 1: Ghost AI Features */}
-          <div className="px-2 pt-2 pb-0.5 text-[11px] font-medium text-text-faint">Ghost AI</div>
-          <div className="space-y-0.5">
+          <div className="space-y-0.5 pt-1">
             <MenuActionRow
-              icon={Palette}
-              label="Canvas & collaboration"
-              hint="Theme, grid & live cursors"
+              icon={SlidersHorizontal}
+              label="Settings"
+              hint="Canvas, AI & exports"
               iconClassName="text-accent-primary"
-              iconWrapClassName="bg-accent-primary-dim border-accent-primary/25"
-              onClick={() => openWorkspaceSettings('canvas')}
+              iconWrapClassName="bg-accent-primary-dim"
+              onClick={openWorkspaceSettings}
             />
-            <MenuActionRow
-              icon={Bot}
-              label="AI Architect"
-              hint="Model tier & output depth"
-              iconClassName="text-accent-ai-text"
-              iconWrapClassName="bg-accent-ai/15 border-accent-ai/25"
-              onClick={() => openWorkspaceSettings('ai')}
-            />
-            <MenuActionRow
-              icon={Download}
-              label="Exports & data"
-              hint="Resolution, toolbar & drafts"
-              onClick={() => openWorkspaceSettings('exports')}
-            />
-          </div>
-
-          <hr aria-hidden="true" className="my-1.5 border-border-default/60" />
-
-          {/* Category 2: Account & Security (Clerk) */}
-          <div className="px-2 pt-0.5 pb-0.5 text-[11px] font-medium text-text-faint">Account</div>
-          <div className="space-y-0.5">
             <MenuActionRow
               icon={UserIcon}
-              label="Profile & sign-in"
-              hint="Name, emails & linked logins"
-              onClick={() => openAccountSettings('profile')}
-            />
-            <MenuActionRow
-              icon={Shield}
-              label="Security & devices"
-              hint="Password, 2FA & active sessions"
-              onClick={() => openAccountSettings('security')}
+              label="Manage account"
+              onClick={openAccountSettings}
             />
             {organization && (
               <MenuActionRow
                 icon={Building2}
                 label={organization.name}
-                hint="Members & organization settings"
+                hint="Organization settings"
                 onClick={openOrganizationSettings}
               />
             )}
           </div>
 
-          <hr aria-hidden="true" className="my-1.5 border-border-default/60" />
+          <div className="my-1 h-px bg-white/[0.06]" />
 
           {/* Sign Out */}
           <button
@@ -331,22 +283,10 @@ export function GhostUserButton({ variant = 'header', className }: GhostUserButt
         </div>
       </AnchoredPopup>
 
-      {/* Ghost AI Features pop-up */}
       <GhostWorkspaceSettingsDialog
         open={workspaceOpen}
         onOpenChange={setWorkspaceOpen}
-        initialTab={workspaceTab}
       />
-
-      {/* Clerk Auth & Security pop-up */}
-      <GhostAccountDialog
-        open={accountOpen}
-        onOpenChange={setAccountOpen}
-        initialTab={accountTab}
-      />
-
-      {/* Organization Workspace pop-up */}
-      <GhostOrgProfileDialog open={orgDialogOpen} onOpenChange={setOrgDialogOpen} />
     </div>
   )
 }

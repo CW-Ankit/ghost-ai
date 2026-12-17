@@ -2,18 +2,19 @@
 
 import React, { useId, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { useOrganization, useOrganizationList, useUser } from '@clerk/nextjs'
+import { useClerk, useOrganization, useOrganizationList, useUser } from '@clerk/nextjs'
 import { Check, ChevronsUpDown, Loader2, Plus, Settings } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { AnchoredPopup } from '@/components/ui/anchored-popup'
 import { GhostScrollArea } from '@/components/ui/ghost-scroll-area'
 import { extractClerkError, formatOrgRole, GhostAvatar } from './ghost-clerk-shared'
 import { EditorButton } from '@/components/ui/editor-button'
-import { GhostCreateOrgDialog, GhostOrgProfileDialog } from './ghost-org-dialogs'
+import { GhostCreateOrgDialog } from './ghost-org-dialogs'
 import { toast } from 'sonner'
 
 export function GhostOrgSwitcher({ className }: { className?: string }) {
   const router = useRouter()
+  const clerk = useClerk()
   const { user } = useUser()
   const { organization, membership } = useOrganization()
   const { isLoaded, setActive, userMemberships, userInvitations } = useOrganizationList({
@@ -25,7 +26,6 @@ export function GhostOrgSwitcher({ className }: { className?: string }) {
   const [switchingId, setSwitchingId] = useState<string | null>(null)
   const [acceptingInviteId, setAcceptingInviteId] = useState<string | null>(null)
   const [createOpen, setCreateOpen] = useState(false)
-  const [manageOpen, setManageOpen] = useState(false)
 
   const triggerRef = useRef<HTMLButtonElement>(null)
   const panelId = useId()
@@ -273,7 +273,7 @@ export function GhostOrgSwitcher({ className }: { className?: string }) {
               type="button"
               onClick={() => {
                 setOpen(false)
-                setManageOpen(true)
+                clerk.openOrganizationProfile()
               }}
               className="w-full flex items-center gap-2.5 rounded-xl px-2.5 py-2 text-left text-xs font-medium text-text-secondary hover:bg-white/[0.06] hover:text-text-primary transition-colors cursor-pointer"
             >
@@ -297,7 +297,6 @@ export function GhostOrgSwitcher({ className }: { className?: string }) {
       </AnchoredPopup>
 
       <GhostCreateOrgDialog open={createOpen} onOpenChange={setCreateOpen} />
-      <GhostOrgProfileDialog open={manageOpen} onOpenChange={setManageOpen} />
     </div>
   )
 }
