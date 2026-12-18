@@ -22,6 +22,10 @@ Update this file whenever the current phase, active feature, or implementation s
 
 ## Completed
 
+- [x] Landing Page Hero Overhaul (`GhostHeroMascot` & `HeroSection`):
+  - Added `GhostHeroMascot` (`src/components/illustrations/ghost-hero-mascot.tsx`, exported from `src/components/illustrations/index.ts`) with interactive cursor-tracking eyes, subtle body lean, hover halo, click hop/ripple reaction, and `prefers-reduced-motion` support.
+  - Built `HeroSection` (`src/features/landing/components/hero-section.tsx`, exported via `src/features/landing/index.ts`) and wired it into `src/app/(marketing)/page.tsx` with top-centered `GHOST AI` heading, centered mascot, and balanced hero description using the app's font layout (`--font-heading`, `--font-sans`) and CSS design tokens.
+
 - [x] Standalone Org Invites, Simplified List View & Borderless Chrome Sweep:
   - Added Convex `orgInvites` table and `convex/orgInvites.ts` (`listForOrg`, `listMinePending`, `getByToken`, `createInvite`, `revokeInvite`, `markAccepted`), plus extended `syncRecipientIdentity` in `convex/notifications.ts` so newly registered invitees automatically bind pending `orgInvites`.
   - Added `POST /api/organizations/invites` and `POST /api/organizations/invites/accept` (using Clerk's `createOrganizationMembership` Backend SDK so invitations work on `*.vercel.app` without a Clerk custom domain), `/invite/[token]` acceptance page (`InviteAcceptView`), public `/invite` route allowance in `src/proxy.ts`, and `redirect_url` preservation across password/email/OAuth flows in `src/features/auth/components/auth-forms.tsx`.

@@ -19,3 +19,4 @@ export {
   type GhostNoCollaboratorsProps,
 } from './ghost-no-collaborators'
 export { GhostEmptyCanvas, type GhostEmptyCanvasProps } from './ghost-empty-canvas'
+export { GhostHeroMascot, type GhostHeroMascotProps } from './ghost-hero-mascot'
