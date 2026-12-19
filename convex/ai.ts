@@ -8,7 +8,35 @@ import {
   runSpecPipeline,
   type SpecUploadPort,
 } from './model/aiPipeline'
-import type { NimModelSpec } from './model/nimCatalog'
+import type { NimModelSpec, NimModelTier } from './model/nimCatalog'
+import { extractOrgContext } from './lib/access'
+import {
+  estimateNeuronsFromTokens,
+  getAccountScopeKey,
+  type PlanModelTier,
+} from './lib/plans'
+
+function filterModelsByAllowedTiers(
+  models: readonly NimModelSpec[],
+  allowedTiers: readonly PlanModelTier[]
+): NimModelSpec[] {
+  const allowed = new Set<string>(allowedTiers)
+  const filtered = models.filter((m) => allowed.has(m.tier))
+  if (filtered.length > 0) return filtered
+  return models.filter((m) => m.tier === 'fast')
+}
+
+function resolveModelTierForUsage(
+  models: readonly NimModelSpec[],
+  modelId?: string,
+  fallbackTier: NimModelTier = 'fast'
+): PlanModelTier {
+  if (modelId) {
+    const match = models.find((m) => m.modelId === modelId)
+    if (match) return match.tier
+  }
+  return fallbackTier
+}
 
 /**
  * Canonical origin of the Next.js app that owns /api/specs/upload (B1).
@@ -87,17 +115,34 @@ export const generateDesign = action({
       ctx.auth.getUserIdentity(),
       ctx.runQuery(internal.aiModels.getActiveModelsInternal, {}) as Promise<NimModelSpec[]>,
     ])
-    if (!access.ok) {
-      throw new ConvexError(access.error)
+    if (!access.ok || !identity) {
+      throw new ConvexError(access.ok ? 'Unauthenticated' : access.error)
     }
+
+    const { orgId } = extractOrgContext(identity)
+    const scopeKey = getAccountScopeKey(identity.tokenIdentifier, orgId)
+    const reservation = await ctx.runMutation(internal.usageQuotas.reserveAiRun, {
+      scopeKey,
+      kind: 'design',
+      promptLength: cleanPrompt.length,
+      canvasNodeCount: args.currentNodes?.length ?? 0,
+    })
+    if (!reservation.ok) {
+      throw new ConvexError(reservation.message)
+    }
+
+    const allowedModels = filterModelsByAllowedTiers(activeModels, reservation.allowedTiers)
+    const allowedModelIds = new Set(allowedModels.map((m) => m.modelId))
+    const enforcedModel =
+      args.model && allowedModelIds.has(args.model) ? args.model : allowedModels[0]?.modelId
 
     const taskRunId: Id<'taskRuns'> = await ctx.runMutation(internal.taskRuns.insertTaskRun, {
       projectId: args.projectId,
       type: 'design',
       status: 'running',
       prompt: cleanPrompt,
-      initiatedByEmail: identity?.email,
-      model: args.model,
+      initiatedByEmail: identity.email,
+      model: enforcedModel,
       effort: args.effort,
     })
 
@@ -105,7 +150,7 @@ export const generateDesign = action({
       const resultPayload = await runDesignPipeline(
         {
           prompt: cleanPrompt,
-          model: args.model,
+          model: enforcedModel,
           effort: args.effort,
           currentNodes: args.currentNodes,
           currentEdges: args.currentEdges,
@@ -113,36 +158,71 @@ export const generateDesign = action({
           selectedEdgeIds: args.selectedEdgeIds,
           viewportCenter: args.viewportCenter,
           history: args.history,
+          maxToolRounds: reservation.maxToolRounds,
         },
         {
-          llm: getNvidiaNimAdapter(activeModels),
-          activeModels,
+          llm: getNvidiaNimAdapter(allowedModels),
+          activeModels: allowedModels,
         }
       )
 
+      const usedTier = resolveModelTierForUsage(allowedModels, resultPayload.model, 'fast')
+      const actualTokens = resultPayload.usage?.totalTokens ?? 0
+      const actualNeurons = resultPayload.usage
+        ? estimateNeuronsFromTokens(
+            resultPayload.usage.promptTokens,
+            resultPayload.usage.completionTokens,
+            usedTier
+          )
+        : reservation.reservedNeurons
+
       // Persist lightweight summary metadata in taskRuns rather than full graph payloads.
-      await ctx.runMutation(internal.taskRuns.patchTaskRun, {
-        taskRunId,
-        status: 'completed',
-        model: resultPayload.model,
-        ...(resultPayload.usage ? { usage: resultPayload.usage } : {}),
-        result: {
-          summary: resultPayload.summary,
-          nodeCount: resultPayload.nodes?.length ?? 0,
-          edgeCount: resultPayload.edges?.length ?? 0,
-          steps: resultPayload.steps,
-        },
-      })
+      await Promise.all([
+        ctx.runMutation(internal.usageQuotas.finalizeAiRun, {
+          scopeKey,
+          dayKey: reservation.dayKey,
+          kind: 'design',
+          reservedNeurons: reservation.reservedNeurons,
+          actualTokens,
+          actualNeurons,
+          bypassGlobalFreeBudget: reservation.bypassGlobalFreeBudget,
+          succeeded: true,
+        }),
+        ctx.runMutation(internal.taskRuns.patchTaskRun, {
+          taskRunId,
+          status: 'completed',
+          model: resultPayload.model,
+          ...(resultPayload.usage ? { usage: resultPayload.usage } : {}),
+          result: {
+            summary: resultPayload.summary,
+            nodeCount: resultPayload.nodes?.length ?? 0,
+            edgeCount: resultPayload.edges?.length ?? 0,
+            steps: resultPayload.steps,
+          },
+        }),
+      ])
 
       return { taskRunId, ...resultPayload }
     } catch (error: unknown) {
       const errorMessage =
         error instanceof Error ? error.message : 'Unknown error during design generation'
-      await ctx.runMutation(internal.taskRuns.patchTaskRun, {
-        taskRunId,
-        status: 'failed',
-        error: errorMessage,
-      })
+      await Promise.all([
+        ctx.runMutation(internal.usageQuotas.finalizeAiRun, {
+          scopeKey,
+          dayKey: reservation.dayKey,
+          kind: 'design',
+          reservedNeurons: reservation.reservedNeurons,
+          actualTokens: 0,
+          actualNeurons: 0,
+          bypassGlobalFreeBudget: reservation.bypassGlobalFreeBudget,
+          succeeded: false,
+        }),
+        ctx.runMutation(internal.taskRuns.patchTaskRun, {
+          taskRunId,
+          status: 'failed',
+          error: errorMessage,
+        }),
+      ])
       throw error
     }
   },
@@ -173,20 +253,37 @@ export const generateSpec = action({
       ctx.auth.getUserIdentity(),
       ctx.runQuery(internal.aiModels.getActiveModelsInternal, {}) as Promise<NimModelSpec[]>,
     ])
-    if (!access.ok) {
-      throw new ConvexError(access.error)
+    if (!access.ok || !identity) {
+      throw new ConvexError(access.ok ? 'Unauthenticated' : access.error)
     }
 
     const cleanInstructions = args.instructions?.trim() || undefined
     const cleanTemplate = args.template?.trim() || undefined
+    const { orgId } = extractOrgContext(identity)
+    const scopeKey = getAccountScopeKey(identity.tokenIdentifier, orgId)
+
+    const reservation = await ctx.runMutation(internal.usageQuotas.reserveAiRun, {
+      scopeKey,
+      kind: 'spec',
+      promptLength: cleanInstructions?.length ?? 0,
+      canvasNodeCount: args.nodes.length,
+    })
+    if (!reservation.ok) {
+      throw new ConvexError(reservation.message)
+    }
+
+    const allowedModels = filterModelsByAllowedTiers(activeModels, reservation.allowedTiers)
+    const allowedModelIds = new Set(allowedModels.map((m) => m.modelId))
+    const enforcedModel =
+      args.model && allowedModelIds.has(args.model) ? args.model : allowedModels[0]?.modelId
 
     const taskRunId: Id<'taskRuns'> = await ctx.runMutation(internal.taskRuns.insertTaskRun, {
       projectId: args.projectId,
       type: 'spec',
       status: 'running',
       prompt: cleanInstructions || cleanTemplate || 'Generate technical specification from canvas graph',
-      initiatedByEmail: identity?.email,
-      model: args.model,
+      initiatedByEmail: identity.email,
+      model: enforcedModel,
       effort: args.effort,
     })
 
@@ -197,13 +294,13 @@ export const generateSpec = action({
           edges: args.edges,
           instructions: cleanInstructions,
           template: cleanTemplate,
-          model: args.model,
+          model: enforcedModel,
           effort: args.effort,
         },
         {
-          llm: getNvidiaNimAdapter(activeModels),
+          llm: getNvidiaNimAdapter(allowedModels),
           uploadSpec: createSpecUploadAdapter(args.projectId),
-          activeModels,
+          activeModels: allowedModels,
         }
       )
 
@@ -214,20 +311,42 @@ export const generateSpec = action({
         filePath: specResult.filePath,
       })
 
+      const usedTier = resolveModelTierForUsage(allowedModels, specResult.model, 'fast')
+      const actualTokens = specResult.usage?.totalTokens ?? 0
+      const actualNeurons = specResult.usage
+        ? estimateNeuronsFromTokens(
+            specResult.usage.promptTokens,
+            specResult.usage.completionTokens,
+            usedTier
+          )
+        : reservation.reservedNeurons
+
       // Persist lightweight metadata in taskRuns; the full Markdown lives in Blob storage.
-      await ctx.runMutation(internal.taskRuns.patchTaskRun, {
-        taskRunId,
-        status: 'completed',
-        model: specResult.model,
-        ...(specResult.usage ? { usage: specResult.usage } : {}),
-        result: {
-          specId: specDocId,
-          clientSpecId: specResult.clientSpecId,
-          title: specResult.title,
-          filePath: specResult.filePath,
-          markdownLength: specResult.markdown.length,
-        },
-      })
+      await Promise.all([
+        ctx.runMutation(internal.usageQuotas.finalizeAiRun, {
+          scopeKey,
+          dayKey: reservation.dayKey,
+          kind: 'spec',
+          reservedNeurons: reservation.reservedNeurons,
+          actualTokens,
+          actualNeurons,
+          bypassGlobalFreeBudget: reservation.bypassGlobalFreeBudget,
+          succeeded: true,
+        }),
+        ctx.runMutation(internal.taskRuns.patchTaskRun, {
+          taskRunId,
+          status: 'completed',
+          model: specResult.model,
+          ...(specResult.usage ? { usage: specResult.usage } : {}),
+          result: {
+            specId: specDocId,
+            clientSpecId: specResult.clientSpecId,
+            title: specResult.title,
+            filePath: specResult.filePath,
+            markdownLength: specResult.markdown.length,
+          },
+        }),
+      ])
 
       return {
         taskRunId,
@@ -240,11 +359,23 @@ export const generateSpec = action({
     } catch (error: unknown) {
       const errorMessage =
         error instanceof Error ? error.message : 'Unknown error during spec generation'
-      await ctx.runMutation(internal.taskRuns.patchTaskRun, {
-        taskRunId,
-        status: 'failed',
-        error: errorMessage,
-      })
+      await Promise.all([
+        ctx.runMutation(internal.usageQuotas.finalizeAiRun, {
+          scopeKey,
+          dayKey: reservation.dayKey,
+          kind: 'spec',
+          reservedNeurons: reservation.reservedNeurons,
+          actualTokens: 0,
+          actualNeurons: 0,
+          bypassGlobalFreeBudget: reservation.bypassGlobalFreeBudget,
+          succeeded: false,
+        }),
+        ctx.runMutation(internal.taskRuns.patchTaskRun, {
+          taskRunId,
+          status: 'failed',
+          error: errorMessage,
+        }),
+      ])
       throw error
     }
   },

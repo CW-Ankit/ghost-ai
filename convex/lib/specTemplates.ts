@@ -56,7 +56,9 @@ export function resolveSpecTemplate(key?: string): SpecTemplateOption {
   return SPEC_TEMPLATES.find((t) => t.key === key) ?? SPEC_TEMPLATES[0]
 }
 
-export const DEFAULT_TRASH_RETENTION_DAYS = 7
+import { PLAN_CONFIGS } from './plans'
+
+export const DEFAULT_TRASH_RETENTION_DAYS = PLAN_CONFIGS.starter.trashRetentionDays
 
 export interface RetentionTierOption {
   id: 'starter' | 'pro' | 'team'
@@ -69,23 +71,23 @@ export interface RetentionTierOption {
 export const TRASH_RETENTION_TIERS: readonly RetentionTierOption[] = [
   {
     id: 'starter',
-    name: 'Starter',
-    retentionDays: 7,
+    name: PLAN_CONFIGS.starter.name,
+    retentionDays: PLAN_CONFIGS.starter.trashRetentionDays,
     priceLabel: 'Free',
-    summary: 'Current plan — trashed canvases are kept for 7 days before automatic deletion.',
+    summary: `Current plan — trashed canvases are kept for ${PLAN_CONFIGS.starter.trashRetentionDays} days before automatic deletion.`,
   },
   {
     id: 'pro',
-    name: 'Pro',
-    retentionDays: 30,
-    priceLabel: '$19 / mo',
-    summary: 'Extended 30-day Trash recovery window plus unlimited projects and live AI diffs.',
+    name: PLAN_CONFIGS.pro.name,
+    retentionDays: PLAN_CONFIGS.pro.trashRetentionDays,
+    priceLabel: `$${PLAN_CONFIGS.pro.priceUsdPerMonth} / mo`,
+    summary: `Extended ${PLAN_CONFIGS.pro.trashRetentionDays}-day Trash recovery window plus unlimited projects and higher AI limits.`,
   },
   {
     id: 'team',
-    name: 'Team',
-    retentionDays: 90,
-    priceLabel: '$49 / mo',
-    summary: '90-day Trash retention archive for organizations with shared access controls.',
+    name: PLAN_CONFIGS.team.name,
+    retentionDays: PLAN_CONFIGS.team.trashRetentionDays,
+    priceLabel: `$${PLAN_CONFIGS.team.priceUsdPerMonth} / mo`,
+    summary: `${PLAN_CONFIGS.team.trashRetentionDays}-day Trash retention archive for organizations with shared access controls.`,
   },
 ] as const

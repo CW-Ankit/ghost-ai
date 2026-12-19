@@ -70,24 +70,56 @@ export function useAiArchitectSession(params: { projectId?: string; isReadOnly?:
 
   const { settings } = useAppSettings()
   const activeModelsQuery = useQuery(api.aiModels.listActiveModels)
+  const quota = useQuery(api.usageQuotas.getMyQuota, {})
+
+  const allowedTierSet = useMemo(
+    () => new Set<string>(quota?.limits.allowedTiers ?? ['fast']),
+    [quota?.limits.allowedTiers]
+  )
+
+  const planFilteredModels = useMemo(() => {
+    if (!activeModelsQuery || activeModelsQuery.length === 0) return undefined
+    const filtered = activeModelsQuery.filter((m) => allowedTierSet.has(m.tier))
+    return filtered.length > 0 ? filtered : activeModelsQuery.filter((m) => m.tier === 'fast')
+  }, [activeModelsQuery, allowedTierSet])
+
   const availableModels: PromptBarModel[] = useMemo(() => {
-    if (!activeModelsQuery || activeModelsQuery.length === 0) {
-      return NIM_FALLBACK_MODELS
+    if (!planFilteredModels || planFilteredModels.length === 0) {
+      const fastFallback = NIM_FALLBACK_MODELS.filter((m) =>
+        allowedTierSet.has((m.tag ?? '').toLowerCase())
+      )
+      return fastFallback.length > 0 ? fastFallback : [NIM_FALLBACK_MODELS[0]]
     }
-    return activeModelsQuery.map((m) => ({
+    return planFilteredModels.map((m) => ({
       key: m.modelId,
       name: m.name,
       tag: m.tag,
     }))
-  }, [activeModelsQuery])
+  }, [planFilteredModels, allowedTierSet])
 
   const {
     modelKey: preferredDefaultModel,
     modelName: preferredModelName,
     effort: preferredDefaultEffort,
-  } = resolveAiDefaults(settings, activeModelsQuery)
+  } = resolveAiDefaults(settings, planFilteredModels)
   const preferredModelDisplay =
     availableModels.find((m) => m.key === preferredDefaultModel)?.name || preferredModelName
+
+  const isTokenBudgetExhausted = Boolean(
+    quota && quota.usage.tokensUsed >= quota.limits.maxTokensPerDay
+  )
+  const isDesignQuotaExhausted = Boolean(
+    quota &&
+      (quota.globalFreeExhausted ||
+        isTokenBudgetExhausted ||
+        quota.usage.designRuns >= quota.limits.maxDesignRunsPerDay)
+  )
+  const isSpecQuotaExhausted = Boolean(
+    quota &&
+      (quota.globalFreeExhausted ||
+        isTokenBudgetExhausted ||
+        quota.usage.specRuns >= quota.limits.maxSpecRunsPerDay)
+  )
 
   const { fitView, getNodes, getEdges, screenToFlowPosition } = useReactFlow()
   const selectedCount = useStore(
@@ -590,6 +622,9 @@ export function useAiArchitectSession(params: { projectId?: string; isReadOnly?:
     availableModels,
     preferredDefaultModel,
     preferredDefaultEffort,
+    quota,
+    isDesignQuotaExhausted,
+    isSpecQuotaExhausted,
     selectedCount,
     isSomeoneElseThinking,
     collaboratorThinkingName: collaboratorThinkingName ?? 'A collaborator',

@@ -16,6 +16,7 @@ import type * as lib_access from "../lib/access.js";
 import type * as lib_canvasGraph from "../lib/canvasGraph.js";
 import type * as lib_canvasSnapshot from "../lib/canvasSnapshot.js";
 import type * as lib_claims from "../lib/claims.js";
+import type * as lib_plans from "../lib/plans.js";
 import type * as lib_specTemplates from "../lib/specTemplates.js";
 import type * as lib_templateValidators from "../lib/templateValidators.js";
 import type * as model_aiOffline from "../model/aiOffline.js";
@@ -31,6 +32,7 @@ import type * as projects from "../projects.js";
 import type * as specs from "../specs.js";
 import type * as taskRuns from "../taskRuns.js";
 import type * as templates from "../templates.js";
+import type * as usageQuotas from "../usageQuotas.js";
 
 import type {
   ApiFromModules,
@@ -47,6 +49,7 @@ declare const fullApi: ApiFromModules<{
   "lib/canvasGraph": typeof lib_canvasGraph;
   "lib/canvasSnapshot": typeof lib_canvasSnapshot;
   "lib/claims": typeof lib_claims;
+  "lib/plans": typeof lib_plans;
   "lib/specTemplates": typeof lib_specTemplates;
   "lib/templateValidators": typeof lib_templateValidators;
   "model/aiOffline": typeof model_aiOffline;
@@ -62,6 +65,7 @@ declare const fullApi: ApiFromModules<{
   specs: typeof specs;
   taskRuns: typeof taskRuns;
   templates: typeof templates;
+  usageQuotas: typeof usageQuotas;
 }>;
 
 /**

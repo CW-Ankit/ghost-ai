@@ -4,6 +4,7 @@ import type { ReactNode } from 'react'
 import Link from 'next/link'
 import { useAuth } from '@clerk/nextjs'
 import { Check, Rocket, Sparkles, Users } from 'lucide-react'
+import { PLAN_CONFIGS, formatTokenBudget } from '@/convex/lib/plans'
 import PixelCard from './pixel-card'
 import { cn } from '@/lib/utils'
 
@@ -30,9 +31,9 @@ interface PricingTier {
 const TIERS: PricingTier[] = [
   {
     id: 'starter',
-    name: 'Starter',
-    tagline: 'For individuals',
-    price: 0,
+    name: PLAN_CONFIGS.starter.name,
+    tagline: PLAN_CONFIGS.starter.tagline,
+    price: PLAN_CONFIGS.starter.priceUsdPerMonth,
     ctaLabel: 'Open Studio',
     icon: <Sparkles className="h-5 w-5 text-text-primary" />,
     colors: ['var(--text-primary)', 'var(--text-secondary)', 'var(--border-subtle)'],
@@ -43,13 +44,18 @@ const TIERS: PricingTier[] = [
     pixelSize: 1.6,
     opacity: 0.25,
     introDelay: 0,
-    features: ['3 architecture projects', 'Starter system blueprints', 'Markdown & PDF export'],
+    features: [
+      `${PLAN_CONFIGS.starter.maxProjects} active projects`,
+      `${PLAN_CONFIGS.starter.maxDesignRunsPerDay} AI designs & ${PLAN_CONFIGS.starter.maxSpecRunsPerDay} spec / day`,
+      `${formatTokenBudget(PLAN_CONFIGS.starter.maxTokensPerDay)} tokens/day · Fast model only`,
+      `${PLAN_CONFIGS.starter.trashRetentionDays}-day Trash retention`,
+    ],
   },
   {
     id: 'pro',
-    name: 'Pro',
-    tagline: 'For growing teams',
-    price: 19,
+    name: PLAN_CONFIGS.pro.name,
+    tagline: PLAN_CONFIGS.pro.tagline,
+    price: PLAN_CONFIGS.pro.priceUsdPerMonth,
     popular: true,
     featured: true,
     ctaLabel: 'Upgrade to Pro',
@@ -62,13 +68,18 @@ const TIERS: PricingTier[] = [
     pixelSize: 1.6,
     opacity: 0.32,
     introDelay: 90,
-    features: ['Unlimited projects', 'Live multiplayer & AI diffs', 'Public share links'],
+    features: [
+      'Unlimited active projects',
+      `${PLAN_CONFIGS.pro.maxDesignRunsPerDay} AI designs & ${PLAN_CONFIGS.pro.maxSpecRunsPerDay} specs / day`,
+      `${formatTokenBudget(PLAN_CONFIGS.pro.maxTokensPerDay)} tokens/day · All models`,
+      `${PLAN_CONFIGS.pro.trashRetentionDays}-day Trash retention`,
+    ],
   },
   {
     id: 'team',
-    name: 'Team',
-    tagline: 'For organizations',
-    price: 49,
+    name: PLAN_CONFIGS.team.name,
+    tagline: PLAN_CONFIGS.team.tagline,
+    price: PLAN_CONFIGS.team.priceUsdPerMonth,
     ctaLabel: 'Upgrade to Teams',
     icon: <Users className="h-5 w-5 text-text-primary" />,
     colors: ['var(--text-primary)', 'var(--accent-ai-text)', 'var(--accent-ai)'],
@@ -79,7 +90,12 @@ const TIERS: PricingTier[] = [
     pixelSize: 1.6,
     opacity: 0.3,
     introDelay: 180,
-    features: ['Shared workspaces', 'Team access controls', 'Priority support'],
+    features: [
+      'Unlimited shared workspaces',
+      `${PLAN_CONFIGS.team.maxDesignRunsPerDay} AI designs & ${PLAN_CONFIGS.team.maxSpecRunsPerDay} specs / day`,
+      `${formatTokenBudget(PLAN_CONFIGS.team.maxTokensPerDay)} tokens/day · All models`,
+      `${PLAN_CONFIGS.team.trashRetentionDays}-day Trash retention`,
+    ],
   },
 ]
 

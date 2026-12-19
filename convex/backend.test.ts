@@ -616,6 +616,10 @@ describe('Convex Backend Architecture', () => {
   it('projects.list reports hasMore instead of silently truncating the dashboard', async () => {
     const t = convexTest(schema, modules)
     const asOwner = t.withIdentity(OWNER_IDENTITY)
+    await t.mutation(internal.usageQuotas.setAccountPlan, {
+      scopeKey: `user:${OWNER_IDENTITY.tokenIdentifier}`,
+      plan: 'pro',
+    })
 
     for (let i = 0; i < 310; i++) {
       await asOwner.mutation(api.projects.create, { roomId: `room-cap-${i}` })
@@ -888,5 +892,141 @@ describe('Convex Backend Architecture', () => {
     expect(summary?.owned[0].isPinned).toBe(true)
     expect(summary?.owned[0].activeUsers).toBe(1)
     expect(summary?.owned[0].canManage).toBe(true)
+  })
+
+  it('enforces strict Starter plan limits, cooldown, global free Neuron circuit breaker, and refunds', async () => {
+    const t = convexTest(schema, modules)
+    const asOwner = t.withIdentity(OWNER_IDENTITY)
+    const scopeKey = `user:${OWNER_IDENTITY.tokenIdentifier}`
+
+    // Default plan is Starter
+    const initialQuota = await asOwner.query(api.usageQuotas.getMyQuota, {})
+    expect(initialQuota?.plan).toBe('starter')
+    expect(initialQuota?.limits.maxProjects).toBe(3)
+    expect(initialQuota?.limits.maxDesignRunsPerDay).toBe(3)
+    expect(initialQuota?.limits.maxSpecRunsPerDay).toBe(1)
+    expect(initialQuota?.limits.allowedTiers).toEqual(['fast'])
+
+    // Max 3 active projects on Starter
+    const p1 = await asOwner.mutation(api.projects.create, { roomId: 'room-lim-1' })
+    await asOwner.mutation(api.projects.create, { roomId: 'room-lim-2' })
+    await asOwner.mutation(api.projects.create, { roomId: 'room-lim-3' })
+    await expect(asOwner.mutation(api.projects.create, { roomId: 'room-lim-4' })).rejects.toThrow(
+      /Project limit reached/
+    )
+
+    // Trashing one frees an active slot (7-day retention on Starter)
+    await asOwner.mutation(api.projects.moveToTrash, { projectId: p1 })
+    const trashedDoc = await t.run(async (ctx) => ctx.db.get(p1))
+    expect(trashedDoc!.trashExpiresAt! - trashedDoc!.trashedAt!).toBe(7 * 24 * 60 * 60 * 1000)
+    await asOwner.mutation(api.projects.create, { roomId: 'room-lim-4' })
+
+    // Prompt length and canvas node count guards on Starter
+    const longPrompt = await t.mutation(internal.usageQuotas.reserveAiRun, {
+      scopeKey,
+      kind: 'design',
+      promptLength: 1001,
+      canvasNodeCount: 5,
+    })
+    expect(longPrompt.ok).toBe(false)
+    if (!longPrompt.ok) expect(longPrompt.reason).toBe('prompt_too_long')
+
+    const largeGraph = await t.mutation(internal.usageQuotas.reserveAiRun, {
+      scopeKey,
+      kind: 'design',
+      promptLength: 100,
+      canvasNodeCount: 26,
+    })
+    expect(largeGraph.ok).toBe(false)
+    if (!largeGraph.ok) expect(largeGraph.reason).toBe('canvas_too_large')
+
+    // Reserve first design run succeeds, immediate second hits 30s cooldown
+    const first = await t.mutation(internal.usageQuotas.reserveAiRun, {
+      scopeKey,
+      kind: 'design',
+      promptLength: 50,
+      canvasNodeCount: 5,
+    })
+    expect(first.ok).toBe(true)
+    if (!first.ok) return
+
+    const cooldownHit = await t.mutation(internal.usageQuotas.reserveAiRun, {
+      scopeKey,
+      kind: 'design',
+      promptLength: 50,
+      canvasNodeCount: 5,
+    })
+    expect(cooldownHit.ok).toBe(false)
+    if (!cooldownHit.ok) expect(cooldownHit.reason).toBe('cooldown')
+
+    // Failed run refunds reserved slot and Neurons
+    await t.mutation(internal.usageQuotas.finalizeAiRun, {
+      scopeKey,
+      dayKey: first.dayKey,
+      kind: 'design',
+      reservedNeurons: first.reservedNeurons,
+      actualTokens: 0,
+      actualNeurons: 0,
+      bypassGlobalFreeBudget: false,
+      succeeded: false,
+    })
+    const afterRefund = await asOwner.query(api.usageQuotas.getMyQuota, { dayKey: first.dayKey })
+    expect(afterRefund?.usage.designRuns).toBe(0)
+
+    // Exhaust global free-tier Neuron circuit breaker (8,500) -> blocks Starter, allows Pro
+    await t.run(async (ctx) => {
+      const existingGlobal = await ctx.db
+        .query('usageQuotas')
+        .withIndex('by_scopeKey_and_dayKey', (q) =>
+          q.eq('scopeKey', 'global:free').eq('dayKey', first.dayKey)
+        )
+        .unique()
+      if (existingGlobal) {
+        await ctx.db.patch(existingGlobal._id, { neuronsEstimated: 8_450 })
+      } else {
+        await ctx.db.insert('usageQuotas', {
+          scopeKey: 'global:free',
+          dayKey: first.dayKey,
+          designRuns: 50,
+          specRuns: 10,
+          tokensUsed: 500_000,
+          neuronsEstimated: 8_450,
+          lastRequestAt: 0,
+        })
+      }
+    })
+    // Wait out cooldown in DB for clean assertion
+    await t.run(async (ctx) => {
+      const row = await ctx.db
+        .query('usageQuotas')
+        .withIndex('by_scopeKey_and_dayKey', (q) =>
+          q.eq('scopeKey', scopeKey).eq('dayKey', first.dayKey)
+        )
+        .unique()
+      if (row) await ctx.db.patch(row._id, { lastRequestAt: 0 })
+    })
+
+    const blockedGlobal = await t.mutation(internal.usageQuotas.reserveAiRun, {
+      scopeKey,
+      kind: 'design',
+      promptLength: 50,
+      canvasNodeCount: 5,
+    })
+    expect(blockedGlobal.ok).toBe(false)
+    if (!blockedGlobal.ok) expect(blockedGlobal.reason).toBe('global_free_budget_exhausted')
+
+    // Upgrading to Pro bypasses the free global circuit breaker and allows smart/spec tiers
+    await t.mutation(internal.usageQuotas.setAccountPlan, { scopeKey, plan: 'pro' })
+    const proRun = await t.mutation(internal.usageQuotas.reserveAiRun, {
+      scopeKey,
+      kind: 'design',
+      promptLength: 50,
+      canvasNodeCount: 5,
+    })
+    expect(proRun.ok).toBe(true)
+    if (proRun.ok) {
+      expect(proRun.allowedTiers).toEqual(['fast', 'smart', 'spec'])
+      expect(proRun.maxToolRounds).toBe(3)
+    }
   })
 })

@@ -12,7 +12,7 @@ import {
   resolveProjectAccess,
 } from '../lib/access'
 import { toCanvasSnapshot, type CanvasSnapshot } from '../lib/canvasSnapshot'
-import { DEFAULT_TRASH_RETENTION_DAYS } from '../lib/specTemplates'
+import { getAccountScopeKey, getPlanConfig, resolvePlanId } from '../lib/plans'
 
 const ACTIVE_PRESENCE_WINDOW_MS = 60 * 1000
 const ACTIVE_PRESENCE_QUERY_CAP = 1000
@@ -211,6 +211,47 @@ export async function listAccessibleProjectSummaries(
   }
 }
 
+async function getAccountPlanConfig(
+  ctx: MutationCtx,
+  ownerId: string,
+  orgId?: string | null
+) {
+  const scopeKey = getAccountScopeKey(ownerId, orgId)
+  const planRow = await ctx.db
+    .query('accountPlans')
+    .withIndex('by_scopeKey', (q) => q.eq('scopeKey', scopeKey))
+    .unique()
+  return getPlanConfig(resolvePlanId(planRow?.plan))
+}
+
+async function assertCanCreateProject(
+  ctx: MutationCtx,
+  identity: UserIdentity,
+  orgId?: string | null
+) {
+  const planConfig = await getAccountPlanConfig(ctx, identity.tokenIdentifier, orgId)
+  if (planConfig.maxProjects === null) return
+
+  const rawProjects = orgId
+    ? await ctx.db
+        .query('projects')
+        .withIndex('by_orgId', (q) => q.eq('orgId', orgId))
+        .take(planConfig.maxProjects + 50)
+    : (
+        await ctx.db
+          .query('projects')
+          .withIndex('by_ownerId', (q) => q.eq('ownerId', identity.tokenIdentifier))
+          .take(planConfig.maxProjects + 50)
+      ).filter((p) => !p.orgId)
+
+  const activeCount = rawProjects.filter((p) => p.trashedAt === undefined).length
+  if (activeCount >= planConfig.maxProjects) {
+    throw new ConvexError(
+      `Project limit reached (${activeCount}/${planConfig.maxProjects} active projects on the ${planConfig.name} plan). Delete or move a project to Trash, or upgrade for unlimited projects.`
+    )
+  }
+}
+
 export async function createProjectRecord(
   ctx: MutationCtx,
   identity: UserIdentity,
@@ -253,6 +294,7 @@ export async function createProjectRecord(
   const canvasSnapshot = template ? toCanvasSnapshot(template.nodes, template.edges) : undefined
 
   const { orgId } = extractOrgContext(identity)
+  await assertCanCreateProject(ctx, identity, orgId)
   const now = Date.now()
   return await ctx.db.insert('projects', {
     ownerId: identity.tokenIdentifier,
@@ -559,9 +601,10 @@ export async function moveProjectToTrashRecord(
 ) {
   const now = Date.now()
   if (project.trashedAt !== undefined) return true
+  const planConfig = await getAccountPlanConfig(ctx, project.ownerId, project.orgId)
   await ctx.db.patch(project._id, {
     trashedAt: now,
-    trashExpiresAt: now + DEFAULT_TRASH_RETENTION_DAYS * DAY_MS,
+    trashExpiresAt: now + planConfig.trashRetentionDays * DAY_MS,
     trashedBy: identity.tokenIdentifier,
     preTrashStatus: project.status,
     updatedAt: now,
@@ -592,11 +635,19 @@ export async function bulkMoveProjectsToTrash(
   projectIds: readonly Id<'projects'>[]
 ) {
   const now = Date.now()
+  const retentionCache = new Map<string, number>()
   return bulkApplyProjectAction(ctx, identity, projectIds, async (project) => {
     if (project.trashedAt !== undefined) return
+    const scopeKey = getAccountScopeKey(project.ownerId, project.orgId)
+    let retentionDays = retentionCache.get(scopeKey)
+    if (retentionDays === undefined) {
+      const planConfig = await getAccountPlanConfig(ctx, project.ownerId, project.orgId)
+      retentionDays = planConfig.trashRetentionDays
+      retentionCache.set(scopeKey, retentionDays)
+    }
     await ctx.db.patch(project._id, {
       trashedAt: now,
-      trashExpiresAt: now + DEFAULT_TRASH_RETENTION_DAYS * DAY_MS,
+      trashExpiresAt: now + retentionDays * DAY_MS,
       trashedBy: identity.tokenIdentifier,
       preTrashStatus: project.status,
       updatedAt: now,
@@ -641,6 +692,7 @@ export async function duplicateProjectRecord(
   }
 
   const { orgId } = extractOrgContext(identity)
+  await assertCanCreateProject(ctx, identity, orgId)
   const now = Date.now()
   const copyName = args.name?.trim() || `${source.name} (Copy)`
 

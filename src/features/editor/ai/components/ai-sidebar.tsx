@@ -1,6 +1,7 @@
 'use client'
 
 import React from 'react'
+import Link from 'next/link'
 import {
   X,
   FileText,
@@ -34,6 +35,7 @@ import {
   STARTER_PROMPTS,
 } from '@/features/editor/ai/lib/ai-catalog'
 import { useAiArchitectSession } from '@/features/editor/ai/hooks/use-ai-architect'
+import { PLAN_CONFIGS, formatTokenBudget } from '@/convex/lib/plans'
 import PromptBar from './prompt-bar'
 import StatusMark from './status-mark'
 import ThoughtLine from './thought-line'
@@ -66,6 +68,9 @@ export function AISidebar({ isOpen, onClose, projectId, isReadOnly = false }: AI
     availableModels,
     preferredDefaultModel,
     preferredDefaultEffort,
+    quota,
+    isDesignQuotaExhausted,
+    isSpecQuotaExhausted,
     selectedCount,
     isSomeoneElseThinking,
     collaboratorThinkingName,
@@ -149,6 +154,66 @@ export function AISidebar({ isOpen, onClose, projectId, isReadOnly = false }: AI
                 </EditorButton>
               </div>
             </div>
+
+            {/* Daily Plan Usage Meter */}
+            {quota && !isReadOnly && (
+              <div className="mb-2 rounded-xl bg-bg-elevated/80 px-3 py-2 space-y-1.5 flex-shrink-0">
+                <div className="flex items-center justify-between gap-2 text-[11px]">
+                  <span className="font-medium text-text-secondary">
+                    {PLAN_CONFIGS[quota.plan].name} plan
+                  </span>
+                  <div className="flex items-center gap-2 font-mono text-[10px] text-text-muted tabular-nums">
+                    <span>
+                      D {quota.usage.designRuns}/{quota.limits.maxDesignRunsPerDay}
+                    </span>
+                    <span>
+                      S {quota.usage.specRuns}/{quota.limits.maxSpecRunsPerDay}
+                    </span>
+                    <span>
+                      {formatTokenBudget(quota.usage.tokensUsed)}/
+                      {formatTokenBudget(quota.limits.maxTokensPerDay)}
+                    </span>
+                    {quota.plan === 'starter' && (
+                      <Link
+                        href="/#pricing"
+                        className="font-sans font-medium text-accent-primary hover:underline"
+                      >
+                        Upgrade
+                      </Link>
+                    )}
+                  </div>
+                </div>
+                {(() => {
+                  const ratios = [
+                    quota.usage.designRuns / Math.max(1, quota.limits.maxDesignRunsPerDay),
+                    quota.usage.specRuns / Math.max(1, quota.limits.maxSpecRunsPerDay),
+                    quota.usage.tokensUsed / Math.max(1, quota.limits.maxTokensPerDay),
+                  ]
+                  const pct = Math.min(100, Math.round(Math.max(...ratios) * 100))
+                  const barColor = quota.globalFreeExhausted
+                    ? 'bg-state-error'
+                    : pct >= 100
+                      ? 'bg-state-error'
+                      : pct >= 75
+                        ? 'bg-state-warning'
+                        : 'bg-accent-primary'
+                  return (
+                    <div className="h-1 w-full rounded-sm bg-white/[0.06] overflow-hidden">
+                      <div
+                        className={cn('h-full transition-all duration-300', barColor)}
+                        style={{ width: `${quota.globalFreeExhausted ? 100 : pct}%` }}
+                      />
+                    </div>
+                  )
+                })()}
+                {quota.globalFreeExhausted && (
+                  <p className="text-[10px] text-state-error leading-snug">
+                    Daily free AI capacity reached. Resets at 00:00 UTC. Upgrade for uninterrupted
+                    access.
+                  </p>
+                )}
+              </div>
+            )}
 
             {/* AI Architect Tab Content */}
             <TabsContent
@@ -372,6 +437,20 @@ export function AISidebar({ isOpen, onClose, projectId, isReadOnly = false }: AI
                   <div className="rounded-2xl bg-bg-elevated p-3 text-xs text-text-muted">
                     This room is view-only. Ask the owner for edit access to prompt AI Architect.
                   </div>
+                ) : isDesignQuotaExhausted ? (
+                  <div className="rounded-2xl bg-bg-elevated p-3 flex items-center justify-between gap-3 text-xs text-text-muted">
+                    <span>
+                      {quota?.globalFreeExhausted
+                        ? 'Daily free AI capacity reached. Resets at 00:00 UTC.'
+                        : 'Daily AI design limit reached. Resets at 00:00 UTC.'}
+                    </span>
+                    <Link
+                      href="/#pricing"
+                      className="shrink-0 font-medium text-accent-primary hover:underline"
+                    >
+                      Upgrade
+                    </Link>
+                  </div>
                 ) : (
                   <PromptBar
                     placeholder={
@@ -568,6 +647,20 @@ export function AISidebar({ isOpen, onClose, projectId, isReadOnly = false }: AI
                 {isReadOnly ? (
                   <div className="rounded-2xl bg-bg-elevated p-3 text-xs text-text-muted">
                     This room is view-only. Ask the owner for edit access to generate specs.
+                  </div>
+                ) : isSpecQuotaExhausted ? (
+                  <div className="rounded-2xl bg-bg-elevated p-3 flex items-center justify-between gap-3 text-xs text-text-muted">
+                    <span>
+                      {quota?.globalFreeExhausted
+                        ? 'Daily free AI capacity reached. Resets at 00:00 UTC.'
+                        : 'Daily spec limit reached. Resets at 00:00 UTC.'}
+                    </span>
+                    <Link
+                      href="/#pricing"
+                      className="shrink-0 font-medium text-accent-primary hover:underline"
+                    >
+                      Upgrade
+                    </Link>
                   </div>
                 ) : (
                   <PromptBar

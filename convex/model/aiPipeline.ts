@@ -363,6 +363,7 @@ export interface DesignPipelineInput {
   selectedEdgeIds?: string[]
   viewportCenter?: { x: number; y: number }
   history?: Array<{ role: 'user' | 'assistant'; content: string }>
+  maxToolRounds?: number
 }
 
 export interface DesignPipelineOutput {
@@ -516,7 +517,11 @@ export async function runDesignPipeline(
         let prevBatchSignature = ''
         let lastContent = response.content
 
-        for (let round = 0; round < MAX_TOOL_ROUNDS; round++) {
+        const allowedToolRounds = Math.max(
+          1,
+          Math.min(MAX_TOOL_ROUNDS, input.maxToolRounds ?? MAX_TOOL_ROUNDS)
+        )
+        for (let round = 0; round < allowedToolRounds; round++) {
           if (response.toolCalls.length === 0) break
 
           const batchSignature = serializeToolBatchSignature(response.toolCalls)
@@ -575,7 +580,7 @@ export async function runDesignPipeline(
           })
 
           // Self-heal whenever any tool call in this round failed and rounds remain.
-          if (roundFailed > 0 && round < MAX_TOOL_ROUNDS - 1) {
+          if (roundFailed > 0 && round < allowedToolRounds - 1) {
             messages.push({
               role: 'assistant',
               content: response.content || '',

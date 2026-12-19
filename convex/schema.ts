@@ -188,4 +188,21 @@ export default defineSchema({
   })
     .index('by_modelId', ['modelId'])
     .index('by_active_and_priority', ['active', 'priority']),
+
+  accountPlans: defineTable({
+    scopeKey: v.string(),
+    plan: v.union(v.literal('starter'), v.literal('pro'), v.literal('team')),
+    updatedAt: v.number(),
+    note: v.optional(v.string()),
+  }).index('by_scopeKey', ['scopeKey']),
+
+  usageQuotas: defineTable({
+    scopeKey: v.string(),
+    dayKey: v.string(),
+    designRuns: v.number(),
+    specRuns: v.number(),
+    tokensUsed: v.number(),
+    neuronsEstimated: v.number(),
+    lastRequestAt: v.number(),
+  }).index('by_scopeKey_and_dayKey', ['scopeKey', 'dayKey']),
 })
