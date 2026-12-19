@@ -68,6 +68,7 @@ export interface PromptBarProps {
   efforts?: string[];
   defaultEffort?: string;
   onEffortChange?: (effort: string) => void;
+  afterEffort?: ReactNode;
   busy?: boolean;
   onSend?: (text: string, detail: PromptBarSendDetail) => void;
   onStop?: () => void;
@@ -230,6 +231,7 @@ const PromptBar: React.FC<PromptBarProps> = ({
   efforts = DEFAULT_EFFORTS,
   defaultEffort = '',
   onEffortChange,
+  afterEffort,
   busy = false,
   onSend,
   onStop,
@@ -834,6 +836,7 @@ const PromptBar: React.FC<PromptBarProps> = ({
               <span>{level}</span>
             </button>
           ) : null}
+          {afterEffort ?? null}
           <span className="flex-auto" />
           {onDictate ? (
             <button

@@ -35,11 +35,136 @@ import {
   STARTER_PROMPTS,
 } from '@/features/editor/ai/lib/ai-catalog'
 import { useAiArchitectSession } from '@/features/editor/ai/hooks/use-ai-architect'
-import { PLAN_CONFIGS, formatTokenBudget } from '@/convex/lib/plans'
+import { PLAN_CONFIGS, formatTokenBudget, type PlanId } from '@/convex/lib/plans'
 import PromptBar from './prompt-bar'
 import StatusMark from './status-mark'
 import ThoughtLine from './thought-line'
 import { SpecPreviewDialog } from './spec-preview-dialog'
+
+interface QuotaRingData {
+  plan: PlanId
+  usage: {
+    designRuns: number
+    specRuns: number
+    tokensUsed: number
+  }
+  limits: {
+    maxDesignRunsPerDay: number
+    maxSpecRunsPerDay: number
+    maxTokensPerDay: number
+  }
+  globalFreeExhausted: boolean
+}
+
+function UsageRing({ quota }: { quota: QuotaRingData }) {
+  const ratios = [
+    quota.usage.designRuns / Math.max(1, quota.limits.maxDesignRunsPerDay),
+    quota.usage.specRuns / Math.max(1, quota.limits.maxSpecRunsPerDay),
+    quota.usage.tokensUsed / Math.max(1, quota.limits.maxTokensPerDay),
+  ]
+  const ratio = quota.globalFreeExhausted ? 1 : Math.min(1, Math.max(0, ...ratios))
+  const size = 16
+  const stroke = 2
+  const r = (size - stroke) / 2
+  const circumference = 2 * Math.PI * r
+  const dashOffset = circumference * (1 - ratio)
+  const strokeColor =
+    quota.globalFreeExhausted || ratio >= 1
+      ? 'var(--state-error)'
+      : ratio >= 0.75
+        ? 'var(--state-warning)'
+        : 'var(--accent-primary)'
+
+  return (
+    <div
+      className="relative flex-none group"
+      onMouseDown={(e) => e.preventDefault()}
+      onClick={(e) => e.stopPropagation()}
+    >
+      <button
+        type="button"
+        aria-label={`Daily usage: ${Math.round(ratio * 100)}% used`}
+        className="inline-grid h-7 w-7 cursor-default place-items-center rounded-lg border-0 bg-transparent p-0 outline-none transition-colors hover:bg-white/[0.06] focus-visible:bg-white/[0.06]"
+      >
+        <svg
+          width={size}
+          height={size}
+          viewBox={`0 0 ${size} ${size}`}
+          className="-rotate-90"
+          aria-hidden="true"
+        >
+          <circle
+            cx={size / 2}
+            cy={size / 2}
+            r={r}
+            fill="none"
+            stroke="rgba(255,255,255,0.12)"
+            strokeWidth={stroke}
+          />
+          {ratio > 0 && (
+            <circle
+              cx={size / 2}
+              cy={size / 2}
+              r={r}
+              fill="none"
+              stroke={strokeColor}
+              strokeWidth={stroke}
+              strokeLinecap="round"
+              strokeDasharray={circumference}
+              strokeDashoffset={dashOffset}
+              className="transition-[stroke-dashoffset,stroke] duration-300"
+            />
+          )}
+        </svg>
+      </button>
+
+      <div
+        role="tooltip"
+        className="pointer-events-none absolute bottom-full left-1/2 z-40 mb-2 w-44 -translate-x-1/2 rounded-xl bg-bg-subtle p-2.5 shadow-xl opacity-0 translate-y-1 transition-all duration-150 group-hover:pointer-events-auto group-hover:opacity-100 group-hover:translate-y-0 group-focus-within:pointer-events-auto group-focus-within:opacity-100 group-focus-within:translate-y-0"
+      >
+        <div className="flex items-center justify-between gap-2 pb-1.5 mb-1.5 border-b border-white/[0.06]">
+          <span className="text-[11px] font-medium text-text-primary">
+            {PLAN_CONFIGS[quota.plan].name}
+          </span>
+          {quota.plan === 'starter' && (
+            <Link
+              href="/#pricing"
+              className="text-[10px] font-medium text-accent-primary hover:underline"
+            >
+              Upgrade
+            </Link>
+          )}
+        </div>
+        <div className="space-y-1 text-[10px] tabular-nums">
+          <div className="flex items-center justify-between text-text-muted">
+            <span>Designs</span>
+            <span className="font-mono text-text-secondary">
+              {quota.usage.designRuns}/{quota.limits.maxDesignRunsPerDay}
+            </span>
+          </div>
+          <div className="flex items-center justify-between text-text-muted">
+            <span>Specs</span>
+            <span className="font-mono text-text-secondary">
+              {quota.usage.specRuns}/{quota.limits.maxSpecRunsPerDay}
+            </span>
+          </div>
+          <div className="flex items-center justify-between text-text-muted">
+            <span>Tokens</span>
+            <span className="font-mono text-text-secondary">
+              {formatTokenBudget(quota.usage.tokensUsed)}/
+              {formatTokenBudget(quota.limits.maxTokensPerDay)}
+            </span>
+          </div>
+        </div>
+        {quota.globalFreeExhausted && (
+          <p className="mt-1.5 pt-1.5 border-t border-white/[0.06] text-[10px] text-state-error leading-snug">
+            Free capacity reached · 00:00 UTC
+          </p>
+        )}
+      </div>
+    </div>
+  )
+}
 
 interface AISidebarProps {
   isOpen: boolean
@@ -154,66 +279,6 @@ export function AISidebar({ isOpen, onClose, projectId, isReadOnly = false }: AI
                 </EditorButton>
               </div>
             </div>
-
-            {/* Daily Plan Usage Meter */}
-            {quota && !isReadOnly && (
-              <div className="mb-2 rounded-xl bg-bg-elevated/80 px-3 py-2 space-y-1.5 flex-shrink-0">
-                <div className="flex items-center justify-between gap-2 text-[11px]">
-                  <span className="font-medium text-text-secondary">
-                    {PLAN_CONFIGS[quota.plan].name} plan
-                  </span>
-                  <div className="flex items-center gap-2 font-mono text-[10px] text-text-muted tabular-nums">
-                    <span>
-                      D {quota.usage.designRuns}/{quota.limits.maxDesignRunsPerDay}
-                    </span>
-                    <span>
-                      S {quota.usage.specRuns}/{quota.limits.maxSpecRunsPerDay}
-                    </span>
-                    <span>
-                      {formatTokenBudget(quota.usage.tokensUsed)}/
-                      {formatTokenBudget(quota.limits.maxTokensPerDay)}
-                    </span>
-                    {quota.plan === 'starter' && (
-                      <Link
-                        href="/#pricing"
-                        className="font-sans font-medium text-accent-primary hover:underline"
-                      >
-                        Upgrade
-                      </Link>
-                    )}
-                  </div>
-                </div>
-                {(() => {
-                  const ratios = [
-                    quota.usage.designRuns / Math.max(1, quota.limits.maxDesignRunsPerDay),
-                    quota.usage.specRuns / Math.max(1, quota.limits.maxSpecRunsPerDay),
-                    quota.usage.tokensUsed / Math.max(1, quota.limits.maxTokensPerDay),
-                  ]
-                  const pct = Math.min(100, Math.round(Math.max(...ratios) * 100))
-                  const barColor = quota.globalFreeExhausted
-                    ? 'bg-state-error'
-                    : pct >= 100
-                      ? 'bg-state-error'
-                      : pct >= 75
-                        ? 'bg-state-warning'
-                        : 'bg-accent-primary'
-                  return (
-                    <div className="h-1 w-full rounded-sm bg-white/[0.06] overflow-hidden">
-                      <div
-                        className={cn('h-full transition-all duration-300', barColor)}
-                        style={{ width: `${quota.globalFreeExhausted ? 100 : pct}%` }}
-                      />
-                    </div>
-                  )
-                })()}
-                {quota.globalFreeExhausted && (
-                  <p className="text-[10px] text-state-error leading-snug">
-                    Daily free AI capacity reached. Resets at 00:00 UTC. Upgrade for uninterrupted
-                    access.
-                  </p>
-                )}
-              </div>
-            )}
 
             {/* AI Architect Tab Content */}
             <TabsContent
@@ -468,6 +533,7 @@ export function AISidebar({ isOpen, onClose, projectId, isReadOnly = false }: AI
                     defaultModel={preferredDefaultModel}
                     efforts={EFFORT_LEVELS}
                     defaultEffort={preferredDefaultEffort}
+                    afterEffort={quota ? <UsageRing quota={quota} /> : undefined}
                     busy={isGeneratingDesign}
                     onSend={handleSendMessage}
                     onStop={handleStopGeneration}
@@ -681,6 +747,7 @@ export function AISidebar({ isOpen, onClose, projectId, isReadOnly = false }: AI
                     disabled={!hasCanvasNodes || isGeneratingSpec || isSomeoneElseThinking}
                     efforts={EFFORT_LEVELS}
                     defaultEffort={preferredDefaultEffort}
+                    afterEffort={quota ? <UsageRing quota={quota} /> : undefined}
                     busy={false}
                     onSend={(text, detail) =>
                       handleGenerateSpec({
