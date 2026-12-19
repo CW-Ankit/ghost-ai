@@ -1,6 +1,7 @@
 'use client'
 
 import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react'
+import dynamic from 'next/dynamic'
 import { useParams, useRouter } from 'next/navigation'
 import Link from 'next/link'
 import {
@@ -20,7 +21,6 @@ import { editorButtonClass } from '@/components/ui/editor-button-styles'
 import { EditorShell } from '@/features/dashboard'
 import { SearchCommandBar } from '@/features/dashboard'
 import { useProjectActions } from '@/hooks/use-project-actions'
-import { ProjectDialogsComponent } from '@/features/dashboard'
 import { useMutation } from 'convex/react'
 import { api } from '@/convex/_generated/api'
 import { useReactFlow } from '@xyflow/react'
@@ -28,13 +28,26 @@ import type { CanvasEdge, CanvasNode } from '@/lib/canvas/types'
 import type { QuickActionItem } from '@/lib/search/search-engine'
 import { cn } from '@/lib/utils'
 import { toast } from 'sonner'
-import { StarterTemplatesModal } from '@/features/dashboard'
 import type { CanvasTemplate } from '@/lib/templates'
-import { AISidebar } from '../ai/components/ai-sidebar'
 import { useEditorRoom } from '../context/editor-room-context'
 import { AccessDenied } from './access-denied'
 import { DEFAULT_TRASH_RETENTION_DAYS } from '@/convex/lib/specTemplates'
 import { exportCanvasToPng } from '@/features/editor/canvas/lib/canvas-export'
+
+const AISidebar = dynamic(
+  () => import('../ai/components/ai-sidebar').then((m) => m.AISidebar),
+  { ssr: false }
+)
+
+const ProjectDialogsComponent = dynamic(
+  () => import('@/features/dashboard').then((m) => m.ProjectDialogsComponent),
+  { ssr: false }
+)
+
+const StarterTemplatesModal = dynamic(
+  () => import('@/features/dashboard').then((m) => m.StarterTemplatesModal),
+  { ssr: false }
+)
 
 interface WorkspaceShellProps {
   children: React.ReactNode
@@ -136,6 +149,10 @@ function WorkspaceShellInner({ children }: WorkspaceShellProps) {
   }, [project?._id, setPresence, clearPresence])
 
   const [aiSidebarOpen, setAiSidebarOpen] = useState(false)
+  const [aiSidebarMounted, setAiSidebarMounted] = useState(false)
+  if (aiSidebarOpen && !aiSidebarMounted) {
+    setAiSidebarMounted(true)
+  }
   const [templatesModalOpen, setTemplatesModalOpen] = useState(false)
   const [initialModalTemplate, setInitialModalTemplate] = useState<CanvasTemplate | null>(null)
   const [exportLoading, setExportLoading] = useState(false)
@@ -477,28 +494,32 @@ function WorkspaceShellInner({ children }: WorkspaceShellProps) {
       <div className="flex-1 flex overflow-hidden relative h-full">
         <div className="flex-1 relative bg-bg-base overflow-hidden">{children}</div>
 
-        <AISidebar
-          isOpen={aiSidebarOpen}
-          onClose={() => setAiSidebarOpen(false)}
-          projectId={project?._id}
-          isReadOnly={isReadOnly}
-        />
+        {aiSidebarMounted && (
+          <AISidebar
+            isOpen={aiSidebarOpen}
+            onClose={() => setAiSidebarOpen(false)}
+            projectId={project?._id}
+            isReadOnly={isReadOnly}
+          />
+        )}
       </div>
 
       {/* Share dialog renders via ProjectDialogsComponent below, derived from
           the target project (actions.selectedProject) rather than the room. */}
-      <ProjectDialogsComponent state={actions} />
-      <StarterTemplatesModal
-        open={templatesModalOpen}
-        onOpenChange={(isOpen) => {
-          setTemplatesModalOpen(isOpen)
-          if (!isOpen) setInitialModalTemplate(null)
-        }}
-        onSelectTemplate={handleSelectTemplate}
-        hasExistingNodes={!isStorageLoaded || nodeCount > 0}
-        initialTemplate={initialModalTemplate}
-        onDismissInitialTemplate={() => setInitialModalTemplate(null)}
-      />
+      {actions.activeDialog !== null && <ProjectDialogsComponent state={actions} />}
+      {templatesModalOpen && (
+        <StarterTemplatesModal
+          open={templatesModalOpen}
+          onOpenChange={(isOpen) => {
+            setTemplatesModalOpen(isOpen)
+            if (!isOpen) setInitialModalTemplate(null)
+          }}
+          onSelectTemplate={handleSelectTemplate}
+          hasExistingNodes={!isStorageLoaded || nodeCount > 0}
+          initialTemplate={initialModalTemplate}
+          onDismissInitialTemplate={() => setInitialModalTemplate(null)}
+        />
+      )}
     </EditorShell>
   )
 }

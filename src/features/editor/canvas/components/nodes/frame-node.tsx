@@ -66,6 +66,7 @@ function FrameNodeComponent({ id, data, selected, width, height }: NodeProps<Can
     }
   }
 
+  // Exclude `selected` from Rough.js path generation so selection clicks never recompute geometry.
   const roughPaths = useMemo(
     () =>
       buildRoughShapePaths({
@@ -73,7 +74,7 @@ function FrameNodeComponent({ id, data, selected, width, height }: NodeProps<Can
         width: boxWidth,
         height: boxHeight,
         fillColor: `${color.fill}38`,
-        strokeColor: selected ? '#00c8d4' : color.stroke,
+        strokeColor: color.stroke,
         fillStyle,
         borderStyle,
         strokeWidth,
@@ -81,7 +82,7 @@ function FrameNodeComponent({ id, data, selected, width, height }: NodeProps<Can
         roundness: 'sharp',
         seed,
       }),
-    [boxWidth, boxHeight, color.fill, color.stroke, selected, fillStyle, borderStyle, strokeWidth, roughness, seed]
+    [boxWidth, boxHeight, color.fill, color.stroke, fillStyle, borderStyle, strokeWidth, roughness, seed]
   )
 
   return (
@@ -147,17 +148,26 @@ function FrameNodeComponent({ id, data, selected, width, height }: NodeProps<Can
         viewBox={`0 0 ${boxWidth} ${boxHeight}`}
         className="w-full h-full overflow-visible pointer-events-none"
       >
-        {roughPaths.map((p, idx) => (
-          <path
-            key={idx}
-            d={p.d}
-            fill={p.fill || 'none'}
-            stroke={p.stroke || 'none'}
-            strokeWidth={p.strokeWidth}
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          />
-        ))}
+        {roughPaths.map((p, idx) => {
+          const isOutlineStroke =
+            borderStyle !== 'none' &&
+            Boolean(p.stroke) &&
+            p.stroke !== 'none' &&
+            p.stroke !== 'transparent' &&
+            (!p.fill || p.fill === 'none') &&
+            p.stroke === color.stroke
+          return (
+            <path
+              key={idx}
+              d={p.d}
+              fill={p.fill || 'none'}
+              stroke={selected && isOutlineStroke ? '#00c8d4' : p.stroke || 'none'}
+              strokeWidth={p.strokeWidth}
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+          )
+        })}
       </svg>
     </div>
   )

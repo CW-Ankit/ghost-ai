@@ -101,127 +101,6 @@ export interface CustomCursorProps {
   zIndex?: number
 }
 
-const colorBrightnessCache = new Map<string, { brightness: number; isTransparent: boolean }>()
-let offscreenCanvasCtx: CanvasRenderingContext2D | null = null
-
-function getCSSColorBrightness(colorStr: string): {
-  brightness: number
-  isTransparent: boolean
-} {
-  if (!colorStr || colorStr === 'transparent' || colorStr === 'rgba(0, 0, 0, 0)') {
-    return { brightness: 0, isTransparent: true }
-  }
-
-  const cached = colorBrightnessCache.get(colorStr)
-  if (cached) return cached
-
-  if (colorStr.startsWith('#')) {
-    const hex = colorStr.slice(1)
-    let r = 0
-    let g = 0
-    let b = 0
-    let a = 1
-
-    if (hex.length === 3) {
-      r = parseInt(hex[0] + hex[0], 16)
-      g = parseInt(hex[1] + hex[1], 16)
-      b = parseInt(hex[2] + hex[2], 16)
-    } else if (hex.length === 6) {
-      r = parseInt(hex.slice(0, 2), 16)
-      g = parseInt(hex.slice(2, 4), 16)
-      b = parseInt(hex.slice(4, 6), 16)
-    } else if (hex.length === 8) {
-      r = parseInt(hex.slice(0, 2), 16)
-      g = parseInt(hex.slice(2, 4), 16)
-      b = parseInt(hex.slice(4, 6), 16)
-      a = parseInt(hex.slice(6, 8), 16) / 255
-    }
-
-    const brightness = r * 0.299 + g * 0.587 + b * 0.114
-    const result = { brightness, isTransparent: a < 0.5 }
-    colorBrightnessCache.set(colorStr, result)
-    return result
-  }
-
-  const rgbMatch = colorStr.match(
-    /rgba?\(\s*([\d.]+)[,\s]+([\d.]+)[,\s]+([\d.]+)(?:[,\s/]+([\d.]+))?\)/
-  )
-
-  if (rgbMatch) {
-    const r = parseFloat(rgbMatch[1])
-    const g = parseFloat(rgbMatch[2])
-    const b = parseFloat(rgbMatch[3])
-    const a = rgbMatch[4] !== undefined ? parseFloat(rgbMatch[4]) : 1
-    const brightness = r * 0.299 + g * 0.587 + b * 0.114
-    const result = { brightness, isTransparent: a < 0.5 }
-    colorBrightnessCache.set(colorStr, result)
-    return result
-  }
-
-  try {
-    if (typeof document !== 'undefined') {
-      if (!offscreenCanvasCtx) {
-        const canvas = document.createElement('canvas')
-        canvas.width = 1
-        canvas.height = 1
-        offscreenCanvasCtx = canvas.getContext('2d', { willReadFrequently: true })
-      }
-      if (offscreenCanvasCtx) {
-        offscreenCanvasCtx.clearRect(0, 0, 1, 1)
-        offscreenCanvasCtx.fillStyle = colorStr
-        offscreenCanvasCtx.fillRect(0, 0, 1, 1)
-        const data = offscreenCanvasCtx.getImageData(0, 0, 1, 1).data
-        const a = data[3] / 255
-        const brightness = data[0] * 0.299 + data[1] * 0.587 + data[2] * 0.114
-        const result = { brightness, isTransparent: a < 0.5 }
-        if (colorBrightnessCache.size > 250) {
-          colorBrightnessCache.clear()
-        }
-        colorBrightnessCache.set(colorStr, result)
-        return result
-      }
-    }
-  } catch {
-    // fallback
-  }
-
-  return { brightness: 0, isTransparent: true }
-}
-
-function findElementBackground(element: Element | null): { brightness: number } {
-  let current: Element | null = element
-
-  while (current && current !== document.documentElement) {
-    let bg: string | null = null
-    try {
-      bg = window.getComputedStyle(current).backgroundColor
-    } catch {
-      bg = null
-    }
-    if (bg) {
-      const parsed = getCSSColorBrightness(bg)
-      if (!parsed.isTransparent) {
-        return { brightness: parsed.brightness }
-      }
-    }
-    current =
-      current.parentElement || ((current.getRootNode?.() as ShadowRoot)?.host as Element) || null
-  }
-
-  try {
-    const docBg = window.getComputedStyle(document.body).backgroundColor
-    const parsed = getCSSColorBrightness(docBg)
-    if (!parsed.isTransparent) {
-      return { brightness: parsed.brightness }
-    }
-  } catch {
-    // ignore
-  }
-
-  const isDark = document.documentElement.classList.contains('dark')
-  return { brightness: isDark ? 20 : 240 }
-}
-
 function isTextInputElement(el: Element | null): boolean {
   if (!el) return false
   const tag = el.tagName?.toLowerCase()
@@ -401,14 +280,18 @@ export const CustomCursor: React.FC<CustomCursorProps> = ({
 
       if (targetEl && targetEl === lastTargetElement) return
 
-      const bg = findElementBackground(targetEl)
-      const newFill = bg.brightness < 145 ? '#ffffff' : '#121214'
+      // Ghost AI is dark-only; avoid per-mousemove getComputedStyle ancestor walks
+      // unless an element explicitly opts into light tone via data-cursor-tone="light".
+      const isLightSurface = Boolean(
+        targetEl && typeof targetEl.closest === 'function' && targetEl.closest('[data-cursor-tone="light"]')
+      )
+      const newFill = isLightSurface ? '#121214' : '#ffffff'
       const newStroke =
         strokeColor !== 'auto'
           ? strokeColor
-          : bg.brightness < 145
-            ? 'rgba(8, 8, 9, 0.72)'
-            : 'rgba(255, 255, 255, 0.78)'
+          : isLightSurface
+            ? 'rgba(255, 255, 255, 0.85)'
+            : 'rgba(8, 8, 9, 0.72)'
 
       if (newFill !== lastResolvedFill) {
         lastResolvedFill = newFill
@@ -530,8 +413,10 @@ export const CustomCursor: React.FC<CustomCursorProps> = ({
       }
 
       const canvasState = resolveCanvasCursorState(target, mouseDown)
-      inCanvas = canvasState.inCanvas
-      cursor.setAttribute('data-in-canvas', inCanvas ? 'true' : 'false')
+      if (canvasState.inCanvas !== inCanvas) {
+        inCanvas = canvasState.inCanvas
+        cursor.setAttribute('data-in-canvas', inCanvas ? 'true' : 'false')
+      }
       setVariant(canvasState.variant, canvasState.resizeAngle)
 
       updateCursorColors(target)
@@ -622,23 +507,11 @@ export const CustomCursor: React.FC<CustomCursorProps> = ({
       cursor.style.opacity = '0'
     }
 
-    // Re-sync tool variant immediately when keyboard hotkeys change data-canvas-tool
-    const onKeyUp = () => {
-      if (mouseX >= 0 && mouseY >= 0) {
-        const el = document.elementFromPoint(mouseX, mouseY)
-        if (el) {
-          syncStateFromTarget(el, mouseX, mouseY)
-          wakeAnimation()
-        }
-      }
-    }
-
     document.addEventListener('mousemove', onMouseMove, { passive: true })
     document.addEventListener('mousedown', onMouseDown, { passive: true })
     document.addEventListener('mouseup', onMouseUp, { passive: true })
     document.addEventListener('mouseleave', onMouseLeave, { passive: true })
     document.addEventListener('mouseenter', onMouseEnter, { passive: true })
-    window.addEventListener('keyup', onKeyUp, { passive: true })
     window.addEventListener('blur', onWindowBlur, { passive: true })
 
     cursor.setAttribute('data-variant', 'pointer')
@@ -651,7 +524,6 @@ export const CustomCursor: React.FC<CustomCursorProps> = ({
       document.removeEventListener('mouseup', onMouseUp)
       document.removeEventListener('mouseleave', onMouseLeave)
       document.removeEventListener('mouseenter', onMouseEnter)
-      window.removeEventListener('keyup', onKeyUp)
       window.removeEventListener('blur', onWindowBlur)
 
       if (hideNativeCursor) {

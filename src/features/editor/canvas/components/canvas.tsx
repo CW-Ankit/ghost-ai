@@ -327,11 +327,13 @@ function CanvasInner({ projectId }: { projectId: string }) {
     }
   }, [])
 
-  // ——— Freehand drawing state ———
+  // ——— Freehand drawing state (ref-backed during stroke so CanvasInner never re-renders) ———
   const [isDrawing, setIsDrawing] = useState(false)
-  const [drawScreenPoints, setDrawScreenPoints] = useState<{ x: number; y: number }[]>([])
   const isDrawingRef = useRef(false)
   const drawPointsRef = useRef<{ x: number; y: number }[]>([])
+  const drawScreenPointsRef = useRef<{ x: number; y: number }[]>([])
+  const drawPathRef = useRef<SVGPathElement | null>(null)
+  const lastCursorPresenceAtRef = useRef(0)
 
   // ——— Drag-to-place shape / frame state ———
   const [shapeDrag, setShapeDrag] = useState<{
@@ -470,7 +472,8 @@ function CanvasInner({ projectId }: { projectId: string }) {
   const finishFreehand = useCallback(() => {
     isDrawingRef.current = false
     setIsDrawing(false)
-    setDrawScreenPoints([])
+    drawScreenPointsRef.current = []
+    drawPathRef.current?.setAttribute('d', '')
     const points = drawPointsRef.current
     drawPointsRef.current = []
     const newNode = buildFreehandNodeFromPoints(points, toolDefaults)
@@ -683,7 +686,11 @@ function CanvasInner({ projectId }: { projectId: string }) {
   const handleMouseMove = useCallback(
     (event: React.MouseEvent) => {
       const position = screenToFlowPosition({ x: event.clientX, y: event.clientY })
-      updateMyPresence({ cursor: position })
+      const now = performance.now()
+      if (now - lastCursorPresenceAtRef.current >= 40) {
+        lastCursorPresenceAtRef.current = now
+        updateMyPresence({ cursor: position })
+      }
 
       if (isErasingRef.current) {
         if (event.buttons === 0) {
@@ -704,8 +711,14 @@ function CanvasInner({ projectId }: { projectId: string }) {
           finishFreehand()
           return
         }
-        drawPointsRef.current = [...drawPointsRef.current, position]
-        setDrawScreenPoints((pts) => [...pts, { x: event.clientX, y: event.clientY }])
+        drawPointsRef.current.push(position)
+        drawScreenPointsRef.current.push({ x: event.clientX, y: event.clientY })
+        if (drawScreenPointsRef.current.length > 1) {
+          drawPathRef.current?.setAttribute(
+            'd',
+            buildSmoothFreehandPath(drawScreenPointsRef.current)
+          )
+        }
         return
       }
 
@@ -891,8 +904,9 @@ function CanvasInner({ projectId }: { projectId: string }) {
         const position = screenToFlowPosition({ x: event.clientX, y: event.clientY })
         isDrawingRef.current = true
         drawPointsRef.current = [position]
+        drawScreenPointsRef.current = [{ x: event.clientX, y: event.clientY }]
+        drawPathRef.current?.setAttribute('d', '')
         setIsDrawing(true)
-        setDrawScreenPoints([{ x: event.clientX, y: event.clientY }])
         return
       }
 
@@ -1412,11 +1426,12 @@ function CanvasInner({ projectId }: { projectId: string }) {
         />
       )}
 
-      {/* Smooth freehand in-progress SVG overlay */}
-      {activeTool === 'freehand' && isDrawing && drawScreenPoints.length > 1 && (
+      {/* Smooth freehand in-progress SVG overlay (path updated directly via ref) */}
+      {activeTool === 'freehand' && isDrawing && (
         <svg className="fixed inset-0 w-full h-full pointer-events-none z-50">
           <path
-            d={buildSmoothFreehandPath(drawScreenPoints)}
+            ref={drawPathRef}
+            d=""
             fill="none"
             stroke={NODE_COLORS[toolDefaults.color]?.stroke || 'var(--text-primary)'}
             strokeWidth={Math.max(1, toolDefaults.strokeWidth * zoom)}

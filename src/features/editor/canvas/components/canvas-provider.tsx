@@ -28,45 +28,46 @@ export function CanvasProvider({
     return <AccessDenied />
   }
 
-  if (project === undefined) {
-    return (
-      <div className="h-screen w-full flex items-center justify-center bg-base text-text-muted">
-        <div className="flex flex-col items-center gap-2 select-none">
-          <GhostConnecting size={140} theme="dark" />
-          <p className="text-sm font-medium text-text-secondary">Loading project...</p>
-        </div>
-      </div>
-    )
-  }
-
+  // Mount LiveblocksProvider + RoomProvider in parallel with Convex `getByRoomId`
+  // so `/api/liveblocks-auth` (which enforces auth server-side) and the WS handshake
+  // overlap instead of waiting on a sequential hop.
   return (
     <LiveblocksProvider authEndpoint="/api/liveblocks-auth">
       <RoomProvider id={roomId} initialPresence={{ cursor: null, thinking: false }}>
         <ReactFlowProvider>
-          <EditorRoomProvider project={project} roomId={roomId}>
-            <React.Suspense
-              fallback={
-                <div className="h-full w-full flex items-center justify-center bg-base text-text-muted">
-                  <div className="flex flex-col items-center gap-2 select-none">
-                    <GhostConnecting size={140} theme="dark" />
-                    <p className="text-sm">Loading canvas...</p>
-                  </div>
-                </div>
-              }
-            >
-              {children ||
-                (projectId ? (
-                  <Canvas projectId={projectId} />
-                ) : (
+          {project === undefined ? (
+            <div className="h-screen w-full flex items-center justify-center bg-base text-text-muted">
+              <div className="flex flex-col items-center gap-2 select-none">
+                <GhostConnecting size={140} theme="dark" />
+                <p className="text-sm font-medium text-text-secondary">Loading project...</p>
+              </div>
+            </div>
+          ) : (
+            <EditorRoomProvider project={project} roomId={roomId}>
+              <React.Suspense
+                fallback={
                   <div className="h-full w-full flex items-center justify-center bg-base text-text-muted">
                     <div className="flex flex-col items-center gap-2 select-none">
                       <GhostConnecting size={140} theme="dark" />
                       <p className="text-sm">Loading canvas...</p>
                     </div>
                   </div>
-                ))}
-            </React.Suspense>
-          </EditorRoomProvider>
+                }
+              >
+                {children ||
+                  (projectId ? (
+                    <Canvas projectId={projectId} />
+                  ) : (
+                    <div className="h-full w-full flex items-center justify-center bg-base text-text-muted">
+                      <div className="flex flex-col items-center gap-2 select-none">
+                        <GhostConnecting size={140} theme="dark" />
+                        <p className="text-sm">Loading canvas...</p>
+                      </div>
+                    </div>
+                  ))}
+              </React.Suspense>
+            </EditorRoomProvider>
+          )}
         </ReactFlowProvider>
       </RoomProvider>
     </LiveblocksProvider>

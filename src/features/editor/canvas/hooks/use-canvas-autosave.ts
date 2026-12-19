@@ -55,7 +55,12 @@ export function useCanvasAutosave({
   const lastSavedFingerprint = useRef<string>('')
   const timerRef = useRef<NodeJS.Timeout | null>(null)
   const isInitialMount = useRef(true)
+  const saveStatusRef = useRef<SaveStatus>('idle')
   const saveQueueRef = useRef(createSerializedSaveQueue())
+
+  useEffect(() => {
+    saveStatusRef.current = saveStatus
+  }, [saveStatus])
 
   const saveNow = useCallback(async (): Promise<boolean> => {
     if (!enabled || !projectId || !nodes || !edges) return false
@@ -117,12 +122,10 @@ export function useCanvasAutosave({
     // Skip before initialization, when disabled, or when nodes aren't loaded yet
     if (!enabled || !projectId || !nodes || !edges) return
 
-    const currentFingerprint = getCanvasFingerprint(nodes, edges)
-
     // Initial mount setup
     if (isInitialMount.current) {
       isInitialMount.current = false
-      lastSavedFingerprint.current = currentFingerprint
+      lastSavedFingerprint.current = getCanvasFingerprint(nodes, edges)
       if (nodes.length > 0) {
         queueMicrotask(() => {
           setSaveStatus('saved')
@@ -132,18 +135,23 @@ export function useCanvasAutosave({
       return
     }
 
-    // If no changes compared to last saved state, don't trigger autosave
-    if (currentFingerprint === lastSavedFingerprint.current) {
-      return
+    if (saveStatusRef.current !== 'unsaved') {
+      setSaveStatus('unsaved')
     }
-
-    setSaveStatus('unsaved')
 
     if (timerRef.current) {
       clearTimeout(timerRef.current)
     }
 
+    // Compute the expensive canonical fingerprint only after edits settle.
     timerRef.current = setTimeout(() => {
+      const currentFingerprint = getCanvasFingerprint(nodes, edges)
+      if (currentFingerprint === lastSavedFingerprint.current) {
+        if (nodes.length > 0 || lastSavedFingerprint.current !== '') {
+          setSaveStatus('saved')
+        }
+        return
+      }
       saveNow()
     }, debounceMs)
 

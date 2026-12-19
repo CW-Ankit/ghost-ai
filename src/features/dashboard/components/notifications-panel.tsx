@@ -6,15 +6,19 @@ import { useRouter } from 'next/navigation'
 import { useOrganizationList } from '@clerk/nextjs'
 import { Bell, Building2, Check, CheckCheck, Inbox, Loader2, X } from 'lucide-react'
 import { useMutation, useQuery } from 'convex/react'
+import type { FunctionReturnType } from 'convex/server'
 import { toast } from 'sonner'
 import { api } from '@/convex/_generated/api'
 import type { Id } from '@/convex/_generated/dataModel'
 import { EditorButton } from '@/components/ui/editor-button'
 import { cn } from '@/lib/utils'
 
+type NotificationsData = FunctionReturnType<typeof api.notifications.listMine>
+
 interface NotificationsPanelProps {
   isOpen: boolean
   onClose: () => void
+  data?: NotificationsData
 }
 
 function formatNotificationTime(timestamp: number): string {
@@ -24,9 +28,13 @@ function formatNotificationTime(timestamp: number): string {
   }).format(timestamp)
 }
 
-export function NotificationsPanel({ isOpen, onClose }: NotificationsPanelProps) {
+export function NotificationsPanel({ isOpen, onClose, data: propData }: NotificationsPanelProps) {
   const router = useRouter()
-  const data = useQuery(api.notifications.listMine)
+  const queriedData = useQuery(
+    api.notifications.listMine,
+    propData === undefined ? {} : 'skip'
+  )
+  const data = propData ?? queriedData
   const convexOrgInvites = useQuery(api.orgInvites.listMinePending)
   const markRead = useMutation(api.notifications.markRead)
   const markAllRead = useMutation(api.notifications.markAllRead)

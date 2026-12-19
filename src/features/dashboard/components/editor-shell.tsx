@@ -1,6 +1,7 @@
 'use client'
 
 import React from 'react'
+import { useAuth } from '@clerk/nextjs'
 import { GhostUserButton } from '@/features/auth'
 import { Bell, Menu } from 'lucide-react'
 import { EditorButton } from '@/components/ui/editor-button'
@@ -40,17 +41,30 @@ export function EditorShell({
   actionsSlot,
   children,
 }: EditorShellProps) {
+  const { userId } = useAuth()
   const [desktopSidebarOpen, setDesktopSidebarOpen] = React.useState(defaultDesktopSidebarOpen)
   const [mobileSidebarOpen, setMobileSidebarOpen] = React.useState(false)
   const [notificationsOpen, setNotificationsOpen] = React.useState(false)
   const notifications = useQuery(api.notifications.listMine)
-  const hasSyncedNotificationsRef = React.useRef(false)
 
+  // Sync recipient identity once per browser session per user instead of on every route navigation.
   React.useEffect(() => {
-    if (hasSyncedNotificationsRef.current) return
-    hasSyncedNotificationsRef.current = true
-    void fetch('/api/notifications/sync', { method: 'POST' }).catch(() => {})
-  }, [])
+    if (!userId || typeof window === 'undefined') return
+    const sessionKey = `ghost-ai:notifications-synced:${userId}`
+    try {
+      if (window.sessionStorage.getItem(sessionKey) === '1') return
+      window.sessionStorage.setItem(sessionKey, '1')
+    } catch {
+      // Proceed without caching if sessionStorage is unavailable
+    }
+    void fetch('/api/notifications/sync', { method: 'POST' }).catch(() => {
+      try {
+        window.sessionStorage.removeItem(sessionKey)
+      } catch {
+        // ignore
+      }
+    })
+  }, [userId])
 
   React.useEffect(() => {
     if (!notificationsOpen) return
@@ -138,7 +152,13 @@ export function EditorShell({
         <main className="flex-1 min-w-0 h-full rounded-3xl bg-bg-base shadow-[0_24px_64px_-16px_rgba(0,0,0,0.85),inset_0_1px_0_rgba(255,255,255,0.06)] overflow-hidden relative flex flex-col">
           {children}
         </main>
-        <NotificationsPanel isOpen={notificationsOpen} onClose={() => setNotificationsOpen(false)} />
+        {notificationsOpen && (
+          <NotificationsPanel
+            isOpen={notificationsOpen}
+            onClose={() => setNotificationsOpen(false)}
+            data={notifications}
+          />
+        )}
       </div>
     </div>
   )

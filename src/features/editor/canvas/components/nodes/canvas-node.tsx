@@ -68,6 +68,7 @@ function RoughNodeShape({
   selected: boolean
 }) {
   const resolvedSeed = seed ?? hashNodeSeed(id)
+  // Keep `selected` out of Rough.js path generation so clicking a node never recomputes geometry.
   const paths = useMemo(
     () =>
       buildRoughShapePaths({
@@ -75,10 +76,10 @@ function RoughNodeShape({
         width,
         height,
         fillColor,
-        strokeColor: selected ? '#00c8d4' : strokeColor,
+        strokeColor,
         fillStyle,
         borderStyle,
-        strokeWidth: selected ? Math.max(strokeWidth, 2) : strokeWidth,
+        strokeWidth,
         roughness,
         roundness,
         seed: resolvedSeed,
@@ -89,7 +90,6 @@ function RoughNodeShape({
       height,
       fillColor,
       strokeColor,
-      selected,
       fillStyle,
       borderStyle,
       strokeWidth,
@@ -106,17 +106,30 @@ function RoughNodeShape({
       viewBox={`0 0 ${width} ${height}`}
       className="w-full h-full overflow-visible"
     >
-      {paths.map((p, idx) => (
-        <path
-          key={idx}
-          d={p.d}
-          fill={p.fill || 'none'}
-          stroke={p.stroke || 'none'}
-          strokeWidth={p.strokeWidth}
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        />
-      ))}
+      {paths.map((p, idx) => {
+        const isOutlineStroke =
+          borderStyle !== 'none' &&
+          Boolean(p.stroke) &&
+          p.stroke !== 'none' &&
+          p.stroke !== 'transparent' &&
+          (!p.fill || p.fill === 'none') &&
+          p.stroke === strokeColor
+        return (
+          <path
+            key={idx}
+            d={p.d}
+            fill={p.fill || 'none'}
+            stroke={selected && isOutlineStroke ? '#00c8d4' : p.stroke || 'none'}
+            strokeWidth={
+              selected && isOutlineStroke
+                ? Math.max(p.strokeWidth ?? strokeWidth, 2)
+                : p.strokeWidth
+            }
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+        )
+      })}
     </svg>
   )
 }

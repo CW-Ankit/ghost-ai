@@ -1,17 +1,26 @@
 'use client'
 
 import React, { useEffect, useMemo, useState } from 'react'
+import dynamic from 'next/dynamic'
 import { LayoutTemplate, Plus } from 'lucide-react'
 import { EditorButton } from '@/components/ui/editor-button'
 import { EditorShell, type WorkspaceCollectionView } from './editor-shell'
 import { ProjectDashboard } from './project-dashboard'
-import { ProjectDialogsComponent } from './project-dialogs'
 import { SearchCommandBar } from './search-command-bar'
-import { StarterTemplatesModal } from './templates-modal'
 import { Logo } from '@/components/ui/logo'
 import type { QuickActionItem } from '@/lib/search/search-engine'
 import type { CanvasTemplate } from '@/lib/templates'
 import { useProjectActions } from '@/hooks/use-project-actions'
+
+const ProjectDialogsComponent = dynamic(
+  () => import('./project-dialogs').then((m) => m.ProjectDialogsComponent),
+  { ssr: false }
+)
+
+const StarterTemplatesModal = dynamic(
+  () => import('./templates-modal').then((m) => m.StarterTemplatesModal),
+  { ssr: false }
+)
 
 type SortOption = 'recent' | 'oldest' | 'name-asc' | 'name-desc'
 
@@ -175,13 +184,17 @@ export function EditorLayout() {
         onChangeCollectionView={handleSelectCollectionView}
         actions={projectActions}
       />
-      <ProjectDialogsComponent state={projectActions} />
-      <StarterTemplatesModal
-        open={templatesOpen}
-        onOpenChange={setTemplatesOpen}
-        onSelectTemplate={handleCreateFromTemplate}
-        mode="create"
-      />
+      {projectActions.activeDialog !== null && (
+        <ProjectDialogsComponent state={projectActions} />
+      )}
+      {templatesOpen && (
+        <StarterTemplatesModal
+          open={templatesOpen}
+          onOpenChange={setTemplatesOpen}
+          onSelectTemplate={handleCreateFromTemplate}
+          mode="create"
+        />
+      )}
     </EditorShell>
   )
 }

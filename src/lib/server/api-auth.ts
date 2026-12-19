@@ -231,8 +231,18 @@ export function isAllowedArtifactUrl(rawUrl: string): boolean {
   }
 }
 
+type BlobAccessMode = 'private' | 'public'
+
+let detectedBlobAccess: BlobAccessMode | null =
+  process.env.BLOB_ACCESS === 'public'
+    ? 'public'
+    : process.env.BLOB_ACCESS === 'private'
+      ? 'private'
+      : null
+
 /**
  * Uploads an artifact to Vercel Blob, supporting both private and public Blob stores.
+ * Caches the detected store visibility mode after the first probe to avoid double round-trips.
  * Falls back to a self-contained data URI when BLOB_READ_WRITE_TOKEN is absent.
  */
 export async function uploadArtifactToBlob(
@@ -247,23 +257,27 @@ export async function uploadArtifactToBlob(
     }
   }
 
+  const primaryAccess: BlobAccessMode = detectedBlobAccess ?? 'private'
   try {
     const blob = await putBlob(pathname, content, {
-      access: 'private',
+      access: primaryAccess,
       addRandomSuffix: false,
       allowOverwrite: true,
       contentType,
     })
+    detectedBlobAccess = primaryAccess
     return { blobUrl: blob.url, fallback: false }
   } catch (err) {
     const msg = err instanceof Error ? err.message.toLowerCase() : String(err).toLowerCase()
-    if (msg.includes('public') && msg.includes('access')) {
+    const alternateAccess: BlobAccessMode = primaryAccess === 'private' ? 'public' : 'private'
+    if (msg.includes(alternateAccess) && msg.includes('access')) {
       const blob = await putBlob(pathname, content, {
-        access: 'public',
+        access: alternateAccess,
         addRandomSuffix: false,
         allowOverwrite: true,
         contentType,
       })
+      detectedBlobAccess = alternateAccess
       return { blobUrl: blob.url, fallback: false }
     }
     throw err
@@ -290,26 +304,31 @@ export async function readVerifiedArtifact(
   }
 
   if (process.env.BLOB_READ_WRITE_TOKEN) {
+    const primaryAccess: BlobAccessMode =
+      detectedBlobAccess ??
+      (artifactUrl.includes('.public.blob.vercel-storage.com') ? 'public' : 'private')
     try {
-      const isPublicHost = artifactUrl.includes('.public.blob.vercel-storage.com')
       const blobResult = await getBlob(artifactUrl, {
-        access: isPublicHost ? 'public' : 'private',
+        access: primaryAccess,
         useCache: false,
       })
       if (!blobResult || blobResult.statusCode !== 200 || !blobResult.stream) {
         return { ok: false, status: 404, error: 'Artifact not found in Blob storage' }
       }
+      detectedBlobAccess = primaryAccess
       const content = await new Response(blobResult.stream).text()
       return { ok: true, content }
     } catch (err) {
       const msg = err instanceof Error ? err.message.toLowerCase() : String(err).toLowerCase()
-      // Retry opposite access level if store visibility differs from URL host heuristic
+      const alternateAccess: BlobAccessMode = primaryAccess === 'public' ? 'private' : 'public'
+      // Retry opposite access level if store visibility differs from cached/URL heuristic
       if (msg.includes('access') || msg.includes('private') || msg.includes('public')) {
         const retryResult = await getBlob(artifactUrl, {
-          access: artifactUrl.includes('.public.blob.vercel-storage.com') ? 'private' : 'public',
+          access: alternateAccess,
           useCache: false,
         })
         if (retryResult && retryResult.statusCode === 200 && retryResult.stream) {
+          detectedBlobAccess = alternateAccess
           return { ok: true, content: await new Response(retryResult.stream).text() }
         }
       }

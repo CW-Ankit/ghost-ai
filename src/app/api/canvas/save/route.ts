@@ -96,7 +96,7 @@ export async function POST(req: NextRequest) {
       savedAt: new Date().toISOString(),
     }
 
-    const jsonContent = JSON.stringify(canvasPayload, null, 2)
+    const jsonContent = JSON.stringify(canvasPayload)
     const filename = `canvas/${projectId}.json`
 
     const { blobUrl, fallback } = await uploadArtifactToBlob(

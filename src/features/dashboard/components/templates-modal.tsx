@@ -160,7 +160,6 @@ function DiagramSvg({ template, detailed = false, svgIdPrefix }: DiagramSvgProps
     [nodes, detailed]
   )
 
-  const shadowFilterId = `${svgIdPrefix}-depth-${template.slug}`
   const arrowId = `${svgIdPrefix}-arrow-${template.slug}`
 
   const renderShape = (node: (typeof nodes)[0]) => {
@@ -182,7 +181,7 @@ function DiagramSvg({ template, detailed = false, svgIdPrefix }: DiagramSvgProps
       case 'circle': {
         const r = Math.min(w, h) / 2
         return (
-          <g key={node.id} filter={`url(#${shadowFilterId})`}>
+          <g key={node.id}>
             <circle
               cx={cx}
               cy={cy}
@@ -215,7 +214,7 @@ function DiagramSvg({ template, detailed = false, svgIdPrefix }: DiagramSvgProps
       }
       case 'pill': {
         return (
-          <g key={node.id} filter={`url(#${shadowFilterId})`}>
+          <g key={node.id}>
             <rect
               x={x}
               y={y}
@@ -253,7 +252,7 @@ function DiagramSvg({ template, detailed = false, svgIdPrefix }: DiagramSvgProps
       case 'diamond': {
         const points = `${cx},${y} ${x + w},${cy} ${cx},${y + h} ${x},${cy}`
         return (
-          <g key={node.id} filter={`url(#${shadowFilterId})`}>
+          <g key={node.id}>
             <polygon
               points={points}
               fill={colors.fill}
@@ -278,7 +277,7 @@ function DiagramSvg({ template, detailed = false, svgIdPrefix }: DiagramSvgProps
       case 'cylinder': {
         const ry = 10
         return (
-          <g key={node.id} filter={`url(#${shadowFilterId})`}>
+          <g key={node.id}>
             <path
               d={`M ${x} ${y + ry} A ${w / 2} ${ry} 0 0 0 ${x + w} ${y + ry} v ${h - 2 * ry} A ${w / 2} ${ry} 0 0 1 ${x} ${y + h - ry} Z`}
               fill={colors.fill}
@@ -312,7 +311,7 @@ function DiagramSvg({ template, detailed = false, svgIdPrefix }: DiagramSvgProps
         const offset = w * 0.16
         const pts = `${x + offset},${y} ${x + w - offset},${y} ${x + w},${cy} ${x + w - offset},${y + h} ${x + offset},${y + h} ${x},${cy}`
         return (
-          <g key={node.id} filter={`url(#${shadowFilterId})`}>
+          <g key={node.id}>
             <polygon
               points={pts}
               fill={colors.fill}
@@ -337,7 +336,7 @@ function DiagramSvg({ template, detailed = false, svgIdPrefix }: DiagramSvgProps
       case 'rectangle':
       default: {
         return (
-          <g key={node.id} filter={`url(#${shadowFilterId})`}>
+          <g key={node.id}>
             <rect
               x={x}
               y={y}
@@ -378,10 +377,6 @@ function DiagramSvg({ template, detailed = false, svgIdPrefix }: DiagramSvgProps
   return (
     <svg viewBox={viewBox} className="w-full h-full" preserveAspectRatio="xMidYMid meet">
       <defs>
-        <filter id={shadowFilterId} x="-18%" y="-18%" width="136%" height="146%">
-          <feDropShadow dx="0" dy="8" stdDeviation="6" floodColor="#000000" floodOpacity="0.65" />
-          <feDropShadow dx="0" dy="1" stdDeviation="1.5" floodColor="#7ecbd4" floodOpacity="0.12" />
-        </filter>
         <marker
           id={arrowId}
           viewBox="0 0 10 10"
@@ -501,23 +496,35 @@ function TemplateThumbnail({ template }: { template: CanvasTemplate }) {
 function InteractiveTemplatePreview({ template }: { template: CanvasTemplate }) {
   const uid = useId().replace(/:/g, '')
   const [zoom, setZoom] = useState(1)
-  const [pan, setPan] = useState({ x: 0, y: 0 })
   const [isDragging, setIsDragging] = useState(false)
+  const panRef = useRef({ x: 0, y: 0 })
+  const layerRef = useRef<HTMLDivElement>(null)
   const dragOrigin = useRef<{ x: number; y: number; panX: number; panY: number } | null>(null)
+
+  const applyTransform = (x: number, y: number, scale: number) => {
+    if (layerRef.current) {
+      layerRef.current.style.transform = `translate3d(${x}px, ${y}px, 0) scale(${scale})`
+    }
+  }
 
   const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
     if (e.button !== 0) return
     e.currentTarget.setPointerCapture(e.pointerId)
     setIsDragging(true)
-    dragOrigin.current = { x: e.clientX, y: e.clientY, panX: pan.x, panY: pan.y }
+    dragOrigin.current = {
+      x: e.clientX,
+      y: e.clientY,
+      panX: panRef.current.x,
+      panY: panRef.current.y,
+    }
   }
 
   const handlePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
     if (!isDragging || !dragOrigin.current) return
-    setPan({
-      x: dragOrigin.current.panX + (e.clientX - dragOrigin.current.x),
-      y: dragOrigin.current.panY + (e.clientY - dragOrigin.current.y),
-    })
+    const nextX = dragOrigin.current.panX + (e.clientX - dragOrigin.current.x)
+    const nextY = dragOrigin.current.panY + (e.clientY - dragOrigin.current.y)
+    panRef.current = { x: nextX, y: nextY }
+    applyTransform(nextX, nextY, zoom)
   }
 
   const handlePointerUp = (e: React.PointerEvent<HTMLDivElement>) => {
@@ -530,12 +537,17 @@ function InteractiveTemplatePreview({ template }: { template: CanvasTemplate }) 
   const handleWheel = (e: React.WheelEvent<HTMLDivElement>) => {
     e.preventDefault()
     const delta = e.deltaY < 0 ? 0.12 : -0.12
-    setZoom((prev) => Math.min(2.4, Math.max(0.55, Number((prev + delta).toFixed(2)))))
+    setZoom((prev) => {
+      const next = Math.min(2.4, Math.max(0.55, Number((prev + delta).toFixed(2))))
+      applyTransform(panRef.current.x, panRef.current.y, next)
+      return next
+    })
   }
 
   const resetView = () => {
+    panRef.current = { x: 0, y: 0 }
     setZoom(1)
-    setPan({ x: 0, y: 0 })
+    applyTransform(0, 0, 1)
   }
 
   return (
@@ -571,9 +583,10 @@ function InteractiveTemplatePreview({ template }: { template: CanvasTemplate }) 
         />
 
         <div
+          ref={layerRef}
           className="relative z-10 w-full h-full p-6 transition-transform duration-75 ease-out"
           style={{
-            transform: `translate3d(${pan.x}px, ${pan.y}px, 0) scale(${zoom})`,
+            transform: 'translate3d(0px, 0px, 0) scale(1)',
             transformOrigin: 'center center',
           }}
         >
@@ -589,7 +602,13 @@ function InteractiveTemplatePreview({ template }: { template: CanvasTemplate }) 
             tone="ghost3d"
             size="icon-sm"
             aria-label="Zoom out preview"
-            onClick={() => setZoom((z) => Math.max(0.55, Number((z - 0.2).toFixed(2))))}
+            onClick={() =>
+              setZoom((z) => {
+                const next = Math.max(0.55, Number((z - 0.2).toFixed(2)))
+                applyTransform(panRef.current.x, panRef.current.y, next)
+                return next
+              })
+            }
           >
             <ZoomOut className="h-3.5 w-3.5" />
           </EditorButton>
@@ -600,7 +619,13 @@ function InteractiveTemplatePreview({ template }: { template: CanvasTemplate }) 
             tone="ghost3d"
             size="icon-sm"
             aria-label="Zoom in preview"
-            onClick={() => setZoom((z) => Math.min(2.4, Number((z + 0.2).toFixed(2))))}
+            onClick={() =>
+              setZoom((z) => {
+                const next = Math.min(2.4, Number((z + 0.2).toFixed(2)))
+                applyTransform(panRef.current.x, panRef.current.y, next)
+                return next
+              })
+            }
           >
             <ZoomIn className="h-3.5 w-3.5" />
           </EditorButton>
