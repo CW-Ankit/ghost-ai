@@ -17,6 +17,7 @@ import {
 } from 'lucide-react'
 import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
+import { AnchoredPopup } from '@/components/ui/anchored-popup'
 import { EditorButton } from '@/components/ui/editor-button'
 import { editorButtonClass } from '@/components/ui/editor-button-styles'
 import { GhostScrollArea } from '@/components/ui/ghost-scroll-area'
@@ -56,35 +57,81 @@ interface QuotaRingData {
   globalFreeExhausted: boolean
 }
 
-function UsageRing({ quota }: { quota: QuotaRingData }) {
-  const ratios = [
-    quota.usage.designRuns / Math.max(1, quota.limits.maxDesignRunsPerDay),
-    quota.usage.specRuns / Math.max(1, quota.limits.maxSpecRunsPerDay),
-    quota.usage.tokensUsed / Math.max(1, quota.limits.maxTokensPerDay),
-  ]
-  const ratio = quota.globalFreeExhausted ? 1 : Math.min(1, Math.max(0, ...ratios))
+function getUsageColor(ratio: number, exhausted: boolean): string {
+  if (exhausted || ratio >= 1) return 'var(--state-error)'
+  if (ratio >= 0.75) return 'var(--state-warning)'
+  return 'var(--accent-primary)'
+}
+
+function UsageMetricRow({
+  label,
+  value,
+  max,
+  display,
+}: {
+  label: string
+  value: number
+  max: number
+  display: string
+}) {
+  const ratio = Math.min(1, value / Math.max(1, max))
+  const barColor = getUsageColor(ratio, false)
+
+  return (
+    <div className="space-y-1">
+      <div className="flex items-center justify-between text-[11px]">
+        <span className="text-text-muted">{label}</span>
+        <span className="font-mono text-[10px] tabular-nums text-text-secondary">{display}</span>
+      </div>
+      <div className="h-1 w-full rounded-sm bg-white/[0.06] overflow-hidden">
+        <div
+          className="h-full rounded-sm transition-all duration-300"
+          style={{ width: `${Math.round(ratio * 100)}%`, backgroundColor: barColor }}
+        />
+      </div>
+    </div>
+  )
+}
+
+function UsageRing({
+  quota,
+  focusKind,
+}: {
+  quota: QuotaRingData
+  focusKind: 'design' | 'spec'
+}) {
+  const [open, setOpen] = React.useState(false)
+  const triggerRef = React.useRef<HTMLButtonElement>(null)
+
+  const designRatio = quota.usage.designRuns / Math.max(1, quota.limits.maxDesignRunsPerDay)
+  const specRatio = quota.usage.specRuns / Math.max(1, quota.limits.maxSpecRunsPerDay)
+  const tokenRatio = quota.usage.tokensUsed / Math.max(1, quota.limits.maxTokensPerDay)
+  const ratio = quota.globalFreeExhausted
+    ? 1
+    : Math.min(1, Math.max(0, focusKind === 'spec' ? specRatio : designRatio, tokenRatio))
+
   const size = 16
   const stroke = 2
   const r = (size - stroke) / 2
   const circumference = 2 * Math.PI * r
   const dashOffset = circumference * (1 - ratio)
-  const strokeColor =
-    quota.globalFreeExhausted || ratio >= 1
-      ? 'var(--state-error)'
-      : ratio >= 0.75
-        ? 'var(--state-warning)'
-        : 'var(--accent-primary)'
+  const strokeColor = getUsageColor(ratio, quota.globalFreeExhausted)
 
   return (
-    <div
-      className="relative flex-none group"
-      onMouseDown={(e) => e.preventDefault()}
-      onClick={(e) => e.stopPropagation()}
-    >
+    <>
       <button
+        ref={triggerRef}
         type="button"
         aria-label={`Daily usage: ${Math.round(ratio * 100)}% used`}
-        className="inline-grid h-7 w-7 cursor-default place-items-center rounded-lg border-0 bg-transparent p-0 outline-none transition-colors hover:bg-white/[0.06] focus-visible:bg-white/[0.06]"
+        aria-haspopup="dialog"
+        aria-expanded={open}
+        data-open={open ? '' : undefined}
+        onMouseDown={(e) => e.preventDefault()}
+        onClick={(e) => {
+          e.stopPropagation()
+          setOpen((prev) => !prev)
+        }}
+        className="inline-grid h-7 w-7 flex-none cursor-pointer place-items-center rounded-lg border-0 bg-transparent p-0 outline-none transition-colors hover:bg-white/[0.08] focus-visible:bg-white/[0.08] data-[open]:bg-white/[0.08]"
       >
         <svg
           width={size}
@@ -98,7 +145,7 @@ function UsageRing({ quota }: { quota: QuotaRingData }) {
             cy={size / 2}
             r={r}
             fill="none"
-            stroke="rgba(255,255,255,0.12)"
+            stroke="rgba(255,255,255,0.14)"
             strokeWidth={stroke}
           />
           {ratio > 0 && (
@@ -118,51 +165,64 @@ function UsageRing({ quota }: { quota: QuotaRingData }) {
         </svg>
       </button>
 
-      <div
-        role="tooltip"
-        className="pointer-events-none absolute bottom-full left-1/2 z-40 mb-2 w-44 -translate-x-1/2 rounded-xl bg-bg-subtle p-2.5 shadow-xl opacity-0 translate-y-1 transition-all duration-150 group-hover:pointer-events-auto group-hover:opacity-100 group-hover:translate-y-0 group-focus-within:pointer-events-auto group-focus-within:opacity-100 group-focus-within:translate-y-0"
+      <AnchoredPopup
+        open={open}
+        onOpenChange={setOpen}
+        anchorRef={triggerRef}
+        align="end"
+        sideOffset={10}
+        minWidth={228}
+        maxWidth={228}
+        role="dialog"
+        ariaLabel="Daily usage"
+        className="p-3 space-y-2.5"
       >
-        <div className="flex items-center justify-between gap-2 pb-1.5 mb-1.5 border-b border-white/[0.06]">
-          <span className="text-[11px] font-medium text-text-primary">
-            {PLAN_CONFIGS[quota.plan].name}
-          </span>
+        <div className="flex items-start justify-between gap-2">
+          <div>
+            <div className="text-xs font-semibold text-text-primary leading-tight">
+              {PLAN_CONFIGS[quota.plan].name}
+            </div>
+            <div className="text-[10px] text-text-faint mt-0.5">Resets 00:00 UTC</div>
+          </div>
           {quota.plan === 'starter' && (
             <Link
               href="/#pricing"
-              className="text-[10px] font-medium text-accent-primary hover:underline"
+              onClick={() => setOpen(false)}
+              className="rounded-lg bg-accent-primary-dim px-2 py-1 text-[10px] font-medium text-accent-primary transition-colors hover:bg-accent-primary/20"
             >
               Upgrade
             </Link>
           )}
         </div>
-        <div className="space-y-1 text-[10px] tabular-nums">
-          <div className="flex items-center justify-between text-text-muted">
-            <span>Designs</span>
-            <span className="font-mono text-text-secondary">
-              {quota.usage.designRuns}/{quota.limits.maxDesignRunsPerDay}
-            </span>
-          </div>
-          <div className="flex items-center justify-between text-text-muted">
-            <span>Specs</span>
-            <span className="font-mono text-text-secondary">
-              {quota.usage.specRuns}/{quota.limits.maxSpecRunsPerDay}
-            </span>
-          </div>
-          <div className="flex items-center justify-between text-text-muted">
-            <span>Tokens</span>
-            <span className="font-mono text-text-secondary">
-              {formatTokenBudget(quota.usage.tokensUsed)}/
-              {formatTokenBudget(quota.limits.maxTokensPerDay)}
-            </span>
-          </div>
+
+        <div className="rounded-xl bg-white/[0.03] p-2.5 space-y-2">
+          <UsageMetricRow
+            label="Designs"
+            value={quota.usage.designRuns}
+            max={quota.limits.maxDesignRunsPerDay}
+            display={`${quota.usage.designRuns} / ${quota.limits.maxDesignRunsPerDay}`}
+          />
+          <UsageMetricRow
+            label="Specs"
+            value={quota.usage.specRuns}
+            max={quota.limits.maxSpecRunsPerDay}
+            display={`${quota.usage.specRuns} / ${quota.limits.maxSpecRunsPerDay}`}
+          />
+          <UsageMetricRow
+            label="Tokens"
+            value={quota.usage.tokensUsed}
+            max={quota.limits.maxTokensPerDay}
+            display={`${formatTokenBudget(quota.usage.tokensUsed)} / ${formatTokenBudget(quota.limits.maxTokensPerDay)}`}
+          />
         </div>
+
         {quota.globalFreeExhausted && (
-          <p className="mt-1.5 pt-1.5 border-t border-white/[0.06] text-[10px] text-state-error leading-snug">
-            Free capacity reached · 00:00 UTC
+          <p className="rounded-lg bg-state-error/10 px-2 py-1.5 text-[10px] text-state-error leading-snug">
+            Daily free AI capacity reached. Upgrade for uninterrupted access.
           </p>
         )}
-      </div>
-    </div>
+      </AnchoredPopup>
+    </>
   )
 }
 
@@ -533,7 +593,9 @@ export function AISidebar({ isOpen, onClose, projectId, isReadOnly = false }: AI
                     defaultModel={preferredDefaultModel}
                     efforts={EFFORT_LEVELS}
                     defaultEffort={preferredDefaultEffort}
-                    afterEffort={quota ? <UsageRing quota={quota} /> : undefined}
+                    afterEffort={
+                      quota ? <UsageRing quota={quota} focusKind="design" /> : undefined
+                    }
                     busy={isGeneratingDesign}
                     onSend={handleSendMessage}
                     onStop={handleStopGeneration}
@@ -747,7 +809,9 @@ export function AISidebar({ isOpen, onClose, projectId, isReadOnly = false }: AI
                     disabled={!hasCanvasNodes || isGeneratingSpec || isSomeoneElseThinking}
                     efforts={EFFORT_LEVELS}
                     defaultEffort={preferredDefaultEffort}
-                    afterEffort={quota ? <UsageRing quota={quota} /> : undefined}
+                    afterEffort={
+                      quota ? <UsageRing quota={quota} focusKind="spec" /> : undefined
+                    }
                     busy={false}
                     onSend={(text, detail) =>
                       handleGenerateSpec({
