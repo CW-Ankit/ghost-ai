@@ -238,6 +238,8 @@ export default function PixelCard({
     introDelay: Math.max(0, introDelay),
   })
 
+  const paletteKey = resolvedPalette.join('|')
+
   useLayoutEffect(() => {
     const el = containerRef.current
     settingsRef.current = {
@@ -259,7 +261,27 @@ export default function PixelCard({
       intro,
       introDelay: Math.max(0, introDelay),
     }
-  })
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- keyed on paletteKey to avoid fresh-array thrash
+  }, [
+    paletteKey,
+    gap,
+    preset.gap,
+    speed,
+    preset.speed,
+    pixelSize,
+    shape,
+    origin,
+    revealDuration,
+    spotlight,
+    glow,
+    glowColorInput,
+    opacity,
+    fade,
+    trigger,
+    clickPulse,
+    intro,
+    introDelay,
+  ])
 
   useEffect(() => {
     const container = containerRef.current
@@ -710,7 +732,24 @@ export default function PixelCard({
   useEffect(() => {
     engineRef.current?.sync()
     engineRef.current?.wake()
-  })
+  }, [
+    paletteKey,
+    gap,
+    speed,
+    pixelSize,
+    shape,
+    origin,
+    revealDuration,
+    spotlight,
+    glow,
+    glowColorInput,
+    opacity,
+    fade,
+    trigger,
+    clickPulse,
+    intro,
+    introDelay,
+  ])
 
   return (
     <div

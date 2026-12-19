@@ -1,6 +1,6 @@
 'use client'
 
-import React, { useRef, useState } from 'react'
+import React, { useMemo, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { Select } from '@base-ui/react/select'
@@ -855,6 +855,68 @@ export function ProjectDashboard({
     router.push(`/editor/${roomId}`)
   }
 
+  const dashboardLists = useMemo(() => {
+    const owned = (projects?.owned ?? []) as ProjectWithMeta[]
+    const shared = (projects?.shared ?? []) as ProjectWithMeta[]
+    const trashed = (projects?.trashed ?? []) as ProjectWithMeta[]
+
+    const activeOwned = owned.filter((p) => p.status !== 'ARCHIVED')
+    const activeShared = shared.filter((p) => p.status !== 'ARCHIVED')
+    const archived = [...owned, ...shared].filter(
+      (p) => p.status === 'ARCHIVED' && (p.canManage ?? true)
+    )
+    const activeAll = [...activeOwned, ...activeShared]
+
+    const filterList = (list: ProjectWithMeta[], pinFirst: boolean) =>
+      selectProjectCollection(list as Array<ProjectWithMeta & SearchableProject>, {
+        searchQuery,
+        sortBy,
+        activeTag,
+        pinFirst,
+      }) as ProjectWithMeta[]
+
+    const recentProjects =
+      collectionView === 'active'
+        ? [...filterList(activeAll, false)]
+            .sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0))
+            .slice(0, 4)
+        : []
+
+    const filteredMyProjects =
+      collectionView === 'active' && activeTab === 'my-projects'
+        ? filterList(activeOwned, true)
+        : activeOwned
+    const filteredSharedProjects =
+      collectionView === 'active' && activeTab === 'shared'
+        ? filterList(activeShared, true)
+        : activeShared
+    const filteredArchivedProjects =
+      collectionView === 'archive' ? filterList(archived, false) : archived
+    const filteredTrashedProjects =
+      collectionView === 'trash' ? filterList(trashed, false) : trashed
+
+    const visiblePoolForTags =
+      collectionView === 'archive'
+        ? archived
+        : collectionView === 'trash'
+          ? trashed
+          : activeAll
+    const allTags = Array.from(new Set(visiblePoolForTags.flatMap((p) => p.tags || []))).sort()
+
+    return {
+      activeOwned,
+      activeShared,
+      archivedProjects: archived,
+      trashedProjects: trashed,
+      recentProjects,
+      filteredMyProjects,
+      filteredSharedProjects,
+      filteredArchivedProjects,
+      filteredTrashedProjects,
+      allTags,
+    }
+  }, [projects, collectionView, activeTab, searchQuery, sortBy, activeTag])
+
   if (projects === undefined) {
     return (
       <GhostScrollArea
@@ -885,41 +947,18 @@ export function ProjectDashboard({
     )
   }
 
-  const allOwned = (projects?.owned ?? []) as ProjectWithMeta[]
-  const allShared = (projects?.shared ?? []) as ProjectWithMeta[]
-  const trashedProjects = (projects?.trashed ?? []) as ProjectWithMeta[]
-
-  const activeOwned = allOwned.filter((p) => p.status !== 'ARCHIVED')
-  const activeShared = allShared.filter((p) => p.status !== 'ARCHIVED')
-  const archivedProjects = [...allOwned, ...allShared].filter(
-    (p) => p.status === 'ARCHIVED' && (p.canManage ?? true)
-  )
-
-  const filterList = (list: ProjectWithMeta[], pinFirst: boolean) =>
-    selectProjectCollection(list as Array<ProjectWithMeta & SearchableProject>, {
-      searchQuery,
-      sortBy,
-      activeTag,
-      pinFirst,
-    }) as ProjectWithMeta[]
-
-  const activeAll = [...activeOwned, ...activeShared]
-  const recentProjects = [...filterList(activeAll, false)]
-    .sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0))
-    .slice(0, 4)
-
-  const filteredMyProjects = filterList(activeOwned, true)
-  const filteredSharedProjects = filterList(activeShared, true)
-  const filteredArchivedProjects = filterList(archivedProjects, false)
-  const filteredTrashedProjects = filterList(trashedProjects, false)
-
-  const visiblePoolForTags =
-    collectionView === 'archive'
-      ? archivedProjects
-      : collectionView === 'trash'
-        ? trashedProjects
-        : activeAll
-  const allTags = Array.from(new Set(visiblePoolForTags.flatMap((p) => p.tags || []))).sort()
+  const {
+    activeOwned,
+    activeShared,
+    archivedProjects,
+    trashedProjects,
+    recentProjects,
+    filteredMyProjects,
+    filteredSharedProjects,
+    filteredArchivedProjects,
+    filteredTrashedProjects,
+    allTags,
+  } = dashboardLists
 
   const isFiltered = Boolean(searchQuery.trim() || activeTag)
   const isSearchActive = Boolean(searchQuery.trim())

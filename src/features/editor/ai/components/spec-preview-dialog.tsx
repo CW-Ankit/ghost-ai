@@ -1,6 +1,6 @@
 'use client'
 
-import React, { useEffect, useRef, useState } from 'react'
+import React, { useDeferredValue, useEffect, useRef, useState } from 'react'
 import ReactMarkdown, { type Components } from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import {
@@ -33,6 +33,28 @@ import { GhostScrollArea } from '@/components/ui/ghost-scroll-area'
 import { cn } from '@/lib/utils'
 import type { Id } from '@/convex/_generated/dataModel'
 import type { PreviewSpecState } from '@/features/editor/ai/lib/ai-catalog'
+
+const MarkdownPreviewPane = React.memo(function MarkdownPreviewPane({
+  content,
+  specMarkdownRef,
+}: {
+  content: string
+  specMarkdownRef: React.RefObject<HTMLDivElement | null>
+}) {
+  return (
+    <GhostScrollArea
+      orientation="vertical"
+      className="min-h-0 rounded-2xl bg-bg-surface/60 px-4"
+      viewportClassName="py-3 pr-2"
+    >
+      <article ref={specMarkdownRef} data-selectable="true" className="max-w-none font-sans">
+        <ReactMarkdown remarkPlugins={[remarkGfm]} components={MARKDOWN_COMPONENTS}>
+          {content}
+        </ReactMarkdown>
+      </article>
+    </GhostScrollArea>
+  )
+})
 
 type ViewerMode = 'preview' | 'edit' | 'split'
 
@@ -243,6 +265,7 @@ export function SpecPreviewDialog({
   const [mode, setMode] = useState<ViewerMode>('preview')
   const [draftTitle, setDraftTitle] = useState('')
   const [draftContent, setDraftContent] = useState('')
+  const deferredDraftContent = useDeferredValue(draftContent)
   const [syncedSpecKey, setSyncedSpecKey] = useState<string | null>(null)
   const textareaRef = useRef<HTMLTextAreaElement>(null)
 
@@ -519,17 +542,10 @@ export function SpecPreviewDialog({
               </div>
 
               {mode === 'split' && (
-                <GhostScrollArea
-                  orientation="vertical"
-                  className="min-h-0 rounded-2xl bg-bg-surface/60 px-4"
-                  viewportClassName="py-3 pr-2"
-                >
-                  <article ref={specMarkdownRef} data-selectable="true" className="max-w-none font-sans">
-                    <ReactMarkdown remarkPlugins={[remarkGfm]} components={MARKDOWN_COMPONENTS}>
-                      {draftContent}
-                    </ReactMarkdown>
-                  </article>
-                </GhostScrollArea>
+                <MarkdownPreviewPane
+                  content={deferredDraftContent}
+                  specMarkdownRef={specMarkdownRef}
+                />
               )}
             </div>
           </div>

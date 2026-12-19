@@ -1,4 +1,4 @@
-import React from 'react'
+import React, { useMemo } from 'react'
 import type { CanvasSnapshot } from '@/convex/lib/canvasSnapshot'
 import { NODE_COLORS } from '@/lib/canvas/types'
 import { cn } from '@/lib/utils'
@@ -9,13 +9,41 @@ interface CanvasPreviewProps {
   className?: string
 }
 
-export function CanvasPreview({ snapshot, compact = false, className }: CanvasPreviewProps) {
+function CanvasPreviewComponent({ snapshot, compact = false, className }: CanvasPreviewProps) {
   const gridStyle: React.CSSProperties = {
     backgroundImage: 'radial-gradient(circle, rgba(255, 255, 255, 0.08) 1px, transparent 1px)',
     backgroundSize: compact ? '10px 10px' : '14px 14px',
   }
 
-  if (!snapshot || !snapshot.nodes || snapshot.nodes.length === 0) {
+  const layout = useMemo(() => {
+    if (!snapshot || !snapshot.nodes || snapshot.nodes.length === 0) return null
+
+    let minX = Infinity
+    let maxX = -Infinity
+    let minY = Infinity
+    let maxY = -Infinity
+    const nodeById = new Map<string, (typeof snapshot.nodes)[number]>()
+
+    for (const node of snapshot.nodes) {
+      nodeById.set(node.id, node)
+      if (node.x < minX) minX = node.x
+      if (node.x > maxX) maxX = node.x
+      if (node.y < minY) minY = node.y
+      if (node.y > maxY) maxY = node.y
+    }
+
+    const width = maxX - minX || 120
+    const height = maxY - minY || 120
+    return {
+      minX,
+      minY,
+      scaleX: 100 / width,
+      scaleY: 100 / height,
+      nodeById,
+    }
+  }, [snapshot])
+
+  if (!snapshot || !layout) {
     return (
       <div
         style={gridStyle}
@@ -33,18 +61,7 @@ export function CanvasPreview({ snapshot, compact = false, className }: CanvasPr
     )
   }
 
-  const xCoords = snapshot.nodes.map((n) => n.x)
-  const yCoords = snapshot.nodes.map((n) => n.y)
-  const minX = Math.min(...xCoords)
-  const maxX = Math.max(...xCoords)
-  const minY = Math.min(...yCoords)
-  const maxY = Math.max(...yCoords)
-
-  const width = maxX - minX || 120
-  const height = maxY - minY || 120
-
-  const scaleX = 100 / width
-  const scaleY = 100 / height
+  const { minX, minY, scaleX, scaleY, nodeById } = layout
 
   return (
     <div
@@ -60,8 +77,8 @@ export function CanvasPreview({ snapshot, compact = false, className }: CanvasPr
         className="w-full h-full"
       >
         {snapshot.edges.map((edge, i) => {
-          const start = snapshot.nodes.find((n) => n.id === edge.source)
-          const end = snapshot.nodes.find((n) => n.id === edge.target)
+          const start = nodeById.get(edge.source)
+          const end = nodeById.get(edge.target)
           if (!start || !end) return null
 
           return (
@@ -119,3 +136,5 @@ export function CanvasPreview({ snapshot, compact = false, className }: CanvasPr
     </div>
   )
 }
+
+export const CanvasPreview = React.memo(CanvasPreviewComponent)

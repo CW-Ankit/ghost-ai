@@ -54,6 +54,7 @@ export interface AuthenticatedConvexContext {
   userId: string
   orgId: string | null
   orgRole: string | null
+  sessionClaims: Record<string, unknown> | null
   token: string
   convex: ConvexHttpClient
 }
@@ -138,6 +139,7 @@ export async function getAuthenticatedConvex(): Promise<
       userId,
       orgId: orgId ?? claims.orgId,
       orgRole: orgRole ?? claims.orgRole,
+      sessionClaims: (sessionClaims as Record<string, unknown> | null | undefined) ?? null,
       token,
       convex,
     },

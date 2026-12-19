@@ -83,23 +83,15 @@ export function GhostHeroMascot({
     const target = { x: 0, y: 0 }
     const curr = { x: 0, y: 0 }
     let raf = 0
-
-    const onMove = (e: PointerEvent) => {
-      const rect = svgRef.current?.getBoundingClientRect()
-      if (!rect) return
-      const dx = (e.clientX - (rect.left + rect.width / 2)) / Math.max(window.innerWidth * 0.42, 160)
-      const dy = (e.clientY - (rect.top + rect.height / 2)) / Math.max(window.innerHeight * 0.42, 160)
-      target.x = Math.max(-1, Math.min(1, dx))
-      target.y = Math.max(-1, Math.min(1, dy))
-    }
-    const onLeave = () => {
-      target.x = 0
-      target.y = 0
-    }
+    let inView = true
 
     const tick = () => {
-      curr.x += (target.x - curr.x) * 0.11
-      curr.y += (target.y - curr.y) * 0.11
+      raf = 0
+      if (!inView) return
+      const dx = target.x - curr.x
+      const dy = target.y - curr.y
+      curr.x += dx * 0.11
+      curr.y += dy * 0.11
       eyesRef.current?.setAttribute(
         'transform',
         `translate(${(curr.x * 11.5).toFixed(2)}, ${(curr.y * 7.5).toFixed(2)})`
@@ -107,14 +99,50 @@ export function GhostHeroMascot({
       if (leanRef.current) {
         leanRef.current.style.transform = `translate(${(curr.x * 4.5).toFixed(2)}px, ${(curr.y * 2.5).toFixed(2)}px) rotate(${(curr.x * 3.4).toFixed(2)}deg)`
       }
-      raf = requestAnimationFrame(tick)
+      if (Math.abs(target.x - curr.x) >= 0.002 || Math.abs(target.y - curr.y) >= 0.002) {
+        raf = requestAnimationFrame(tick)
+      }
     }
+
+    const wake = () => {
+      if (!raf && inView) raf = requestAnimationFrame(tick)
+    }
+
+    const onMove = (e: PointerEvent) => {
+      if (!inView) return
+      const rect = svgRef.current?.getBoundingClientRect()
+      if (!rect) return
+      const dx = (e.clientX - (rect.left + rect.width / 2)) / Math.max(window.innerWidth * 0.42, 160)
+      const dy = (e.clientY - (rect.top + rect.height / 2)) / Math.max(window.innerHeight * 0.42, 160)
+      target.x = Math.max(-1, Math.min(1, dx))
+      target.y = Math.max(-1, Math.min(1, dy))
+      wake()
+    }
+    const onLeave = () => {
+      target.x = 0
+      target.y = 0
+      wake()
+    }
+
+    const observer =
+      typeof IntersectionObserver !== 'undefined' && svgRef.current
+        ? new IntersectionObserver(([entry]) => {
+            inView = Boolean(entry?.isIntersecting)
+            if (inView) {
+              wake()
+            } else if (raf) {
+              cancelAnimationFrame(raf)
+              raf = 0
+            }
+          })
+        : null
+    if (observer && svgRef.current) observer.observe(svgRef.current)
 
     window.addEventListener('pointermove', onMove, { passive: true })
     window.addEventListener('pointerleave', onLeave)
-    raf = requestAnimationFrame(tick)
     return () => {
-      cancelAnimationFrame(raf)
+      observer?.disconnect()
+      if (raf) cancelAnimationFrame(raf)
       window.removeEventListener('pointermove', onMove)
       window.removeEventListener('pointerleave', onLeave)
     }

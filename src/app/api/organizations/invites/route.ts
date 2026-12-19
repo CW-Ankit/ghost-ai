@@ -1,4 +1,4 @@
-import { auth, clerkClient, currentUser } from '@clerk/nextjs/server'
+import { clerkClient, currentUser } from '@clerk/nextjs/server'
 import { NextResponse } from 'next/server'
 import { api } from '@/convex/_generated/api'
 import { extractClerkOrgContext, isValidEmail, normalizeEmail } from '@/convex/lib/claims'
@@ -35,10 +35,8 @@ export async function POST(request: Request) {
     role === 'org:admin' || role === 'admin' ? 'org:admin' : 'org:member'
 
   try {
-    const { sessionClaims } = await auth()
-    const orgCtx = extractClerkOrgContext(
-      sessionClaims as Record<string, unknown> | null | undefined
-    )
+    const sessionClaims = authResult.ctx.sessionClaims
+    const orgCtx = extractClerkOrgContext(sessionClaims)
     const isAdmin =
       (orgCtx.orgId === targetOrgId && orgCtx.isOrgAdmin) ||
       (authResult.ctx.orgId === targetOrgId &&
@@ -51,24 +49,22 @@ export async function POST(request: Request) {
       )
     }
 
-    const claims = extractClerkClaims(sessionClaims as Record<string, unknown> | null | undefined)
+    const claims = extractClerkClaims(sessionClaims)
     let invitedByName = claims.displayName ?? undefined
-    if (!invitedByName) {
-      const user = await currentUser().catch(() => null)
-      if (user) {
-        invitedByName =
-          [user.firstName, user.lastName].filter(Boolean).join(' ') ||
-          user.username ||
-          undefined
-      }
-    }
 
     const normalizedEmail = normalizeEmail(email)
     const client = await clerkClient()
-    const [matchedUsers, org] = await Promise.all([
+    const [user, matchedUsers, org] = await Promise.all([
+      invitedByName ? Promise.resolve(null) : currentUser().catch(() => null),
       client.users.getUserList({ emailAddress: [normalizedEmail], limit: 1 }).catch(() => null),
       client.organizations.getOrganization({ organizationId: targetOrgId }).catch(() => null),
     ])
+    if (!invitedByName && user) {
+      invitedByName =
+        [user.firstName, user.lastName].filter(Boolean).join(' ') ||
+        user.username ||
+        undefined
+    }
 
     const recipientUserId = matchedUsers?.data?.[0]?.id
     if (recipientUserId) {

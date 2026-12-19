@@ -38,6 +38,7 @@ export const insertTaskRun = internalMutation({
   args: {
     projectId: v.id('projects'),
     type: v.union(v.literal('design'), v.literal('spec')),
+    status: v.optional(v.union(v.literal('pending'), v.literal('running'))),
     prompt: v.optional(v.string()),
     initiatedByEmail: v.optional(v.string()),
     model: v.optional(v.string()),
@@ -47,7 +48,7 @@ export const insertTaskRun = internalMutation({
     return await ctx.db.insert('taskRuns', {
       projectId: args.projectId,
       type: args.type,
-      status: 'pending',
+      status: args.status ?? 'pending',
       prompt: args.prompt,
       initiatedByEmail: args.initiatedByEmail,
       model: args.model,

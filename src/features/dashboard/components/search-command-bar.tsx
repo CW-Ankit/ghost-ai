@@ -145,7 +145,7 @@ export function SearchCommandBar({
   }
 
   const projectsData = useQuery(api.projects.list, isOpen ? {} : 'skip')
-  const dbTemplates = useQuery(api.templates.list, {})
+  const dbTemplates = useQuery(api.templates.list, isOpen ? {} : 'skip')
 
   const allProjects = useMemo(() => {
     if (!projectsData) return [] as SearchableProject[]

@@ -1,4 +1,4 @@
-import { auth, clerkClient, currentUser } from '@clerk/nextjs/server'
+import { clerkClient, currentUser } from '@clerk/nextjs/server'
 import { NextResponse } from 'next/server'
 import { api } from '@/convex/_generated/api'
 import type { Id } from '@/convex/_generated/dataModel'
@@ -96,24 +96,23 @@ export async function POST(
     let inviterName: string | undefined
 
     try {
-      const { sessionClaims } = await auth()
-      const claims = extractClerkClaims(sessionClaims as Record<string, unknown> | null | undefined)
+      const claims = extractClerkClaims(authResult.ctx.sessionClaims)
       inviterName = claims.displayName ?? undefined
-      if (!inviterName) {
-        const user = await currentUser().catch(() => null)
-        if (user) {
-          inviterName =
-            [user.firstName, user.lastName].filter(Boolean).join(' ') ||
-            user.username ||
-            undefined
-        }
-      }
 
       const client = await clerkClient()
-      const matched = await client.users.getUserList({
-        emailAddress: [normalizedEmail],
-        limit: 1,
-      })
+      const [user, matched] = await Promise.all([
+        inviterName ? Promise.resolve(null) : currentUser().catch(() => null),
+        client.users.getUserList({
+          emailAddress: [normalizedEmail],
+          limit: 1,
+        }),
+      ])
+      if (!inviterName && user) {
+        inviterName =
+          [user.firstName, user.lastName].filter(Boolean).join(' ') ||
+          user.username ||
+          undefined
+      }
       recipientUserId = matched.data[0]?.id
     } catch (clerkErr) {
       console.warn('Could not enrich collaborator invitation via Clerk:', clerkErr)

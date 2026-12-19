@@ -80,9 +80,13 @@ export const generateDesign = action({
       throw new ConvexError('Prompt cannot be empty')
     }
 
-    const access = await ctx.runQuery(internal.projects.verifyMemberAccess, {
-      projectId: args.projectId,
-    })
+    const [access, identity, activeModels] = await Promise.all([
+      ctx.runQuery(internal.projects.verifyMemberAccess, {
+        projectId: args.projectId,
+      }),
+      ctx.auth.getUserIdentity(),
+      ctx.runQuery(internal.aiModels.getActiveModelsInternal, {}) as Promise<NimModelSpec[]>,
+    ])
     if (!access.ok) {
       throw new ConvexError(access.error)
     }
@@ -90,23 +94,14 @@ export const generateDesign = action({
     const taskRunId: Id<'taskRuns'> = await ctx.runMutation(internal.taskRuns.insertTaskRun, {
       projectId: args.projectId,
       type: 'design',
+      status: 'running',
       prompt: cleanPrompt,
-      initiatedByEmail: (await ctx.auth.getUserIdentity())?.email,
+      initiatedByEmail: identity?.email,
       model: args.model,
       effort: args.effort,
     })
 
     try {
-      await ctx.runMutation(internal.taskRuns.patchTaskRun, {
-        taskRunId,
-        status: 'running',
-      })
-
-      const activeModels: NimModelSpec[] = await ctx.runQuery(
-        internal.aiModels.getActiveModelsInternal,
-        {}
-      )
-
       const resultPayload = await runDesignPipeline(
         {
           prompt: cleanPrompt,
@@ -125,12 +120,18 @@ export const generateDesign = action({
         }
       )
 
+      // Persist lightweight summary metadata in taskRuns rather than full graph payloads.
       await ctx.runMutation(internal.taskRuns.patchTaskRun, {
         taskRunId,
         status: 'completed',
         model: resultPayload.model,
         ...(resultPayload.usage ? { usage: resultPayload.usage } : {}),
-        result: resultPayload,
+        result: {
+          summary: resultPayload.summary,
+          nodeCount: resultPayload.nodes?.length ?? 0,
+          edgeCount: resultPayload.edges?.length ?? 0,
+          steps: resultPayload.steps,
+        },
       })
 
       return { taskRunId, ...resultPayload }
@@ -165,9 +166,13 @@ export const generateSpec = action({
       throw new ConvexError('Canvas must contain at least one node to generate a specification')
     }
 
-    const access = await ctx.runQuery(internal.projects.verifyMemberAccess, {
-      projectId: args.projectId,
-    })
+    const [access, identity, activeModels] = await Promise.all([
+      ctx.runQuery(internal.projects.verifyMemberAccess, {
+        projectId: args.projectId,
+      }),
+      ctx.auth.getUserIdentity(),
+      ctx.runQuery(internal.aiModels.getActiveModelsInternal, {}) as Promise<NimModelSpec[]>,
+    ])
     if (!access.ok) {
       throw new ConvexError(access.error)
     }
@@ -178,23 +183,14 @@ export const generateSpec = action({
     const taskRunId: Id<'taskRuns'> = await ctx.runMutation(internal.taskRuns.insertTaskRun, {
       projectId: args.projectId,
       type: 'spec',
+      status: 'running',
       prompt: cleanInstructions || cleanTemplate || 'Generate technical specification from canvas graph',
-      initiatedByEmail: (await ctx.auth.getUserIdentity())?.email,
+      initiatedByEmail: identity?.email,
       model: args.model,
       effort: args.effort,
     })
 
     try {
-      await ctx.runMutation(internal.taskRuns.patchTaskRun, {
-        taskRunId,
-        status: 'running',
-      })
-
-      const activeModels: NimModelSpec[] = await ctx.runQuery(
-        internal.aiModels.getActiveModelsInternal,
-        {}
-      )
-
       const specResult = await runSpecPipeline(
         {
           nodes: args.nodes,
@@ -218,6 +214,7 @@ export const generateSpec = action({
         filePath: specResult.filePath,
       })
 
+      // Persist lightweight metadata in taskRuns; the full Markdown lives in Blob storage.
       await ctx.runMutation(internal.taskRuns.patchTaskRun, {
         taskRunId,
         status: 'completed',
@@ -228,7 +225,7 @@ export const generateSpec = action({
           clientSpecId: specResult.clientSpecId,
           title: specResult.title,
           filePath: specResult.filePath,
-          markdown: specResult.markdown,
+          markdownLength: specResult.markdown.length,
         },
       })
 
