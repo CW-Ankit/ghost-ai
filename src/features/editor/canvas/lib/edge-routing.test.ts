@@ -193,4 +193,47 @@ describe('Mathematical Edge Routing Engine', () => {
     })
     expect(single.path).toBe('M 10 20 L 210 20')
   })
+
+  it('caches resolvedGeometry on plans and keeps shared obstacle/label references', () => {
+    const nodes: GraphNodeLike[] = [
+      { id: 'a', position: { x: 0, y: 0 }, width: 160, height: 76, data: { shape: 'rectangle' } },
+      { id: 'b', position: { x: 300, y: 0 }, width: 160, height: 76, data: { shape: 'rectangle' } },
+      { id: 'c', position: { x: 600, y: 0 }, width: 160, height: 76, data: { shape: 'rectangle' } },
+    ]
+    const edges: RoutedEdgeInput[] = [
+      {
+        id: 'ab',
+        source: 'a',
+        target: 'b',
+        sourceHandle: 'right-source',
+        targetHandle: 'left-target',
+        data: { label: 'first', lineType: 'smooth' },
+      },
+      {
+        id: 'bc',
+        source: 'b',
+        target: 'c',
+        sourceHandle: 'right-source',
+        targetHandle: 'left-target',
+        data: { lineType: 'smooth' },
+      },
+    ]
+
+    const plans = computeGraphEdgeRoutingPlans(nodes, edges)
+    const ab = plans.get('ab')!
+    const bc = plans.get('bc')!
+
+    // Shared obstacle and occupied label arrays prevent O(E*N) and O(E^2) copies
+    expect(ab.obstacles).toBe(bc.obstacles)
+    expect(ab.occupiedLabels).toBe(bc.occupiedLabels)
+    expect(ab.occupiedLabelCount).toBe(0)
+    expect(bc.occupiedLabelCount).toBe(1)
+
+    // Precomputed single-pass geometry matches computeGraphEdgeRoutes
+    expect(ab.resolvedGeometry).toBeDefined()
+    expect(bc.resolvedGeometry).toBeDefined()
+    const routes = computeGraphEdgeRoutes(nodes, edges)
+    expect(routes.get('ab')?.path).toBe(ab.resolvedGeometry?.path)
+    expect(routes.get('bc')?.path).toBe(bc.resolvedGeometry?.path)
+  })
 })

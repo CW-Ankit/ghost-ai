@@ -33,7 +33,7 @@ import { Doc } from '@/convex/_generated/dataModel'
 import { useQuery } from 'convex/react'
 import { api } from '@/convex/_generated/api'
 
-interface ProjectWithMeta extends Doc<'projects'> {
+interface ProjectWithMeta extends Omit<Doc<'projects'>, 'canvasSnapshot'> {
   isPinned?: boolean
   activeUsers?: number
   canManage?: boolean
@@ -85,7 +85,7 @@ export function ProjectSidebar({
     return () => document.removeEventListener('keydown', handleKeyDown)
   }, [isMobileOpen, onCloseMobile])
 
-  const projects = useQuery(api.projects.list)
+  const projects = useQuery(api.projects.listSummary, {})
 
   const activeOwned = projects
     ? (projects.owned as ProjectWithMeta[]).filter((p) => p.status !== 'ARCHIVED')

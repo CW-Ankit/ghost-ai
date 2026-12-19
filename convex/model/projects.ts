@@ -15,67 +15,95 @@ import { toCanvasSnapshot, type CanvasSnapshot } from '../lib/canvasSnapshot'
 import { DEFAULT_TRASH_RETENTION_DAYS } from '../lib/specTemplates'
 
 const ACTIVE_PRESENCE_WINDOW_MS = 60 * 1000
+const ACTIVE_PRESENCE_QUERY_CAP = 1000
 const PROJECT_LIST_CAP = 300
 const DAY_MS = 24 * 60 * 60 * 1000
 
-export async function listAccessibleProjects(ctx: QueryCtx, identity: UserIdentity) {
+export interface ListAccessibleProjectsOptions {
+  activeAfterMs?: number
+}
+
+function omitCanvasSnapshot<T extends Doc<'projects'>>(project: T): Omit<T, 'canvasSnapshot'> {
+  const { canvasSnapshot: _omitted, ...summary } = project
+  return summary
+}
+
+async function loadAccessibleProjectsData(
+  ctx: QueryCtx,
+  identity: UserIdentity,
+  options?: ListAccessibleProjectsOptions
+) {
   const userIdentifier = identity.tokenIdentifier
   const subjectId = identity.subject
   const { orgId } = extractOrgContext(identity)
   const rawEmail = identity.email
   const normalizedEmail = rawEmail ? normalizeEmail(rawEmail) : undefined
+  const cutoff = options?.activeAfterMs ?? Date.now() - ACTIVE_PRESENCE_WINDOW_MS
 
-  const favorites = await ctx.db
-    .query('favorites')
-    .withIndex('by_userId', (q) => q.eq('userId', userIdentifier))
-    .take(PROJECT_LIST_CAP)
-  const subjectFavorites =
+  const [
+    favorites,
+    subjectFavorites,
+    rawPrimaryProjects,
+    collabByUser,
+    collabByEmail,
+    legacyCollabByEmail,
+    activePresenceRows,
+  ] = await Promise.all([
+    ctx.db
+      .query('favorites')
+      .withIndex('by_userId', (q) => q.eq('userId', userIdentifier))
+      .take(PROJECT_LIST_CAP),
     subjectId && subjectId !== userIdentifier
-      ? await ctx.db
+      ? ctx.db
           .query('favorites')
           .withIndex('by_userId', (q) => q.eq('userId', subjectId))
           .take(PROJECT_LIST_CAP)
-      : []
-  const pinnedProjectIds = new Set([...favorites, ...subjectFavorites].map((f) => f.projectId))
-
-  const rawPrimaryProjects = orgId
-    ? await ctx.db
-        .query('projects')
-        .withIndex('by_orgId', (q) => q.eq('orgId', orgId))
-        .take(PROJECT_LIST_CAP + 1)
-    : (
-        await ctx.db
+      : Promise.resolve([]),
+    orgId
+      ? ctx.db
+          .query('projects')
+          .withIndex('by_orgId', (q) => q.eq('orgId', orgId))
+          .take(PROJECT_LIST_CAP + 1)
+      : ctx.db
           .query('projects')
           .withIndex('by_ownerId', (q) => q.eq('ownerId', userIdentifier))
           .take(PROJECT_LIST_CAP + 1)
-      ).filter((p) => !p.orgId)
+          .then((rows) => rows.filter((p) => !p.orgId)),
+    subjectId
+      ? ctx.db
+          .query('projectCollaborators')
+          .withIndex('by_userId', (q) => q.eq('userId', subjectId))
+          .take(PROJECT_LIST_CAP + 1)
+      : Promise.resolve([]),
+    normalizedEmail
+      ? ctx.db
+          .query('projectCollaborators')
+          .withIndex('by_email', (q) => q.eq('email', normalizedEmail))
+          .take(PROJECT_LIST_CAP + 1)
+      : Promise.resolve([]),
+    normalizedEmail && rawEmail && rawEmail !== normalizedEmail
+      ? ctx.db
+          .query('projectCollaborators')
+          .withIndex('by_email', (q) => q.eq('email', rawEmail))
+          .take(PROJECT_LIST_CAP + 1)
+      : Promise.resolve([]),
+    ctx.db
+      .query('presence')
+      .withIndex('by_lastActive', (q) => q.gt('lastActive', cutoff))
+      .order('desc')
+      .take(ACTIVE_PRESENCE_QUERY_CAP),
+  ])
+
+  const pinnedProjectIds = new Set([...favorites, ...subjectFavorites].map((f) => f.projectId))
 
   const primaryTruncated = rawPrimaryProjects.length > PROJECT_LIST_CAP
   const primaryProjects = rawPrimaryProjects.slice(0, PROJECT_LIST_CAP)
 
-  const collabMatches: Doc<'projectCollaborators'>[] = []
-  if (subjectId) {
-    const byUser = await ctx.db
-      .query('projectCollaborators')
-      .withIndex('by_userId', (q) => q.eq('userId', subjectId))
-      .take(PROJECT_LIST_CAP + 1)
-    collabMatches.push(...byUser)
-  }
-  if (normalizedEmail) {
-    const collaborations = await ctx.db
-      .query('projectCollaborators')
-      .withIndex('by_email', (q) => q.eq('email', normalizedEmail))
-      .take(PROJECT_LIST_CAP + 1)
-    collabMatches.push(...collaborations)
-
-    if (rawEmail && rawEmail !== normalizedEmail) {
-      const legacyCollaborations = await ctx.db
-        .query('projectCollaborators')
-        .withIndex('by_email', (q) => q.eq('email', rawEmail))
-        .take(PROJECT_LIST_CAP + 1)
-      collabMatches.push(...legacyCollaborations)
-    }
-  }
+  const collabMatches: Doc<'projectCollaborators'>[] = [
+    ...collabByUser,
+    ...collabByEmail,
+    ...legacyCollabByEmail,
+  ]
 
   let sharedProjects: Doc<'projects'>[] = []
   let sharedTruncated = false
@@ -95,25 +123,44 @@ export async function listAccessibleProjects(ctx: QueryCtx, identity: UserIdenti
     ...primaryProjects,
     ...sharedProjects.filter((p) => !primaryProjectIds.has(p._id)),
   ]
+  const accessibleProjectIds = new Set(allAccessibleProjects.map((p) => p._id))
 
-  const cutoff = Date.now() - ACTIVE_PRESENCE_WINDOW_MS
+  const activeCountByProject = new Map<Id<'projects'>, number>()
+  for (const row of activePresenceRows) {
+    if (!accessibleProjectIds.has(row.projectId)) continue
+    activeCountByProject.set(row.projectId, (activeCountByProject.get(row.projectId) ?? 0) + 1)
+  }
 
-  const projectsWithMetadata = await Promise.all(
-    allAccessibleProjects.map(async (p) => {
-      const presenceRows = await ctx.db
-        .query('presence')
-        .withIndex('by_projectId', (q) => q.eq('projectId', p._id))
-        .take(100)
-      const activeCount = presenceRows.filter((row) => row.lastActive > cutoff).length
+  return {
+    allAccessibleProjects,
+    primaryProjectIds,
+    pinnedProjectIds,
+    activeCountByProject,
+    orgId,
+    hasMore: primaryTruncated || sharedTruncated,
+  }
+}
 
-      return {
-        ...p,
-        isPinned: pinnedProjectIds.has(p._id),
-        activeUsers: activeCount,
-        canManage: canManageProject(p, identity),
-      }
-    })
-  )
+export async function listAccessibleProjects(
+  ctx: QueryCtx,
+  identity: UserIdentity,
+  options?: ListAccessibleProjectsOptions
+) {
+  const {
+    allAccessibleProjects,
+    primaryProjectIds,
+    pinnedProjectIds,
+    activeCountByProject,
+    orgId,
+    hasMore,
+  } = await loadAccessibleProjectsData(ctx, identity, options)
+
+  const projectsWithMetadata = allAccessibleProjects.map((p) => ({
+    ...p,
+    isPinned: pinnedProjectIds.has(p._id),
+    activeUsers: activeCountByProject.get(p._id) ?? 0,
+    canManage: canManageProject(p, identity),
+  }))
 
   const activeProjects = projectsWithMetadata.filter((p) => p.trashedAt === undefined)
   const trashedProjects = projectsWithMetadata.filter(
@@ -125,7 +172,42 @@ export async function listAccessibleProjects(ctx: QueryCtx, identity: UserIdenti
     shared: activeProjects.filter((p) => !primaryProjectIds.has(p._id)),
     trashed: trashedProjects,
     activeOrgId: orgId,
-    hasMore: primaryTruncated || sharedTruncated,
+    hasMore,
+  }
+}
+
+export async function listAccessibleProjectSummaries(
+  ctx: QueryCtx,
+  identity: UserIdentity,
+  options?: ListAccessibleProjectsOptions
+) {
+  const {
+    allAccessibleProjects,
+    primaryProjectIds,
+    pinnedProjectIds,
+    activeCountByProject,
+    orgId,
+    hasMore,
+  } = await loadAccessibleProjectsData(ctx, identity, options)
+
+  const projectsWithMetadata = allAccessibleProjects.map((p) => ({
+    ...omitCanvasSnapshot(p),
+    isPinned: pinnedProjectIds.has(p._id),
+    activeUsers: activeCountByProject.get(p._id) ?? 0,
+    canManage: canManageProject(p, identity),
+  }))
+
+  const activeProjects = projectsWithMetadata.filter((p) => p.trashedAt === undefined)
+  const trashedProjects = projectsWithMetadata.filter(
+    (p) => p.trashedAt !== undefined && p.canManage
+  )
+
+  return {
+    owned: activeProjects.filter((p) => primaryProjectIds.has(p._id)),
+    shared: activeProjects.filter((p) => !primaryProjectIds.has(p._id)),
+    trashed: trashedProjects,
+    activeOrgId: orgId,
+    hasMore,
   }
 }
 
@@ -398,14 +480,14 @@ export async function bulkApplyProjectAction(
   ctx: MutationCtx,
   identity: UserIdentity,
   projectIds: readonly Id<'projects'>[],
-  onAuthorized: (projectId: Id<'projects'>) => Promise<void>
+  onAuthorized: (project: Doc<'projects'>) => Promise<void>
 ): Promise<{ processed: number; skipped: number }> {
   let processed = 0
   let skipped = 0
   for (const projectId of projectIds) {
     const project = await ctx.db.get(projectId)
     if (project && canManageProject(project, identity)) {
-      await onAuthorized(projectId)
+      await onAuthorized(project)
       processed += 1
     } else {
       skipped += 1
@@ -420,8 +502,8 @@ export async function bulkUpdateProjectsStatus(
   projectIds: readonly Id<'projects'>[],
   status: 'DRAFT' | 'ARCHIVED' | 'REVIEW'
 ) {
-  return bulkApplyProjectAction(ctx, identity, projectIds, async (projectId) => {
-    await ctx.db.patch(projectId, { status, updatedAt: Date.now() })
+  return bulkApplyProjectAction(ctx, identity, projectIds, async (project) => {
+    await ctx.db.patch(project._id, { status, updatedAt: Date.now() })
   })
 }
 
@@ -430,8 +512,8 @@ export async function bulkDeleteProjects(
   identity: UserIdentity,
   projectIds: readonly Id<'projects'>[]
 ) {
-  return bulkApplyProjectAction(ctx, identity, projectIds, async (projectId) => {
-    await cascadeDeleteProject(ctx, projectId)
+  return bulkApplyProjectAction(ctx, identity, projectIds, async (project) => {
+    await cascadeDeleteProject(ctx, project._id)
   })
 }
 
@@ -510,10 +592,9 @@ export async function bulkMoveProjectsToTrash(
   projectIds: readonly Id<'projects'>[]
 ) {
   const now = Date.now()
-  return bulkApplyProjectAction(ctx, identity, projectIds, async (projectId) => {
-    const project = await ctx.db.get(projectId)
-    if (!project || project.trashedAt !== undefined) return
-    await ctx.db.patch(projectId, {
+  return bulkApplyProjectAction(ctx, identity, projectIds, async (project) => {
+    if (project.trashedAt !== undefined) return
+    await ctx.db.patch(project._id, {
       trashedAt: now,
       trashExpiresAt: now + DEFAULT_TRASH_RETENTION_DAYS * DAY_MS,
       trashedBy: identity.tokenIdentifier,
@@ -528,10 +609,9 @@ export async function bulkRestoreProjectsFromTrash(
   identity: UserIdentity,
   projectIds: readonly Id<'projects'>[]
 ) {
-  return bulkApplyProjectAction(ctx, identity, projectIds, async (projectId) => {
-    const project = await ctx.db.get(projectId)
-    if (!project || project.trashedAt === undefined) return
-    await ctx.db.patch(projectId, {
+  return bulkApplyProjectAction(ctx, identity, projectIds, async (project) => {
+    if (project.trashedAt === undefined) return
+    await ctx.db.patch(project._id, {
       trashedAt: undefined,
       trashExpiresAt: undefined,
       trashedBy: undefined,

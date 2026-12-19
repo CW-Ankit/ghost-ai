@@ -853,4 +853,40 @@ describe('Convex Backend Architecture', () => {
     const revokedToken = await t.query(api.orgInvites.getByToken, { token: second.token })
     expect(revokedToken?.status).toBe('revoked')
   })
+
+  it('listSummary omits canvasSnapshot while preserving presence, pin, and ownership metadata', async () => {
+    const t = convexTest(schema, modules)
+    const asOwner = t.withIdentity(OWNER_IDENTITY)
+
+    expect(await t.query(api.projects.listSummary, {})).toBeNull()
+
+    const projectId = await asOwner.mutation(api.projects.create, {
+      name: 'Snapshot Heavy Project',
+      roomId: 'room-summary-test',
+    })
+    await asOwner.mutation(api.projects.saveCanvas, {
+      projectId,
+      canvasJsonPath: 'https://blob.example.com/canvas.json',
+      nodeCount: 1,
+      edgeCount: 0,
+      snapshot: {
+        nodes: [{ id: 'n1', label: 'API', x: 0, y: 0, shape: 'rectangle', color: 'default' }],
+        edges: [],
+      },
+    })
+    await asOwner.mutation(api.projects.togglePin, { projectId })
+    await asOwner.mutation(api.presence.setPresence, { projectId })
+
+    const fullList = await asOwner.query(api.projects.list, {})
+    expect(fullList?.owned[0].canvasSnapshot?.nodes).toHaveLength(1)
+    expect(fullList?.owned[0].isPinned).toBe(true)
+    expect(fullList?.owned[0].activeUsers).toBe(1)
+
+    const summary = await asOwner.query(api.projects.listSummary, {})
+    expect(summary?.owned).toHaveLength(1)
+    expect('canvasSnapshot' in summary!.owned[0]).toBe(false)
+    expect(summary?.owned[0].isPinned).toBe(true)
+    expect(summary?.owned[0].activeUsers).toBe(1)
+    expect(summary?.owned[0].canManage).toBe(true)
+  })
 })

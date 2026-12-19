@@ -1,6 +1,6 @@
 'use client'
 
-import React from 'react'
+import React, { useCallback, useMemo } from 'react'
 import { useOthers } from '@liveblocks/react'
 import { useUser } from '@clerk/nextjs'
 import { useNodes, useViewport } from '@xyflow/react'
@@ -100,29 +100,47 @@ function LiveCursorsComponent() {
 
 export const LiveCursors = React.memo(LiveCursorsComponent)
 
-function CollaboratorSelectionsComponent() {
-  const { user } = useUser()
-  const others = useOthers()
+interface CollaboratorSelectionEntry {
+  connectionId: number
+  color: string
+  name: string
+  selectedIds: string[]
+}
+
+function sameSelections(
+  a: CollaboratorSelectionEntry[],
+  b: CollaboratorSelectionEntry[]
+): boolean {
+  if (a.length !== b.length) return false
+  for (let i = 0; i < a.length; i++) {
+    if (
+      a[i].connectionId !== b[i].connectionId ||
+      a[i].color !== b[i].color ||
+      a[i].name !== b[i].name ||
+      a[i].selectedIds.length !== b[i].selectedIds.length
+    ) {
+      return false
+    }
+    for (let j = 0; j < a[i].selectedIds.length; j++) {
+      if (a[i].selectedIds[j] !== b[i].selectedIds[j]) return false
+    }
+  }
+  return true
+}
+
+function CollaboratorSelectionBoxes({
+  selections,
+}: {
+  selections: CollaboratorSelectionEntry[]
+}) {
   const nodes = useNodes<CanvasNode>()
   const { x: viewportX, y: viewportY, zoom } = useViewport()
-  const { settings } = useAppSettings()
-
-  if (!settings.showPresenceAvatars) return null
-
-  const currentUserId = user?.id
-  const nodeMap = new Map(nodes.map((n) => [n.id, n]))
+  const nodeMap = useMemo(() => new Map(nodes.map((n) => [n.id, n])), [nodes])
 
   return (
     <div className="absolute inset-0 pointer-events-none overflow-hidden z-15">
-      {others.map((other) => {
-        if (currentUserId && other.id === currentUserId) return null
-        const selectedIds = other.presence?.selectedNodeIds
-        if (!Array.isArray(selectedIds) || selectedIds.length === 0) return null
-
-        const color = other.info?.cursorColor || '#00c8d4'
-        const name = other.info?.displayName || 'Collaborator'
-
-        return selectedIds.map((nodeId) => {
+      {selections.map((entry) =>
+        entry.selectedIds.map((nodeId) => {
           const node = nodeMap.get(nodeId)
           if (!node) return null
           const dim = getNodeDimensions(node)
@@ -133,29 +151,62 @@ function CollaboratorSelectionsComponent() {
 
           return (
             <div
-              key={`${other.connectionId}-${nodeId}`}
+              key={`${entry.connectionId}-${nodeId}`}
               className="absolute rounded-xl pointer-events-none transition-transform duration-75"
               style={{
                 left,
                 top,
                 width,
                 height,
-                border: `1.5px dashed ${color}`,
-                boxShadow: `0 0 0 1px ${color}25`,
+                border: `1.5px dashed ${entry.color}`,
+                boxShadow: `0 0 0 1px ${entry.color}25`,
               }}
             >
               <span
                 className="absolute -top-4 right-0 px-1.5 py-0.5 rounded text-[9px] font-medium text-bg-base whitespace-nowrap shadow-sm"
-                style={{ backgroundColor: color }}
+                style={{ backgroundColor: entry.color }}
               >
-                {name}
+                {entry.name}
               </span>
             </div>
           )
         })
-      })}
+      )}
     </div>
   )
+}
+
+function CollaboratorSelectionsComponent() {
+  const { user } = useUser()
+  const { settings } = useAppSettings()
+  const currentUserId = user?.id
+
+  // Ignore cursor/thinking churn so selection boxes only update when selections change.
+  const selections = useOthers(
+    useCallback(
+      (others): CollaboratorSelectionEntry[] => {
+        const list: CollaboratorSelectionEntry[] = []
+        for (const other of others) {
+          if (currentUserId && other.id === currentUserId) continue
+          const selectedIds = other.presence?.selectedNodeIds
+          if (!Array.isArray(selectedIds) || selectedIds.length === 0) continue
+          list.push({
+            connectionId: other.connectionId,
+            color: other.info?.cursorColor || '#00c8d4',
+            name: other.info?.displayName || 'Collaborator',
+            selectedIds,
+          })
+        }
+        return list
+      },
+      [currentUserId]
+    ),
+    sameSelections
+  )
+
+  if (!settings.showPresenceAvatars || selections.length === 0) return null
+
+  return <CollaboratorSelectionBoxes selections={selections} />
 }
 
 export const CollaboratorSelections = React.memo(CollaboratorSelectionsComponent)

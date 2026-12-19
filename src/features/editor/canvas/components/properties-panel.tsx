@@ -53,7 +53,7 @@ import {
   RoughnessLevel,
   TextAlign,
 } from '@/lib/canvas/types'
-import { useEditorRoom } from '@/features/editor/context/editor-room-context'
+import { useEditorRoomReadOnly } from '@/features/editor/context/editor-room-context'
 import { useCanvasTool } from '../context/canvas-tool-context'
 import {
   alignSelectedNodes,
@@ -141,15 +141,45 @@ function StrokeWidthPicker({
   )
 }
 
+function sameSelectedNodes(a: CanvasNode[], b: CanvasNode[]): boolean {
+  if (a.length !== b.length) return false
+  for (let i = 0; i < a.length; i++) {
+    if (
+      a[i].id !== b[i].id ||
+      a[i].data !== b[i].data ||
+      a[i].zIndex !== b[i].zIndex ||
+      a[i].width !== b[i].width ||
+      a[i].height !== b[i].height
+    ) {
+      return false
+    }
+  }
+  return true
+}
+
+function sameSelectedEdges(a: CanvasEdge[], b: CanvasEdge[]): boolean {
+  if (a.length !== b.length) return false
+  for (let i = 0; i < a.length; i++) {
+    if (a[i].id !== b[i].id || a[i].data !== b[i].data) {
+      return false
+    }
+  }
+  return true
+}
+
 export function PropertiesPanel() {
-  const { isReadOnly } = useEditorRoom()
+  const isReadOnly = useEditorRoomReadOnly()
   const { activeTool, toolDefaults, updateToolDefaults } = useCanvasTool()
   const { getNodes, setNodes, setEdges, getEdges, deleteElements } = useReactFlow<CanvasNode, CanvasEdge>()
 
   const selectedNodes = useStore(
-    useCallback((s) => s.nodes.filter((n) => n.selected) as CanvasNode[], [])
+    useCallback((s) => s.nodes.filter((n) => n.selected) as CanvasNode[], []),
+    sameSelectedNodes
   )
-  const selectedEdges = useStore(useCallback((s) => s.edges.filter((e) => e.selected), []))
+  const selectedEdges = useStore(
+    useCallback((s) => s.edges.filter((e) => e.selected) as CanvasEdge[], []),
+    sameSelectedEdges
+  )
 
   const hasSelection = selectedNodes.length > 0 || selectedEdges.length > 0
   const isDrawingTool = CREATION_TOOLS.has(activeTool)
@@ -231,7 +261,9 @@ export function PropertiesPanel() {
 
   const handleSelectFrameContents = () => {
     if (!singleNode || singleNode.data?.shape !== 'frame') return
-    selectFrameContents(store, singleNode)
+    const liveFrame = getNodes().find((n) => n.id === singleNode.id)
+    if (!liveFrame) return
+    selectFrameContents(store, liveFrame)
   }
 
   const handleDelete = () => {

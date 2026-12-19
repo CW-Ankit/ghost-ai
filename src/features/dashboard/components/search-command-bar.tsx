@@ -32,6 +32,7 @@ interface SearchCommandBarProps {
   activeProjectId?: string
   canvasNodes?: CanvasNode[]
   canvasEdges?: CanvasEdge[]
+  getCanvasGraph?: () => { nodes: CanvasNode[]; edges: CanvasEdge[] }
   onJumpToNode?: (nodeId: string) => void
   onSelectTemplate?: (template: CanvasTemplate) => void
   quickActions?: QuickActionItem[]
@@ -96,6 +97,7 @@ export function SearchCommandBar({
   activeProjectId,
   canvasNodes = [],
   canvasEdges = [],
+  getCanvasGraph,
   onJumpToNode,
   onSelectTemplate,
   quickActions = [],
@@ -142,7 +144,7 @@ export function SearchCommandBar({
     setIsOpen(false)
   }
 
-  const projectsData = useQuery(api.projects.list)
+  const projectsData = useQuery(api.projects.list, isOpen ? {} : 'skip')
   const dbTemplates = useQuery(api.templates.list, {})
 
   const allProjects = useMemo(() => {
@@ -204,9 +206,13 @@ export function SearchCommandBar({
   }, [recentSearches, topTags])
 
   const nodeResults = useMemo(() => {
-    if (!isFiltering || canvasNodes.length === 0) return []
-    return searchCanvasNodes(canvasNodes, canvasEdges, parsed).slice(0, 5)
-  }, [isFiltering, canvasNodes, canvasEdges, parsed])
+    if (!isFiltering || !isOpen) return []
+    const graph = getCanvasGraph ? getCanvasGraph() : null
+    const activeNodes = graph ? graph.nodes : canvasNodes
+    const activeEdges = graph ? graph.edges : canvasEdges
+    if (activeNodes.length === 0) return []
+    return searchCanvasNodes(activeNodes, activeEdges, parsed).slice(0, 5)
+  }, [isFiltering, isOpen, getCanvasGraph, canvasNodes, canvasEdges, parsed])
 
   const projectResults = useMemo(() => {
     if (!isFiltering) return []

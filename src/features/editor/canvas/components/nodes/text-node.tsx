@@ -3,7 +3,7 @@
 import React, { useState, useEffect, useRef } from 'react'
 import { NodeProps, NodeResizer, useReactFlow } from '@xyflow/react'
 import { cn } from '@/lib/utils'
-import { useEditorRoom } from '@/features/editor/context/editor-room-context'
+import { useEditorRoomReadOnly } from '@/features/editor/context/editor-room-context'
 import { CanvasNode, FontSize, NODE_COLORS, TextAlign } from '@/lib/canvas/types'
 import { useNodeLabelEditing } from '../../hooks/use-node-interaction'
 
@@ -21,7 +21,7 @@ const TEXT_ALIGN_MAP: Record<TextAlign, string> = {
 
 function TextNodeComponent({ id, data, selected }: NodeProps<CanvasNode>) {
   const { setNodes } = useReactFlow<CanvasNode>()
-  const { isReadOnly } = useEditorRoom()
+  const isReadOnly = useEditorRoomReadOnly()
   const [text, setText] = useState(data.label || '')
   const textareaRef = useRef<HTMLTextAreaElement>(null)
 

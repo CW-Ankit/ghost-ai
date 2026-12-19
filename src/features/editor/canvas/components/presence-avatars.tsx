@@ -1,7 +1,7 @@
 'use client'
 
-import React, { useMemo } from 'react'
-import { useOthers } from '@liveblocks/react'
+import React, { useCallback } from 'react'
+import { useOthers, useRoom } from '@liveblocks/react'
 import { useUser } from '@clerk/nextjs'
 import { useReactFlow, useViewport } from '@xyflow/react'
 import { useAppSettings } from '@/hooks/use-app-settings'
@@ -17,66 +17,95 @@ function getInitials(name?: string): string {
 
 interface CollaboratorInfo {
   id: string
+  connectionId: number
   name: string
   avatar?: string
   color: string
-  isThinking?: boolean
-  cursor?: { x: number; y: number } | null
-  selectedNodeIds?: string[]
+  isThinking: boolean
+  canJump: boolean
+}
+
+function sameCollaboratorSummaries(a: CollaboratorInfo[], b: CollaboratorInfo[]): boolean {
+  if (a.length !== b.length) return false
+  for (let i = 0; i < a.length; i++) {
+    if (
+      a[i].id !== b[i].id ||
+      a[i].connectionId !== b[i].connectionId ||
+      a[i].name !== b[i].name ||
+      a[i].avatar !== b[i].avatar ||
+      a[i].color !== b[i].color ||
+      a[i].isThinking !== b[i].isThinking ||
+      a[i].canJump !== b[i].canJump
+    ) {
+      return false
+    }
+  }
+  return true
 }
 
 export function PresenceAvatars() {
   const { user } = useUser()
-  const others = useOthers()
+  const room = useRoom()
   const { settings } = useAppSettings()
   const { setCenter, fitView, getNode } = useReactFlow()
   const { zoom } = useViewport()
 
   const currentUserId = user?.id
 
-  // Filter out the current user and deduplicate by user ID
-  const collaborators = useMemo(() => {
-    const seen = new Set<string>()
-    const list: CollaboratorInfo[] = []
+  // Select only stable avatar fields so 60fps cursor moves never re-render this bar.
+  const collaborators = useOthers(
+    useCallback(
+      (others): CollaboratorInfo[] => {
+        const seen = new Set<string>()
+        const list: CollaboratorInfo[] = []
 
-    for (const other of others) {
-      const otherUserId = other.id || other.info?.displayName || String(other.connectionId)
+        for (const other of others) {
+          const otherUserId = other.id || other.info?.displayName || String(other.connectionId)
 
-      if (currentUserId && other.id === currentUserId) {
-        continue
-      }
-      if (seen.has(otherUserId)) {
-        continue
-      }
-      seen.add(otherUserId)
+          if (currentUserId && other.id === currentUserId) {
+            continue
+          }
+          if (seen.has(otherUserId)) {
+            continue
+          }
+          seen.add(otherUserId)
 
-      list.push({
-        id: otherUserId,
-        name: other.info?.displayName || 'Collaborator',
-        avatar: other.info?.avatar,
-        color: other.info?.cursorColor || '#00c8d4',
-        isThinking: Boolean(other.presence?.thinking),
-        cursor: other.presence?.cursor,
-        selectedNodeIds: other.presence?.selectedNodeIds,
-      })
-    }
+          list.push({
+            id: otherUserId,
+            connectionId: other.connectionId,
+            name: other.info?.displayName || 'Collaborator',
+            avatar: other.info?.avatar,
+            color: other.info?.cursorColor || '#00c8d4',
+            isThinking: Boolean(other.presence?.thinking),
+            canJump: Boolean(other.presence?.cursor || other.presence?.selectedNodeIds?.length),
+          })
+        }
 
-    return list
-  }, [others, currentUserId])
+        return list
+      },
+      [currentUserId]
+    ),
+    sameCollaboratorSummaries
+  )
 
   if (!settings.showPresenceAvatars || collaborators.length === 0) {
     return null
   }
 
   const handleJumpToCollaborator = (collab: CollaboratorInfo) => {
-    if (collab.cursor) {
-      setCenter(collab.cursor.x, collab.cursor.y, {
+    const liveOther = room
+      .getOthers()
+      .find((other) => other.connectionId === collab.connectionId || other.id === collab.id)
+    if (!liveOther) return
+
+    if (liveOther.presence?.cursor) {
+      setCenter(liveOther.presence.cursor.x, liveOther.presence.cursor.y, {
         zoom: Math.max(zoom, 0.85),
         duration: 340,
       })
       return
     }
-    const firstNodeId = collab.selectedNodeIds?.[0]
+    const firstNodeId = liveOther.presence?.selectedNodeIds?.[0]
     if (firstNodeId && getNode(firstNodeId)) {
       fitView({ nodes: [{ id: firstNodeId }], duration: 340, padding: 0.45 })
     }
@@ -94,18 +123,17 @@ export function PresenceAvatars() {
       {/* Collaborator Avatars */}
       <div className="flex items-center -space-x-2">
         {visibleCollaborators.map((collab) => {
-          const canJump = Boolean(collab.cursor || collab.selectedNodeIds?.length)
           return (
             <button
               key={collab.id}
               type="button"
               onClick={() => handleJumpToCollaborator(collab)}
-              disabled={!canJump}
+              disabled={!collab.canJump}
               className="relative inline-block select-none transition-transform hover:scale-110 hover:z-10 disabled:hover:scale-100"
               title={
                 collab.isThinking
                   ? `${collab.name} (thinking...)`
-                  : canJump
+                  : collab.canJump
                     ? `${collab.name} — Click to jump to location`
                     : collab.name
               }

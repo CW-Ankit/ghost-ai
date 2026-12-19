@@ -19,6 +19,7 @@ import {
   duplicateProjectRecord,
   inviteProjectCollaborator,
   listAccessibleProjects,
+  listAccessibleProjectSummaries,
   moveProjectToTrashRecord,
   removeProjectCollaboratorByEmail,
   renameProjectRecord,
@@ -36,6 +37,19 @@ export const list = query({
     const identity = await ctx.auth.getUserIdentity()
     if (!identity) return null
     return await listAccessibleProjects(ctx, identity)
+  },
+})
+
+export const listSummary = query({
+  args: {
+    activeAfterMs: v.optional(v.number()),
+  },
+  handler: async (ctx, args) => {
+    const identity = await ctx.auth.getUserIdentity()
+    if (!identity) return null
+    return await listAccessibleProjectSummaries(ctx, identity, {
+      activeAfterMs: args.activeAfterMs,
+    })
   },
 })
 

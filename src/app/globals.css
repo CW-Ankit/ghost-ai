@@ -238,6 +238,12 @@
     pointer-events: auto !important;
   }
 
+  /* Reveal source ports on node hover in arrow mode without re-rendering every node */
+  [data-canvas-surface='true'][data-canvas-tool='arrow'] .group:hover .ghost-node-handle-arrow {
+    opacity: 1;
+    pointer-events: auto;
+  }
+
   .react-flow__edgeupdater {
     cursor: grab;
   }

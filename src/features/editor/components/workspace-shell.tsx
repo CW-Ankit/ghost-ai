@@ -23,7 +23,7 @@ import { useProjectActions } from '@/hooks/use-project-actions'
 import { ProjectDialogsComponent } from '@/features/dashboard'
 import { useMutation } from 'convex/react'
 import { api } from '@/convex/_generated/api'
-import { useEdges, useNodes, useReactFlow } from '@xyflow/react'
+import { useReactFlow } from '@xyflow/react'
 import type { CanvasEdge, CanvasNode } from '@/lib/canvas/types'
 import type { QuickActionItem } from '@/lib/search/search-engine'
 import { cn } from '@/lib/utils'
@@ -141,9 +141,11 @@ function WorkspaceShellInner({ children }: WorkspaceShellProps) {
   const [exportLoading, setExportLoading] = useState(false)
   const actions = useProjectActions()
 
-  const { fitView, setNodes } = useReactFlow()
-  const canvasNodes = useNodes<CanvasNode>()
-  const canvasEdges = useEdges<CanvasEdge>()
+  const { fitView, getNodes, getEdges, setNodes } = useReactFlow<CanvasNode, CanvasEdge>()
+  const getCanvasGraph = useCallback(
+    () => ({ nodes: getNodes(), edges: getEdges() }),
+    [getNodes, getEdges]
+  )
 
   const handleSelectTemplate = useCallback(
     (template: CanvasTemplate) => {
@@ -397,8 +399,7 @@ function WorkspaceShellInner({ children }: WorkspaceShellProps) {
       searchSlot={
         <SearchCommandBar
           activeProjectId={project?._id}
-          canvasNodes={canvasNodes}
-          canvasEdges={canvasEdges}
+          getCanvasGraph={getCanvasGraph}
           onJumpToNode={handleJumpToNode}
           onSelectTemplate={(template) => {
             if (isReadOnly) return

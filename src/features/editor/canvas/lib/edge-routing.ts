@@ -39,10 +39,22 @@ export interface EdgeRoutePlan {
   pairSign: 1 | -1
   bendOffset: number
   detourLane: number
+  /** Shared graph-wide obstacle boxes; `sourceBox`/`targetBox` are skipped by identity during hit-testing. */
   obstacles: readonly NodeBox[]
   sourceBox: NodeBox | null
   targetBox: NodeBox | null
+  /** Shared progressively-populated label array; only the first `occupiedLabelCount` entries apply to this edge. */
   occupiedLabels: readonly LabelBox[]
+  occupiedLabelCount?: number
+  resolvedGeometry?: RoutedEdgeGeometry
+  resolvedSourceX?: number
+  resolvedSourceY?: number
+  resolvedTargetX?: number
+  resolvedTargetY?: number
+  resolvedSourcePosition?: Position
+  resolvedTargetPosition?: Position
+  resolvedLineType?: EdgeLineType
+  resolvedLabel?: string
 }
 
 export interface LiveEdgeGeometryInput {
@@ -405,37 +417,59 @@ function computeChannelOffsets(
       .filter((c) => c.axis === axis)
       .sort((a, b) => a.naturalCoord - b.naturalCoord)
 
-    const visited = new Set<string>()
+    if (pool.length <= 1) continue
+
+    // Disjoint-set (Union-Find) over the sorted sliding window (|ΔnaturalCoord| < 36)
+    // replaces the O(E³) fixpoint loop with near-linear clustering.
+    const parent = new Int32Array(pool.length)
+    for (let i = 0; i < pool.length; i++) parent[i] = i
+    const find = (x: number): number => {
+      let root = x
+      while (parent[root] !== root) root = parent[root]
+      let curr = x
+      while (parent[curr] !== root) {
+        const next = parent[curr]
+        parent[curr] = root
+        curr = next
+      }
+      return root
+    }
+    const union = (a: number, b: number) => {
+      const ra = find(a)
+      const rb = find(b)
+      if (ra !== rb) parent[rb] = ra
+    }
+
     for (let i = 0; i < pool.length; i++) {
-      const seed = pool[i]
-      if (visited.has(seed.edgeId)) continue
-
-      const cluster: ChannelCandidate[] = [seed]
-      visited.add(seed.edgeId)
-
-      let changed = true
-      while (changed) {
-        changed = false
-        for (const cand of pool) {
-          if (visited.has(cand.edgeId)) continue
-          const conflicts = cluster.some(
-            (m) =>
-              Math.abs(cand.naturalCoord - m.naturalCoord) < 36 &&
-              spansOverlap(cand.spanMin, cand.spanMax, m.spanMin, m.spanMax)
-          )
-          if (conflicts) {
-            cluster.push(cand)
-            visited.add(cand.edgeId)
-            changed = true
-          }
+      const curr = pool[i]
+      for (let j = i - 1; j >= 0 && curr.naturalCoord - pool[j].naturalCoord < 36; j--) {
+        const prev = pool[j]
+        if (spansOverlap(curr.spanMin, curr.spanMax, prev.spanMin, prev.spanMax)) {
+          union(i, j)
         }
       }
+    }
 
+    const clusters = new Map<number, ChannelCandidate[]>()
+    for (let i = 0; i < pool.length; i++) {
+      const root = find(i)
+      let group = clusters.get(root)
+      if (!group) {
+        group = []
+        clusters.set(root, group)
+      }
+      group.push(pool[i])
+    }
+
+    for (const cluster of clusters.values()) {
       if (cluster.length <= 1) continue
 
       cluster.sort((a, b) => a.sortOrder - b.sortOrder || a.edgeId.localeCompare(b.edgeId))
       const count = cluster.length
-      const minSpan = Math.min(...cluster.map((c) => c.minGap))
+      let minSpan = Infinity
+      for (const c of cluster) {
+        if (c.minGap < minSpan) minSpan = c.minGap
+      }
       const safeCap = Math.max(0, minSpan - 32)
       const step = Math.min(CHANNEL_GAP, safeCap / Math.max(1, count - 1) || CHANNEL_GAP)
       for (let rank = 0; rank < count; rank++) {
@@ -484,10 +518,16 @@ function segmentHitsBox(p1: Point, p2: Point, box: NodeBox, padding = 14): boole
   return maxX > bLeft && minX < bRight && maxY > bTop && minY < bBottom
 }
 
-function pathHitsObstacles(points: readonly Point[], obstacles: readonly NodeBox[]): boolean {
+function pathHitsObstacles(
+  points: readonly Point[],
+  obstacles: readonly NodeBox[],
+  sourceBox?: NodeBox | null,
+  targetBox?: NodeBox | null
+): boolean {
   if (obstacles.length === 0) return false
   for (let i = 0; i < points.length - 1; i++) {
     for (const box of obstacles) {
+      if (box === sourceBox || box === targetBox) continue
       if (segmentHitsBox(points[i], points[i + 1], box, 12)) {
         return true
       }
@@ -595,7 +635,13 @@ function buildObstacleBypassY(
   const maxY = Math.max(anchorA.y, anchorE.y)
 
   const relevantBoxes = obstacles.filter(
-    (b) => b.x + b.width >= minX && b.x <= maxX && b.y + b.height >= minY - 40 && b.y <= maxY + 40
+    (b) =>
+      b !== sourceBox &&
+      b !== targetBox &&
+      b.x + b.width >= minX &&
+      b.x <= maxX &&
+      b.y + b.height >= minY - 40 &&
+      b.y <= maxY + 40
   )
   const allBounds = [
     ...relevantBoxes,
@@ -631,7 +677,13 @@ function buildObstacleBypassX(
   const maxX = Math.max(anchorA.x, anchorE.x)
 
   const relevantBoxes = obstacles.filter(
-    (b) => b.y + b.height >= minY && b.y <= maxY && b.x + b.width >= minX - 40 && b.x <= maxX + 40
+    (b) =>
+      b !== sourceBox &&
+      b !== targetBox &&
+      b.y + b.height >= minY &&
+      b.y <= maxY &&
+      b.x + b.width >= minX - 40 &&
+      b.x <= maxX + 40
   )
   const allBounds = [
     ...relevantBoxes,
@@ -677,6 +729,8 @@ function buildOrthogonalSpine(
   const anchorE: Point = { x: targetX + uT.x * stub, y: targetY + uT.y * stub }
 
   const obstacles = plan?.obstacles ?? []
+  const sourceBox = plan?.sourceBox ?? null
+  const targetBox = plan?.targetBox ?? null
   const bendOffset = plan?.bendOffset ?? 0
   const detourSpread = (plan?.detourLane ?? 0) * CHANNEL_GAP
   const pairShift =
@@ -690,21 +744,21 @@ function buildOrthogonalSpine(
     if (forwardGap >= 0) {
       if (Math.abs(sourceY - targetY) < 2 && Math.abs(pairShift) < 1) {
         const direct = [start, end]
-        if (!pathHitsObstacles(direct, obstacles)) return direct
+        if (!pathHitsObstacles(direct, obstacles, sourceBox, targetBox)) return direct
       }
 
       const rawMidX = (anchorA.x + anchorE.x) / 2 + bendOffset + pairShift
       const midX = Math.round(clampBetween(rawMidX, anchorA.x, anchorE.x, 4))
       const zPath = [start, { x: midX, y: sourceY }, { x: midX, y: targetY }, end]
 
-      if (!pathHitsObstacles(zPath, obstacles)) return simplifyOrthogonalPoints(zPath)
+      if (!pathHitsObstacles(zPath, obstacles, sourceBox, targetBox)) return simplifyOrthogonalPoints(zPath)
 
       // Try sliding midX inside gap to dodge localized vertical obstacle
       const sampleRatios = [0.25, 0.75, 0.15, 0.85]
       for (const ratio of sampleRatios) {
         const altX = Math.round(anchorA.x + (anchorE.x - anchorA.x) * ratio)
         const altPath = [start, { x: altX, y: sourceY }, { x: altX, y: targetY }, end]
-        if (!pathHitsObstacles(altPath, obstacles)) return simplifyOrthogonalPoints(altPath)
+        if (!pathHitsObstacles(altPath, obstacles, sourceBox, targetBox)) return simplifyOrthogonalPoints(altPath)
       }
 
       // 5-segment horizontal corridor bypass around blocking boxes
@@ -751,19 +805,19 @@ function buildOrthogonalSpine(
     if (forwardGap >= 0) {
       if (Math.abs(sourceX - targetX) < 2 && Math.abs(pairShift) < 1) {
         const direct = [start, end]
-        if (!pathHitsObstacles(direct, obstacles)) return direct
+        if (!pathHitsObstacles(direct, obstacles, sourceBox, targetBox)) return direct
       }
 
       const rawMidY = (anchorA.y + anchorE.y) / 2 + bendOffset + pairShift
       const midY = Math.round(clampBetween(rawMidY, anchorA.y, anchorE.y, 4))
       const zPath = [start, { x: sourceX, y: midY }, { x: targetX, y: midY }, end]
 
-      if (!pathHitsObstacles(zPath, obstacles)) return simplifyOrthogonalPoints(zPath)
+      if (!pathHitsObstacles(zPath, obstacles, sourceBox, targetBox)) return simplifyOrthogonalPoints(zPath)
 
       for (const ratio of [0.25, 0.75, 0.15, 0.85]) {
         const altY = Math.round(anchorA.y + (anchorE.y - anchorA.y) * ratio)
         const altPath = [start, { x: sourceX, y: altY }, { x: targetX, y: altY }, end]
-        if (!pathHitsObstacles(altPath, obstacles)) return simplifyOrthogonalPoints(altPath)
+        if (!pathHitsObstacles(altPath, obstacles, sourceBox, targetBox)) return simplifyOrthogonalPoints(altPath)
       }
 
       const bypassX = buildObstacleBypassX(
@@ -810,7 +864,13 @@ function buildOrthogonalSpine(
             anchorA.x,
             anchorE.x,
             ...obstacles
-              .filter((b) => b.y + b.height >= Math.min(sourceY, targetY) && b.y <= Math.max(sourceY, targetY))
+              .filter(
+                (b) =>
+                  b !== sourceBox &&
+                  b !== targetBox &&
+                  b.y + b.height >= Math.min(sourceY, targetY) &&
+                  b.y <= Math.max(sourceY, targetY)
+              )
               .map((b) => b.x + b.width + OBSTACLE_PADDING)
           ) +
           detourSpread +
@@ -819,7 +879,13 @@ function buildOrthogonalSpine(
             anchorA.x,
             anchorE.x,
             ...obstacles
-              .filter((b) => b.y + b.height >= Math.min(sourceY, targetY) && b.y <= Math.max(sourceY, targetY))
+              .filter(
+                (b) =>
+                  b !== sourceBox &&
+                  b !== targetBox &&
+                  b.y + b.height >= Math.min(sourceY, targetY) &&
+                  b.y <= Math.max(sourceY, targetY)
+              )
               .map((b) => b.x - OBSTACLE_PADDING)
           ) -
           detourSpread -
@@ -834,7 +900,13 @@ function buildOrthogonalSpine(
             anchorA.y,
             anchorE.y,
             ...obstacles
-              .filter((b) => b.x + b.width >= Math.min(sourceX, targetX) && b.x <= Math.max(sourceX, targetX))
+              .filter(
+                (b) =>
+                  b !== sourceBox &&
+                  b !== targetBox &&
+                  b.x + b.width >= Math.min(sourceX, targetX) &&
+                  b.x <= Math.max(sourceX, targetX)
+              )
               .map((b) => b.y + b.height + OBSTACLE_PADDING)
           ) +
           detourSpread +
@@ -843,7 +915,13 @@ function buildOrthogonalSpine(
             anchorA.y,
             anchorE.y,
             ...obstacles
-              .filter((b) => b.x + b.width >= Math.min(sourceX, targetX) && b.x <= Math.max(sourceX, targetX))
+              .filter(
+                (b) =>
+                  b !== sourceBox &&
+                  b !== targetBox &&
+                  b.x + b.width >= Math.min(sourceX, targetX) &&
+                  b.x <= Math.max(sourceX, targetX)
+              )
               .map((b) => b.y - OBSTACLE_PADDING)
           ) -
           detourSpread -
@@ -857,20 +935,20 @@ function buildOrthogonalSpine(
     const yClear = (sourceY - targetY) * uT.y >= stub * 0.75
     if (xClear && yClear) {
       const lPath = [start, { x: targetX, y: sourceY }, end]
-      if (!pathHitsObstacles(lPath, obstacles)) return simplifyOrthogonalPoints(lPath)
+      if (!pathHitsObstacles(lPath, obstacles, sourceBox, targetBox)) return simplifyOrthogonalPoints(lPath)
     }
 
     if (xClear) {
       const midX = Math.round((anchorA.x + targetX) / 2)
       const zCorner = [start, { x: midX, y: sourceY }, { x: midX, y: anchorE.y }, anchorE, end]
-      if (!pathHitsObstacles(zCorner, obstacles)) return simplifyOrthogonalPoints(zCorner)
+      if (!pathHitsObstacles(zCorner, obstacles, sourceBox, targetBox)) return simplifyOrthogonalPoints(zCorner)
     }
 
     const candidates: Point[][] = [
       [start, anchorA, { x: anchorA.x, y: anchorE.y }, anchorE, end],
       [start, anchorA, { x: anchorA.x, y: anchorE.y }, { x: targetX, y: anchorE.y }, end],
     ]
-    const valid = candidates.find((p) => !pathHitsObstacles(p, obstacles))
+    const valid = candidates.find((p) => !pathHitsObstacles(p, obstacles, sourceBox, targetBox))
     if (valid) return simplifyOrthogonalPoints(valid)
 
     const bypassY = buildObstacleBypassY(
@@ -895,13 +973,13 @@ function buildOrthogonalSpine(
   const xClear = (sourceX - targetX) * uT.x >= stub * 0.75
   if (xClear && yClear) {
     const lPath = [start, { x: sourceX, y: targetY }, end]
-    if (!pathHitsObstacles(lPath, obstacles)) return simplifyOrthogonalPoints(lPath)
+    if (!pathHitsObstacles(lPath, obstacles, sourceBox, targetBox)) return simplifyOrthogonalPoints(lPath)
   }
 
   if (yClear) {
     const midY = Math.round((anchorA.y + targetY) / 2)
     const zCorner = [start, { x: sourceX, y: midY }, { x: anchorE.x, y: midY }, anchorE, end]
-    if (!pathHitsObstacles(zCorner, obstacles)) return simplifyOrthogonalPoints(zCorner)
+    if (!pathHitsObstacles(zCorner, obstacles, sourceBox, targetBox)) return simplifyOrthogonalPoints(zCorner)
   }
 
   const bypassX = buildObstacleBypassX(
@@ -913,7 +991,7 @@ function buildOrthogonalSpine(
     detourSpread
   )
   const fallbackA = [start, anchorA, { x: anchorE.x, y: anchorA.y }, anchorE, end]
-  if (!pathHitsObstacles(fallbackA, obstacles)) return simplifyOrthogonalPoints(fallbackA)
+  if (!pathHitsObstacles(fallbackA, obstacles, sourceBox, targetBox)) return simplifyOrthogonalPoints(fallbackA)
 
   const optionBypass = [
     start,
@@ -970,15 +1048,15 @@ function pickBestOrthogonalLabelPosition(
 
   const hasText = Boolean(label?.trim())
   const size = estimateLabelSize(label)
-  const avoidBoxes: NodeBox[] = [
-    ...(plan?.obstacles ?? []),
-    ...(plan?.sourceBox ? [plan.sourceBox] : []),
-    ...(plan?.targetBox ? [plan.targetBox] : []),
-  ]
-  const labelBoxes: readonly LabelBox[] = [
-    ...(plan?.occupiedLabels ?? []),
-    ...(extraOccupiedLabels ?? []),
-  ]
+  const avoidBoxes: readonly NodeBox[] = plan?.obstacles ?? []
+  const occupiedSource = plan?.occupiedLabels ?? []
+  const occupiedCount = plan?.occupiedLabelCount ?? occupiedSource.length
+  const labelBoxes: readonly LabelBox[] =
+    extraOccupiedLabels && extraOccupiedLabels.length > 0
+      ? [...occupiedSource.slice(0, occupiedCount), ...extraOccupiedLabels]
+      : occupiedCount === occupiedSource.length
+        ? occupiedSource
+        : occupiedSource.slice(0, occupiedCount)
 
   let bestX = (pts[0].x + pts[pts.length - 1].x) / 2
   let bestY = (pts[0].y + pts[pts.length - 1].y) / 2
@@ -1230,14 +1308,13 @@ export function computeGraphEdgeRoutingPlans(
 ): Map<string, EdgeRoutePlan> {
   const nodeById = new Map<string, GraphNodeLike>()
   const boxById = new Map<string, NodeBox>()
-  const obstacleNodes: Array<{ id: string; box: NodeBox }> = []
-
+  const allObstacleBoxes: NodeBox[] = []
   for (const node of nodes) {
     nodeById.set(node.id, node)
     const box = getNodeBox(node, sizeMap)
     boxById.set(node.id, box)
     if (isObstacleShape(readShape(node))) {
-      obstacleNodes.push({ id: node.id, box })
+      allObstacleBoxes.push(box)
     }
   }
 
@@ -1271,11 +1348,7 @@ export function computeGraphEdgeRoutingPlans(
     const pair = pairLanes.get(edge.id) ?? { pairIndex: 0, pairCount: 1, pairSign: 1 as const }
     const sBox = boxById.get(edge.source) ?? null
     const tBox = boxById.get(edge.target) ?? null
-    const obstacles = obstacleNodes
-      .filter((o) => o.id !== edge.source && o.id !== edge.target)
-      .map((o) => o.box)
 
-    const occupiedSnapshot = [...placedLabels]
     const plan: EdgeRoutePlan = {
       edgeId: edge.id,
       sourcePortOffset: sourceOffsets.get(edge.id) ?? 0,
@@ -1285,14 +1358,15 @@ export function computeGraphEdgeRoutingPlans(
       pairSign: pair.pairSign,
       bendOffset: bendOffsets.get(edge.id) ?? 0,
       detourLane: detourLanes.get(edge.id) ?? 0,
-      obstacles,
+      obstacles: allObstacleBoxes,
       sourceBox: sBox,
       targetBox: tBox,
-      occupiedLabels: occupiedSnapshot,
+      occupiedLabels: placedLabels,
+      occupiedLabelCount: placedLabels.length,
     }
     plans.set(edge.id, plan)
 
-    if (sBox && tBox && edge.data?.label?.trim()) {
+    if (sBox && tBox) {
       const { sourceSide, targetSide } = inferSidesFromBoxes(
         sBox,
         tBox,
@@ -1301,22 +1375,36 @@ export function computeGraphEdgeRoutingPlans(
       )
       const sAnchor = getBoxAnchor(sBox, sourceSide)
       const tAnchor = getBoxAnchor(tBox, targetSide)
-      const preview = resolveRoutedEdgeGeometry(
+      const sourcePosition = sideToPosition(sourceSide)
+      const targetPosition = sideToPosition(targetSide)
+      const lineType = edge.data?.lineType ?? 'smooth'
+      const label = edge.data?.label
+      const resolved = resolveRoutedEdgeGeometry(
         {
           id: edge.id,
-          lineType: edge.data?.lineType ?? 'smooth',
-          label: edge.data?.label,
+          lineType,
+          label,
           sourceX: sAnchor.x,
           sourceY: sAnchor.y,
-          sourcePosition: sideToPosition(sourceSide),
+          sourcePosition,
           targetX: tAnchor.x,
           targetY: tAnchor.y,
-          targetPosition: sideToPosition(targetSide),
+          targetPosition,
         },
         plan
       )
-      if (preview.labelBox) {
-        placedLabels.push(preview.labelBox)
+      plan.resolvedGeometry = resolved
+      plan.resolvedSourceX = sAnchor.x
+      plan.resolvedSourceY = sAnchor.y
+      plan.resolvedTargetX = tAnchor.x
+      plan.resolvedTargetY = tAnchor.y
+      plan.resolvedSourcePosition = sourcePosition
+      plan.resolvedTargetPosition = targetPosition
+      plan.resolvedLineType = lineType
+      plan.resolvedLabel = label ?? ''
+
+      if (label?.trim() && resolved.labelBox) {
+        placedLabels.push(resolved.labelBox)
       }
     }
   }
@@ -1337,6 +1425,11 @@ export function computeGraphEdgeRoutes(
   const routes = new Map<string, RoutedEdgeGeometry>()
 
   for (const edge of edges) {
+    const plan = plans.get(edge.id)
+    if (plan?.resolvedGeometry) {
+      routes.set(edge.id, plan.resolvedGeometry)
+      continue
+    }
     const sBox = boxById.get(edge.source)
     const tBox = boxById.get(edge.target)
     if (!sBox || !tBox) continue
@@ -1362,7 +1455,7 @@ export function computeGraphEdgeRoutes(
           targetY: tAnchor.y,
           targetPosition: sideToPosition(targetSide),
         },
-        plans.get(edge.id)
+        plan
       )
     )
   }

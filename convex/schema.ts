@@ -128,6 +128,8 @@ export default defineSchema({
   })
     .index('by_recipientEmail_and_createdAt', ['recipientEmail', 'createdAt'])
     .index('by_recipientUserId_and_createdAt', ['recipientUserId', 'createdAt'])
+    .index('by_recipientEmail_and_readAt', ['recipientEmail', 'readAt'])
+    .index('by_recipientUserId_and_readAt', ['recipientUserId', 'readAt'])
     .index('by_projectId', ['projectId']),
 
   orgInvites: defineTable({

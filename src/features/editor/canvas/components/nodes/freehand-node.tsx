@@ -4,11 +4,11 @@ import React from 'react'
 import { NodeProps, NodeResizer } from '@xyflow/react'
 import { cn } from '@/lib/utils'
 import { CanvasNode } from '@/lib/canvas/types'
-import { useEditorRoom } from '@/features/editor/context/editor-room-context'
+import { useEditorRoomReadOnly } from '@/features/editor/context/editor-room-context'
 import { useShiftKeyHeld } from '../../hooks/use-node-interaction'
 
 function FreehandNodeComponent({ data, selected, width, height }: NodeProps<CanvasNode>) {
-  const { isReadOnly } = useEditorRoom()
+  const isReadOnly = useEditorRoomReadOnly()
   const shiftHeld = useShiftKeyHeld(selected)
 
   const pathData: string = data.pathData || ''

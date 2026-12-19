@@ -1,6 +1,6 @@
 'use client'
 
-import React, { createContext, useCallback, useContext, useMemo } from 'react'
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { shallow, useMutation as useLiveblocksMutation, useStorage } from '@liveblocks/react'
 import type { FunctionReturnType } from 'convex/server'
 import type { api } from '@/convex/_generated/api'
@@ -28,7 +28,7 @@ export interface EditorRoomContextValue {
   isStorageLoaded: boolean
   nodeCount: number
   edgeCount: number
-  canvasSnapshot: RoomFlowSnapshot
+  getCanvasSnapshot: () => RoomFlowSnapshot
   saveStatus: SaveStatus
   lastSavedAt: Date | null
   triggerSave: () => Promise<boolean>
@@ -43,6 +43,8 @@ export interface EditorRoomContextValue {
   clearAiDiffs: () => void
 }
 
+const EditorRoomReadOnlyContext = createContext<boolean>(false)
+
 const EditorRoomContext = createContext<EditorRoomContextValue>({
   project: null,
   projectId: undefined,
@@ -51,7 +53,7 @@ const EditorRoomContext = createContext<EditorRoomContextValue>({
   isStorageLoaded: false,
   nodeCount: 0,
   edgeCount: 0,
-  canvasSnapshot: EMPTY_ROOM_FLOW_SNAPSHOT,
+  getCanvasSnapshot: () => EMPTY_ROOM_FLOW_SNAPSHOT,
   saveStatus: 'idle',
   lastSavedAt: null,
   triggerSave: async () => false,
@@ -59,6 +61,73 @@ const EditorRoomContext = createContext<EditorRoomContextValue>({
   applyAiArchitecture: () => false,
   clearAiDiffs: () => {},
 })
+
+interface StorageMetaState {
+  isStorageLoaded: boolean
+  nodeCount: number
+  edgeCount: number
+  saveStatus: SaveStatus
+  lastSavedAt: Date | null
+}
+
+interface EditorRoomStorageBridgeProps {
+  projectId: string
+  roomId: string
+  enabled: boolean
+  snapshotRef: React.MutableRefObject<RoomFlowSnapshot>
+  saveNowRef: React.MutableRefObject<() => Promise<boolean>>
+  onMetaChange: (meta: StorageMetaState) => void
+}
+
+/**
+ * Isolates the volatile Liveblocks `useStorage` subscription and autosave loop
+ * in a headless leaf so dragging/editing never re-renders `EditorRoomProvider`
+ * or unrelated editor subtrees.
+ */
+function EditorRoomStorageBridge({
+  projectId,
+  roomId,
+  enabled,
+  snapshotRef,
+  saveNowRef,
+  onMetaChange,
+}: EditorRoomStorageBridgeProps) {
+  const storedSnapshot = useStorage(readRoomFlowSnapshot, shallow)
+  const isStorageLoaded = storedSnapshot !== null && storedSnapshot !== undefined
+  const canvasSnapshot = storedSnapshot ?? EMPTY_ROOM_FLOW_SNAPSHOT
+
+  useEffect(() => {
+    snapshotRef.current = canvasSnapshot
+  }, [snapshotRef, canvasSnapshot])
+
+  const { saveStatus, lastSavedAt, saveNow } = useCanvasAutosave({
+    projectId,
+    roomId,
+    nodes: isStorageLoaded ? canvasSnapshot.nodes : null,
+    edges: isStorageLoaded ? canvasSnapshot.edges : null,
+    debounceMs: 2500,
+    enabled,
+  })
+
+  useEffect(() => {
+    saveNowRef.current = saveNow
+  }, [saveNowRef, saveNow])
+
+  const nodeCount = canvasSnapshot.nodes.length
+  const edgeCount = canvasSnapshot.edges.length
+
+  useEffect(() => {
+    onMetaChange({
+      isStorageLoaded,
+      nodeCount,
+      edgeCount,
+      saveStatus,
+      lastSavedAt,
+    })
+  }, [isStorageLoaded, nodeCount, edgeCount, saveStatus, lastSavedAt, onMetaChange])
+
+  return null
+}
 
 interface EditorRoomProviderProps {
   project: EditorRoomProject
@@ -74,18 +143,31 @@ export function EditorRoomProvider({ project, roomId, children }: EditorRoomProv
   const projectId = project._id as string
   const isReadOnly = Boolean(project.isReadOnly)
 
-  const storedSnapshot = useStorage(readRoomFlowSnapshot, shallow)
-  const isStorageLoaded = storedSnapshot !== null && storedSnapshot !== undefined
-  const canvasSnapshot = storedSnapshot ?? EMPTY_ROOM_FLOW_SNAPSHOT
+  const snapshotRef = useRef<RoomFlowSnapshot>(EMPTY_ROOM_FLOW_SNAPSHOT)
+  const saveNowRef = useRef<() => Promise<boolean>>(async () => false)
 
-  const { saveStatus, lastSavedAt, saveNow } = useCanvasAutosave({
-    projectId,
-    roomId,
-    nodes: isStorageLoaded ? canvasSnapshot.nodes : null,
-    edges: isStorageLoaded ? canvasSnapshot.edges : null,
-    debounceMs: 2500,
-    enabled: !isReadOnly,
+  const [meta, setMeta] = useState<StorageMetaState>({
+    isStorageLoaded: false,
+    nodeCount: 0,
+    edgeCount: 0,
+    saveStatus: 'idle',
+    lastSavedAt: null,
   })
+
+  const handleMetaChange = useCallback((next: StorageMetaState) => {
+    setMeta((prev) =>
+      prev.isStorageLoaded === next.isStorageLoaded &&
+      prev.nodeCount === next.nodeCount &&
+      prev.edgeCount === next.edgeCount &&
+      prev.saveStatus === next.saveStatus &&
+      prev.lastSavedAt === next.lastSavedAt
+        ? prev
+        : next
+    )
+  }, [])
+
+  const getCanvasSnapshot = useCallback(() => snapshotRef.current, [])
+  const triggerSave = useCallback(() => saveNowRef.current(), [])
 
   const hydrateRoomMutation = useLiveblocksMutation(
     (
@@ -144,13 +226,13 @@ export function EditorRoomProvider({ project, roomId, children }: EditorRoomProv
       projectId,
       roomId,
       isReadOnly,
-      isStorageLoaded,
-      nodeCount: canvasSnapshot.nodes.length,
-      edgeCount: canvasSnapshot.edges.length,
-      canvasSnapshot,
-      saveStatus,
-      lastSavedAt,
-      triggerSave: saveNow,
+      isStorageLoaded: meta.isStorageLoaded,
+      nodeCount: meta.nodeCount,
+      edgeCount: meta.edgeCount,
+      getCanvasSnapshot,
+      saveStatus: meta.saveStatus,
+      lastSavedAt: meta.lastSavedAt,
+      triggerSave,
       hydrateRoom,
       applyAiArchitecture,
       clearAiDiffs,
@@ -160,20 +242,36 @@ export function EditorRoomProvider({ project, roomId, children }: EditorRoomProv
       projectId,
       roomId,
       isReadOnly,
-      isStorageLoaded,
-      canvasSnapshot,
-      saveStatus,
-      lastSavedAt,
-      saveNow,
+      meta,
+      getCanvasSnapshot,
+      triggerSave,
       hydrateRoom,
       applyAiArchitecture,
       clearAiDiffs,
     ]
   )
 
-  return <EditorRoomContext.Provider value={value}>{children}</EditorRoomContext.Provider>
+  return (
+    <EditorRoomReadOnlyContext.Provider value={isReadOnly}>
+      <EditorRoomContext.Provider value={value}>
+        <EditorRoomStorageBridge
+          projectId={projectId}
+          roomId={roomId}
+          enabled={!isReadOnly}
+          snapshotRef={snapshotRef}
+          saveNowRef={saveNowRef}
+          onMetaChange={handleMetaChange}
+        />
+        {children}
+      </EditorRoomContext.Provider>
+    </EditorRoomReadOnlyContext.Provider>
+  )
 }
 
 export function useEditorRoom(): EditorRoomContextValue {
   return useContext(EditorRoomContext)
+}
+
+export function useEditorRoomReadOnly(): boolean {
+  return useContext(EditorRoomReadOnlyContext)
 }

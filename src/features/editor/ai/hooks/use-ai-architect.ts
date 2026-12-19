@@ -97,10 +97,11 @@ export function useAiArchitectSession(params: { projectId?: string; isReadOnly?:
     )
   )
   const updateMyPresence = useUpdateMyPresence()
-  const others = useOthers()
-  const thinkingCollaborator = others.find((other) => other.presence?.thinking)
-  const isSomeoneElseThinking = Boolean(thinkingCollaborator)
-  const collaboratorThinkingName = thinkingCollaborator?.info?.displayName || 'A collaborator'
+  const collaboratorThinkingName = useOthers((others) => {
+    const thinking = others.find((other) => other.presence?.thinking)
+    return thinking ? thinking.info?.displayName || 'A collaborator' : null
+  })
+  const isSomeoneElseThinking = collaboratorThinkingName !== null
 
   const generateDesignAction = useAction(api.ai.generateDesign)
   const generateSpecAction = useAction(api.ai.generateSpec)
@@ -115,7 +116,8 @@ export function useAiArchitectSession(params: { projectId?: string; isReadOnly?:
 
   const {
     project,
-    canvasSnapshot: canvasElements,
+    nodeCount,
+    getCanvasSnapshot,
     applyAiArchitecture,
     clearAiDiffs,
   } = useEditorRoom()
@@ -216,8 +218,9 @@ export function useAiArchitectSession(params: { projectId?: string; isReadOnly?:
 
     const liveNodes = getNodes()
     const liveEdges = getEdges()
-    const specNodes = liveNodes.length > 0 ? liveNodes : canvasElements.nodes
-    const specEdges = liveNodes.length > 0 ? liveEdges : canvasElements.edges
+    const fallbackSnapshot = liveNodes.length > 0 ? null : getCanvasSnapshot()
+    const specNodes = liveNodes.length > 0 ? liveNodes : (fallbackSnapshot?.nodes ?? [])
+    const specEdges = liveNodes.length > 0 ? liveEdges : (fallbackSnapshot?.edges ?? [])
     const preparedSpec = prepareGraphForAi(specNodes, specEdges)
     if (!preparedSpec.nodes || preparedSpec.nodes.length === 0) {
       toast.error('Add a node before generating a spec.')
@@ -296,8 +299,9 @@ export function useAiArchitectSession(params: { projectId?: string; isReadOnly?:
 
     const liveNodes = getNodes()
     const liveEdges = getEdges()
-    const preGenNodes = liveNodes.length > 0 ? liveNodes : canvasElements.nodes
-    const preGenEdges = liveNodes.length > 0 ? liveEdges : canvasElements.edges
+    const fallbackSnapshot = liveNodes.length > 0 ? null : getCanvasSnapshot()
+    const preGenNodes = liveNodes.length > 0 ? liveNodes : (fallbackSnapshot?.nodes ?? [])
+    const preGenEdges = liveNodes.length > 0 ? liveEdges : (fallbackSnapshot?.edges ?? [])
     const preparedGraph = prepareGraphForAi(preGenNodes, preGenEdges)
     const hasExisting = preGenNodes.length > 0
     const viewportCenter = resolveSurfaceViewportCenter(screenToFlowPosition)
@@ -588,11 +592,11 @@ export function useAiArchitectSession(params: { projectId?: string; isReadOnly?:
     preferredDefaultEffort,
     selectedCount,
     isSomeoneElseThinking,
-    collaboratorThinkingName,
+    collaboratorThinkingName: collaboratorThinkingName ?? 'A collaborator',
     specs,
     isSpecsLoading,
-    nodeCount: canvasElements.nodes.length,
-    hasCanvasNodes: canvasElements.nodes.length > 0,
+    nodeCount,
+    hasCanvasNodes: nodeCount > 0,
     canDeleteSpecs,
     handleAttachFile,
     handleFileInputChange,

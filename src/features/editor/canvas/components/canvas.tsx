@@ -34,7 +34,7 @@ import { CanvasNode } from './nodes/canvas-node'
 import { TextNode } from './nodes/text-node'
 import { FreehandNode } from './nodes/freehand-node'
 import { FrameNode } from './nodes/frame-node'
-import { CanvasEdge } from './edges/canvas-edge'
+import { CanvasEdge, CanvasEdgeMarkerDefs } from './edges/canvas-edge'
 import { CanvasToolbar } from './toolbar'
 import { CanvasControlBar } from './canvas-control-bar'
 import { PresenceAvatars } from './presence-avatars'
@@ -1215,19 +1215,24 @@ function CanvasInner({ projectId }: { projectId: string }) {
   // Locked nodes can neither be dragged nor deleted; unlocked nodes explicitly
   // restore draggable/deletable state so unlocking immediately re-enables dragging
   // even if false flags were reconciled into React Flow's store while locked.
-  const interactiveNodes = useMemo(
-    () =>
-      (nodes ?? []).map((node) =>
-        node.data.locked
-          ? { ...node, draggable: false, deletable: false }
-          : {
-              ...node,
-              draggable: !isReadOnly && effectiveTool === 'select',
-              deletable: !isReadOnly,
-            }
-      ),
-    [nodes, isReadOnly, effectiveTool]
-  )
+  const interactiveNodes = useMemo(() => {
+    if (!nodes) return []
+    let changed = false
+    const next = nodes.map((node) => {
+      const targetDraggable = !node.data.locked && !isReadOnly && effectiveTool === 'select'
+      const targetDeletable = !node.data.locked && !isReadOnly
+      if (node.draggable === targetDraggable && node.deletable === targetDeletable) {
+        return node
+      }
+      changed = true
+      return {
+        ...node,
+        draggable: targetDraggable,
+        deletable: targetDeletable,
+      }
+    })
+    return changed ? next : nodes
+  }, [nodes, isReadOnly, effectiveTool])
 
   if (!nodes || !edges) {
     return (
@@ -1280,6 +1285,7 @@ function CanvasInner({ projectId }: { projectId: string }) {
       onDoubleClick={handleCanvasDoubleClick}
       onContextMenu={handleContextMenu}
     >
+      <CanvasEdgeMarkerDefs edges={edges} />
       <EdgeRoutingProvider nodes={interactiveNodes} edges={edges}>
         <ReactFlow
         nodes={interactiveNodes}

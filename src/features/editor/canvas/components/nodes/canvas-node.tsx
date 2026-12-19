@@ -14,8 +14,7 @@ import {
   CanvasNode as CanvasNodeType,
 } from '@/lib/canvas/types'
 import { cn } from '@/lib/utils'
-import { useEditorRoom } from '@/features/editor/context/editor-room-context'
-import { useCanvasTool } from '../../context/canvas-tool-context'
+import { useEditorRoomReadOnly } from '@/features/editor/context/editor-room-context'
 import { buildRoughShapePaths, hashNodeSeed } from '../../lib/rough-shape'
 import { useNodeLabelEditing, useShiftKeyHeld } from '../../hooks/use-node-interaction'
 
@@ -127,8 +126,7 @@ const HANDLE_BASE_CLASS =
 
 function CanvasNodeComponent({ id, data, selected, width, height }: NodeProps<CanvasNodeType>) {
   const { setNodes } = useReactFlow<CanvasNodeType>()
-  const { isReadOnly } = useEditorRoom()
-  const { activeTool } = useCanvasTool()
+  const isReadOnly = useEditorRoomReadOnly()
   const [text, setText] = useState(data.label)
   const textareaRef = useRef<HTMLTextAreaElement>(null)
 
@@ -196,12 +194,10 @@ function CanvasNodeComponent({ id, data, selected, width, height }: NodeProps<Ca
 
   const paddingClass = getShapeContentPadding(shape)
   const canConnectNode = !isReadOnly && !locked
-  const showArrowToolHandles = canConnectNode && activeTool === 'arrow'
   const sourceHandleClass = cn(
     HANDLE_BASE_CLASS,
-    showArrowToolHandles
-      ? 'opacity-0 group-hover:opacity-100 pointer-events-auto'
-      : 'opacity-0 pointer-events-none'
+    canConnectNode && 'ghost-node-handle-arrow',
+    'opacity-0 pointer-events-none'
   )
   const legacyTargetHandleClass = '!w-2.5 !h-2.5 !opacity-0 !pointer-events-none'
 

@@ -11,7 +11,7 @@ import {
   RoughnessLevel,
 } from '@/lib/canvas/types'
 import { cn } from '@/lib/utils'
-import { useEditorRoom } from '@/features/editor/context/editor-room-context'
+import { useEditorRoomReadOnly } from '@/features/editor/context/editor-room-context'
 import { buildRoughShapePaths, hashNodeSeed } from '../../lib/rough-shape'
 import { useNodeLabelEditing, useShiftKeyHeld } from '../../hooks/use-node-interaction'
 
@@ -23,7 +23,7 @@ const LABEL_SIZE: Record<FontSize, string> = {
 
 function FrameNodeComponent({ id, data, selected, width, height }: NodeProps<CanvasNode>) {
   const { setNodes } = useReactFlow<CanvasNode>()
-  const { isReadOnly } = useEditorRoom()
+  const isReadOnly = useEditorRoomReadOnly()
   const [label, setLabel] = useState<string>(data.label || 'Frame')
   const inputRef = useRef<HTMLInputElement>(null)
 

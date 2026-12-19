@@ -2,8 +2,42 @@ import { ConvexError, v } from 'convex/values'
 import { internal } from './_generated/api'
 import type { Doc } from './_generated/dataModel'
 import { internalMutation, internalQuery, mutation, query } from './_generated/server'
-import type { MutationCtx } from './_generated/server'
+import type { QueryCtx, MutationCtx } from './_generated/server'
 import { extractOrgContext, isValidEmail, normalizeEmail, requireIdentity } from './lib/access'
+
+async function countUnreadNotifications(
+  ctx: QueryCtx,
+  recipientUserId?: string,
+  recipientEmail?: string
+): Promise<number> {
+  // Query composite `readAt === undefined` index ranges so read history is never scanned.
+  const unreadIds = new Set<string>()
+
+  const scanByUser = async () => {
+    if (!recipientUserId) return
+    for await (const notification of ctx.db
+      .query('notifications')
+      .withIndex('by_recipientUserId_and_readAt', (q) =>
+        q.eq('recipientUserId', recipientUserId).eq('readAt', undefined)
+      )) {
+      unreadIds.add(notification._id)
+    }
+  }
+
+  const scanByEmail = async () => {
+    if (!recipientEmail) return
+    for await (const notification of ctx.db
+      .query('notifications')
+      .withIndex('by_recipientEmail_and_readAt', (q) =>
+        q.eq('recipientEmail', recipientEmail).eq('readAt', undefined)
+      )) {
+      unreadIds.add(notification._id)
+    }
+  }
+
+  await Promise.all([scanByUser(), scanByEmail()])
+  return unreadIds.size
+}
 
 export const listMine = query({
   args: {},
@@ -14,25 +48,27 @@ export const listMine = query({
     const recipientUserId = identity.subject
     const recipientEmail = identity.email ? normalizeEmail(identity.email) : undefined
 
-    const byUserId = recipientUserId
-      ? await ctx.db
-          .query('notifications')
-          .withIndex('by_recipientUserId_and_createdAt', (q) =>
-            q.eq('recipientUserId', recipientUserId)
-          )
-          .order('desc')
-          .take(100)
-      : []
-
-    const byEmail = recipientEmail
-      ? await ctx.db
-          .query('notifications')
-          .withIndex('by_recipientEmail_and_createdAt', (q) =>
-            q.eq('recipientEmail', recipientEmail)
-          )
-          .order('desc')
-          .take(100)
-      : []
+    const [byUserId, byEmail, unreadCount] = await Promise.all([
+      recipientUserId
+        ? ctx.db
+            .query('notifications')
+            .withIndex('by_recipientUserId_and_createdAt', (q) =>
+              q.eq('recipientUserId', recipientUserId)
+            )
+            .order('desc')
+            .take(100)
+        : Promise.resolve([]),
+      recipientEmail
+        ? ctx.db
+            .query('notifications')
+            .withIndex('by_recipientEmail_and_createdAt', (q) =>
+              q.eq('recipientEmail', recipientEmail)
+            )
+            .order('desc')
+            .take(100)
+        : Promise.resolve([]),
+      countUnreadNotifications(ctx, recipientUserId, recipientEmail),
+    ])
 
     const merged = new Map<string, Doc<'notifications'>>()
     for (const item of [...byUserId, ...byEmail]) {
@@ -42,11 +78,6 @@ export const listMine = query({
     const notifications = Array.from(merged.values())
       .sort((a, b) => b.createdAt - a.createdAt)
       .slice(0, 100)
-
-    const unreadCount: number = await ctx.runQuery(internal.notifications.countUnread, {
-      ...(recipientEmail ? { recipientEmail } : {}),
-      ...(recipientUserId ? { recipientUserId } : {}),
-    })
 
     return { notifications, unreadCount }
   },
@@ -58,29 +89,7 @@ export const countUnread = internalQuery({
     recipientUserId: v.optional(v.string()),
   },
   handler: async (ctx, args) => {
-    const unreadIds = new Set<string>()
-
-    if (args.recipientUserId) {
-      for await (const notification of ctx.db
-        .query('notifications')
-        .withIndex('by_recipientUserId_and_createdAt', (q) =>
-          q.eq('recipientUserId', args.recipientUserId!)
-        )) {
-        if (!notification.readAt) unreadIds.add(notification._id)
-      }
-    }
-
-    if (args.recipientEmail) {
-      for await (const notification of ctx.db
-        .query('notifications')
-        .withIndex('by_recipientEmail_and_createdAt', (q) =>
-          q.eq('recipientEmail', args.recipientEmail!)
-        )) {
-        if (!notification.readAt) unreadIds.add(notification._id)
-      }
-    }
-
-    return unreadIds.size
+    return await countUnreadNotifications(ctx, args.recipientUserId, args.recipientEmail)
   },
 })
 
