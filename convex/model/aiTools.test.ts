@@ -2,17 +2,17 @@ import { describe, it, expect } from 'vitest'
 import {
   ARCHITECT_SYSTEM_PROMPT,
   COMPACT_SPEC_SYSTEM_PROMPT,
-  NIM_CANVAS_TOOLS,
+  CF_CANVAS_TOOLS,
   executeCanvasToolCall,
   getEffortConfig,
   serializeGraphCompact,
 } from './aiTools'
 
-describe('NVIDIA NIM Canvas Tools & Compact Context', () => {
+describe('Cloudflare Workers AI Canvas Tools & Compact Context', () => {
   it('keeps system prompts compact to conserve API tokens', () => {
     expect(ARCHITECT_SYSTEM_PROMPT.length).toBeLessThan(1500)
     expect(COMPACT_SPEC_SYSTEM_PROMPT.length).toBeLessThan(900)
-    expect(NIM_CANVAS_TOOLS.length).toBe(9)
+    expect(CF_CANVAS_TOOLS.length).toBe(9)
   })
 
   it('serializes graphs into compact DSL (~60-75% smaller than JSON)', () => {

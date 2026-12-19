@@ -2,13 +2,13 @@ import { v } from 'convex/values'
 import { internalAction, internalMutation, internalQuery, query } from './_generated/server'
 import { internal } from './_generated/api'
 import {
-  CURATED_NIM_MODELS,
-  fetchAvailableNimModelIds,
-  probeNimToolEndpoint,
-  selectNimCandidates,
-  type NimModelSpec,
-  type VerifiedNimModel,
-} from './model/nimCatalog'
+  CURATED_CLOUDFLARE_MODELS,
+  fetchAvailableCloudflareModelIds,
+  probeCloudflareToolEndpoint,
+  selectCloudflareCandidates,
+  type CloudflareModelSpec,
+  type VerifiedCloudflareModel,
+} from './model/cloudflareCatalog'
 
 const verifiedModelValidator = v.object({
   modelId: v.string(),
@@ -24,13 +24,13 @@ const verifiedModelValidator = v.object({
   lastError: v.optional(v.string()),
 })
 
-function mapFallbackCatalog(): NimModelSpec[] {
-  return [...CURATED_NIM_MODELS].sort((a, b) => a.priority - b.priority)
+function mapFallbackCatalog(): CloudflareModelSpec[] {
+  return [...CURATED_CLOUDFLARE_MODELS].sort((a, b) => a.priority - b.priority)
 }
 
 export const getActiveModelsInternal = internalQuery({
   args: {},
-  handler: async (ctx): Promise<NimModelSpec[]> => {
+  handler: async (ctx): Promise<CloudflareModelSpec[]> => {
     const rows = await ctx.db
       .query('aiModels')
       .withIndex('by_active_and_priority', (q) => q.eq('active', true))
@@ -144,27 +144,31 @@ export const upsertCatalog = internalMutation({
 })
 
 /**
- * Daily NVIDIA NIM catalog sync: fetches `GET /v1/models`, filters to curated
- * tool-calling and spec-writing LLMs, probes each endpoint for active free-tier
- * tool support, and persists verified results in `aiModels`.
+ * Daily Cloudflare Workers AI catalog sync: fetches Text Generation models
+ * from the account catalog, filters to curated tool-calling and spec-writing
+ * LLMs, probes each endpoint for active tool support, and persists verified
+ * results in `aiModels`.
  */
 export const syncFreeModels = internalAction({
   args: {},
   handler: async (ctx): Promise<{ synced: number; active: number; skipped?: boolean }> => {
-    const apiKey = (process.env.NVIDIA_API_KEY || '').trim()
-    if (!apiKey) {
+    const accountId = (process.env.CLOUDFLARE_ACCOUNT_ID || '').trim()
+    const apiToken = (process.env.CLOUDFLARE_API_TOKEN || '').trim()
+    if (!accountId || !apiToken) {
       return { synced: 0, active: 0, skipped: true }
     }
 
     const syncedAt = Date.now()
-    const rawIds = await fetchAvailableNimModelIds(apiKey)
-    const candidates = selectNimCandidates(rawIds)
+    const rawIds = await fetchAvailableCloudflareModelIds(accountId, apiToken)
+    const candidates = selectCloudflareCandidates(rawIds)
     if (candidates.length === 0) {
       return { synced: 0, active: 0 }
     }
 
-    const verified: VerifiedNimModel[] = await Promise.all(
-      candidates.map((candidate) => probeNimToolEndpoint(apiKey, candidate, fetch, syncedAt))
+    const verified: VerifiedCloudflareModel[] = await Promise.all(
+      candidates.map((candidate) =>
+        probeCloudflareToolEndpoint(accountId, apiToken, candidate, fetch, syncedAt)
+      )
     )
 
     const stats: { total: number; active: number } = await ctx.runMutation(

@@ -23,7 +23,7 @@ import type * as model_aiOffline from "../model/aiOffline.js";
 import type * as model_aiPipeline from "../model/aiPipeline.js";
 import type * as model_aiToolSchemas from "../model/aiToolSchemas.js";
 import type * as model_aiTools from "../model/aiTools.js";
-import type * as model_nimCatalog from "../model/nimCatalog.js";
+import type * as model_cloudflareCatalog from "../model/cloudflareCatalog.js";
 import type * as model_projects from "../model/projects.js";
 import type * as notifications from "../notifications.js";
 import type * as orgInvites from "../orgInvites.js";
@@ -56,7 +56,7 @@ declare const fullApi: ApiFromModules<{
   "model/aiPipeline": typeof model_aiPipeline;
   "model/aiToolSchemas": typeof model_aiToolSchemas;
   "model/aiTools": typeof model_aiTools;
-  "model/nimCatalog": typeof model_nimCatalog;
+  "model/cloudflareCatalog": typeof model_cloudflareCatalog;
   "model/projects": typeof model_projects;
   notifications: typeof notifications;
   orgInvites: typeof orgInvites;

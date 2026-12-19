@@ -230,7 +230,7 @@ describe('Convex Backend Architecture', () => {
       asOwner.action(api.ai.generateDesign, { projectId, prompt: '   ' })
     ).rejects.toThrow(/empty/)
 
-    // Authorized design generation (offline fallback when NVIDIA_API_KEY is unset)
+    // Authorized design generation (offline fallback when Cloudflare env vars are unset)
     const design = await asOwner.action(api.ai.generateDesign, {
       projectId,
       prompt: 'Design an e-commerce microservices backend',
@@ -631,39 +631,41 @@ describe('Convex Backend Architecture', () => {
     expect(listed.hasMore).toBe(true)
   })
 
-  it('stores and lists active verified NVIDIA NIM models and preserves fallback on failed syncs', async () => {
+  it('stores and lists active verified Cloudflare Workers AI models and preserves fallback on failed syncs', async () => {
     const t = convexTest(schema, modules)
 
     // Before first daily sync, listActiveModels serves curated fallback defaults
     const initial = await t.query(api.aiModels.listActiveModels, {})
     expect(initial.length).toBeGreaterThan(0)
-    expect(initial.some((m) => m.modelId === 'nvidia/nemotron-3.5-super-vl-120b-a12b')).toBe(true)
+    expect(
+      initial.some((m) => m.modelId === '@cf/meta/llama-4-scout-17b-16e-instruct')
+    ).toBe(true)
 
     // Upsert verified sync catalog with one active and one inactive endpoint
     await t.mutation(internal.aiModels.upsertCatalog, {
       syncedAt: 1000,
       models: [
         {
-          modelId: 'nvidia/nemotron-3.5-lightning-30b-a3b',
-          name: 'Nemotron 3.5 Lightning',
+          modelId: '@cf/mistralai/mistral-small-3.1-24b-instruct',
+          name: 'Mistral Small 3.1',
           tag: 'Smart',
           tier: 'smart',
           supportsTools: true,
-          supportsThinking: true,
+          supportsThinking: false,
           isDefault: true,
           active: true,
-          priority: 15,
+          priority: 35,
           lastVerifiedAt: 1000,
         },
         {
-          modelId: 'qwen/qwen4-35b-a3b',
-          name: 'Qwen4 35B',
+          modelId: '@cf/meta/llama-3.3-70b-instruct-fp8-fast',
+          name: 'Llama 3.3 70B',
           tag: 'Spec',
           tier: 'spec',
           supportsTools: true,
-          supportsThinking: true,
+          supportsThinking: false,
           active: false,
-          priority: 20,
+          priority: 50,
           lastVerifiedAt: 1000,
           lastError: 'HTTP 429',
         },
@@ -672,28 +674,28 @@ describe('Convex Backend Architecture', () => {
 
     const activeAfterSync = await t.query(api.aiModels.listActiveModels, {})
     expect(activeAfterSync).toHaveLength(1)
-    expect(activeAfterSync[0].modelId).toBe('nvidia/nemotron-3.5-lightning-30b-a3b')
+    expect(activeAfterSync[0].modelId).toBe('@cf/mistralai/mistral-small-3.1-24b-instruct')
 
-    // Subsequent sync retiring lightning in favor of minimax deactivates lightning
+    // Subsequent sync retiring mistral in favor of granite deactivates mistral
     await t.mutation(internal.aiModels.upsertCatalog, {
       syncedAt: 2000,
       models: [
         {
-          modelId: 'minimaxai/minimax-m3.1-flash',
-          name: 'MiniMax M3.1 Flash',
+          modelId: '@cf/ibm-granite/granite-4.0-h-micro',
+          name: 'Granite 4.0 Micro',
           tag: 'Fast',
           tier: 'fast',
           supportsTools: true,
           supportsThinking: false,
           active: true,
-          priority: 30,
+          priority: 10,
           lastVerifiedAt: 2000,
         },
       ],
     })
 
     const activeAfterRotation = await t.query(api.aiModels.listActiveModels, {})
-    expect(activeAfterRotation.map((m) => m.modelId)).toEqual(['minimaxai/minimax-m3.1-flash'])
+    expect(activeAfterRotation.map((m) => m.modelId)).toEqual(['@cf/ibm-granite/granite-4.0-h-micro'])
   })
 
   it('supports Trash 7-day retention, restore, duplicate, and expired trash cron purge', async () => {

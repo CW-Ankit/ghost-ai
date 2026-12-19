@@ -222,9 +222,9 @@ export function GhostWorkspaceSettingsDialog({
               value={settings.aiModel}
               onChange={(val) => updateSetting('aiModel', val)}
               options={[
-                { value: 'nim-smart', label: 'Smart' },
-                { value: 'nim-fast', label: 'Fast' },
-                { value: 'nim-spec', label: 'Spec' },
+                { value: 'cf-smart', label: 'Smart' },
+                { value: 'cf-fast', label: 'Fast' },
+                { value: 'cf-spec', label: 'Spec' },
               ]}
             />
             <SettingsOptionRow

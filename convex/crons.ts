@@ -75,6 +75,6 @@ const crons = cronJobs()
 crons.interval('prune-presence', { minutes: 5 }, internal.crons.prunePresence)
 crons.interval('fail-stale-task-runs', { minutes: 5 }, internal.crons.failStaleTaskRuns)
 crons.interval('purge-expired-trash', { hours: 1 }, internal.crons.purgeExpiredTrash)
-crons.interval('sync-nim-free-models', { hours: 24 }, internal.aiModels.syncFreeModels, {})
+crons.interval('sync-cloudflare-free-models', { hours: 24 }, internal.aiModels.syncFreeModels, {})
 
 export default crons

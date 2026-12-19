@@ -48,7 +48,7 @@ function buildOfflineArchitecture(
       return {
         nodes: laidOut.state.nodes,
         edges: laidOut.state.edges,
-        summary: `[Demo Mode] Auto-arranged canvas (${direction}). Note: Configure NVIDIA_API_KEY in Convex ('npx convex env set NVIDIA_API_KEY <key>') for full LLM-driven generation.`,
+        summary: `[Demo Mode] Auto-arranged canvas (${direction}). Note: Configure CLOUDFLARE_ACCOUNT_ID and CLOUDFLARE_API_TOKEN in Convex ('npx convex env set CLOUDFLARE_ACCOUNT_ID <id>' and 'npx convex env set CLOUDFLARE_API_TOKEN <token>') for full LLM-driven generation.`,
       }
     }
 
@@ -88,7 +88,7 @@ function buildOfflineArchitecture(
       return {
         nodes: frameRes.state.nodes,
         edges: frameRes.state.edges,
-        summary: `[Demo Mode] Grouped ${targetIds.length} nodes into an Architecture Frame. Note: Configure NVIDIA_API_KEY in Convex ('npx convex env set NVIDIA_API_KEY <key>') for full LLM-driven generation.`,
+        summary: `[Demo Mode] Grouped ${targetIds.length} nodes into an Architecture Frame. Note: Configure CLOUDFLARE_ACCOUNT_ID and CLOUDFLARE_API_TOKEN in Convex ('npx convex env set CLOUDFLARE_ACCOUNT_ID <id>' and 'npx convex env set CLOUDFLARE_API_TOKEN <token>') for full LLM-driven generation.`,
       }
     }
 
@@ -111,7 +111,7 @@ function buildOfflineArchitecture(
         return {
           nodes: rem.state.nodes,
           edges: rem.state.edges,
-          summary: `[Demo Mode] Removed ${selectedSet.size} selected node(s) from the architecture. Note: Configure NVIDIA_API_KEY in Convex ('npx convex env set NVIDIA_API_KEY <key>') for full LLM-driven generation.`,
+          summary: `[Demo Mode] Removed ${selectedSet.size} selected node(s) from the architecture. Note: Configure CLOUDFLARE_ACCOUNT_ID and CLOUDFLARE_API_TOKEN in Convex ('npx convex env set CLOUDFLARE_ACCOUNT_ID <id>' and 'npx convex env set CLOUDFLARE_API_TOKEN <token>') for full LLM-driven generation.`,
         }
       }
 
@@ -129,7 +129,7 @@ function buildOfflineArchitecture(
           return {
             nodes,
             edges,
-            summary: `[Demo Mode] "${targetLabel}" is locked and cannot be removed. Note: Configure NVIDIA_API_KEY in Convex ('npx convex env set NVIDIA_API_KEY <key>') for full LLM-driven generation.`,
+            summary: `[Demo Mode] "${targetLabel}" is locked and cannot be removed. Note: Configure CLOUDFLARE_ACCOUNT_ID and CLOUDFLARE_API_TOKEN in Convex ('npx convex env set CLOUDFLARE_ACCOUNT_ID <id>' and 'npx convex env set CLOUDFLARE_API_TOKEN <token>') for full LLM-driven generation.`,
           }
         }
         const rem = executeCanvasToolCall(
@@ -141,14 +141,14 @@ function buildOfflineArchitecture(
         return {
           nodes: rem.state.nodes,
           edges: rem.state.edges,
-          summary: `[Demo Mode] Removed "${targetLabel}" from the architecture. Note: Configure NVIDIA_API_KEY in Convex ('npx convex env set NVIDIA_API_KEY <key>') for full LLM-driven generation.`,
+          summary: `[Demo Mode] Removed "${targetLabel}" from the architecture. Note: Configure CLOUDFLARE_ACCOUNT_ID and CLOUDFLARE_API_TOKEN in Convex ('npx convex env set CLOUDFLARE_ACCOUNT_ID <id>' and 'npx convex env set CLOUDFLARE_API_TOKEN <token>') for full LLM-driven generation.`,
         }
       }
 
       return {
         nodes,
         edges,
-        summary: `[Demo Mode] Could not find a component matching "${matchWord || 'that request'}" to remove. Note: Configure NVIDIA_API_KEY in Convex ('npx convex env set NVIDIA_API_KEY <key>') for full LLM-driven generation.`,
+        summary: `[Demo Mode] Could not find a component matching "${matchWord || 'that request'}" to remove. Note: Configure CLOUDFLARE_ACCOUNT_ID and CLOUDFLARE_API_TOKEN in Convex ('npx convex env set CLOUDFLARE_ACCOUNT_ID <id>' and 'npx convex env set CLOUDFLARE_API_TOKEN <token>') for full LLM-driven generation.`,
       }
     }
 
@@ -288,7 +288,7 @@ function buildOfflineArchitecture(
     return {
       nodes: connectedRes.state.nodes,
       edges: connectedRes.state.edges,
-      summary: `[Demo Mode] Added "${newLabel}" and connected it to "${nodeLabel(primaryNode) || primaryNode.id}". Note: Configure NVIDIA_API_KEY in Convex ('npx convex env set NVIDIA_API_KEY <key>') for full LLM-driven generation.`,
+      summary: `[Demo Mode] Added "${newLabel}" and connected it to "${nodeLabel(primaryNode) || primaryNode.id}". Note: Configure CLOUDFLARE_ACCOUNT_ID and CLOUDFLARE_API_TOKEN in Convex ('npx convex env set CLOUDFLARE_ACCOUNT_ID <id>' and 'npx convex env set CLOUDFLARE_API_TOKEN <token>') for full LLM-driven generation.`,
     }
   }
 
@@ -407,7 +407,7 @@ function buildOfflineArchitecture(
           data: { label: 'Trace Spans', arrowType: 'arrow' },
         },
       ],
-      summary: `[Demo Mode] Generated AI & Agentic system architecture. Note: Configure NVIDIA_API_KEY in Convex ('npx convex env set NVIDIA_API_KEY <key>') for full LLM-driven generation.`,
+      summary: `[Demo Mode] Generated AI & Agentic system architecture. Note: Configure CLOUDFLARE_ACCOUNT_ID and CLOUDFLARE_API_TOKEN in Convex ('npx convex env set CLOUDFLARE_ACCOUNT_ID <id>' and 'npx convex env set CLOUDFLARE_API_TOKEN <token>') for full LLM-driven generation.`,
     }
   }
 
@@ -608,7 +608,7 @@ function buildOfflineArchitecture(
           data: { label: 'Telemetry', arrowType: 'arrow' },
         },
       ],
-      summary: `[Demo Mode] Generated Microservices E-Commerce architecture. Note: Configure NVIDIA_API_KEY in Convex ('npx convex env set NVIDIA_API_KEY <key>') for full LLM-driven generation.`,
+      summary: `[Demo Mode] Generated Microservices E-Commerce architecture. Note: Configure CLOUDFLARE_ACCOUNT_ID and CLOUDFLARE_API_TOKEN in Convex ('npx convex env set CLOUDFLARE_ACCOUNT_ID <id>' and 'npx convex env set CLOUDFLARE_API_TOKEN <token>') for full LLM-driven generation.`,
     }
   }
 
@@ -743,7 +743,7 @@ function buildOfflineArchitecture(
           data: { label: 'Batch Processing', arrowType: 'arrow' },
         },
       ],
-      summary: `[Demo Mode] Generated Event-Driven Streaming & Analytics architecture. Note: Configure NVIDIA_API_KEY in Convex ('npx convex env set NVIDIA_API_KEY <key>') for full LLM-driven generation.`,
+      summary: `[Demo Mode] Generated Event-Driven Streaming & Analytics architecture. Note: Configure CLOUDFLARE_ACCOUNT_ID and CLOUDFLARE_API_TOKEN in Convex ('npx convex env set CLOUDFLARE_ACCOUNT_ID <id>' and 'npx convex env set CLOUDFLARE_API_TOKEN <token>') for full LLM-driven generation.`,
     }
   }
 
@@ -877,7 +877,7 @@ function buildOfflineArchitecture(
           data: { label: 'Store Assets', arrowType: 'arrow' },
         },
       ],
-      summary: `[Demo Mode] Generated Serverless Cloud Application architecture. Note: Configure NVIDIA_API_KEY in Convex ('npx convex env set NVIDIA_API_KEY <key>') for full LLM-driven generation.`,
+      summary: `[Demo Mode] Generated Serverless Cloud Application architecture. Note: Configure CLOUDFLARE_ACCOUNT_ID and CLOUDFLARE_API_TOKEN in Convex ('npx convex env set CLOUDFLARE_ACCOUNT_ID <id>' and 'npx convex env set CLOUDFLARE_API_TOKEN <token>') for full LLM-driven generation.`,
     }
   }
 
@@ -1020,7 +1020,7 @@ function buildOfflineArchitecture(
         data: { label: 'Query Cache', arrowType: 'arrow' },
       },
     ],
-    summary: `[Demo Mode] Generated system architecture based on "${cleanPrompt.length > 35 ? cleanPrompt.slice(0, 32) + '...' : cleanPrompt}". Note: Configure NVIDIA_API_KEY in Convex ('npx convex env set NVIDIA_API_KEY <key>') for full LLM-driven generation.`,
+    summary: `[Demo Mode] Generated system architecture based on "${cleanPrompt.length > 35 ? cleanPrompt.slice(0, 32) + '...' : cleanPrompt}". Note: Configure CLOUDFLARE_ACCOUNT_ID and CLOUDFLARE_API_TOKEN in Convex ('npx convex env set CLOUDFLARE_ACCOUNT_ID <id>' and 'npx convex env set CLOUDFLARE_API_TOKEN <token>') for full LLM-driven generation.`,
   }
 }
 

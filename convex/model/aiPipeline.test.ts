@@ -1,73 +1,85 @@
 import { describe, it, expect, vi } from 'vitest'
 import {
-  createNvidiaNimLlmAdapter,
-  isNimFallbackStatus,
-  parseNvidiaNimChatResponse,
-  resolveNimModel,
+  createCloudflareAiLlmAdapter,
+  isCloudflareFallbackStatus,
+  parseCloudflareAiChatResponse,
+  resolveCloudflareModel,
   runDesignPipeline,
   runSpecPipeline,
   stripThinkingTags,
   type LlmChatPort,
 } from './aiPipeline'
 import {
-  DEFAULT_FAST_NIM_MODEL,
-  DEFAULT_SMART_NIM_MODEL,
-  DEFAULT_SPEC_NIM_MODEL,
-  type NimModelSpec,
-} from './nimCatalog'
+  DEFAULT_FAST_CF_MODEL,
+  DEFAULT_SMART_CF_MODEL,
+  DEFAULT_SPEC_CF_MODEL,
+  getCloudflareAiBaseUrl,
+  type CloudflareModelSpec,
+} from './cloudflareCatalog'
 
-const TEST_ACTIVE_MODELS: NimModelSpec[] = [
+const TEST_ACTIVE_MODELS: CloudflareModelSpec[] = [
   {
-    modelId: 'nvidia/nemotron-3.5-super-vl-120b-a12b',
-    name: 'Nemotron 3.5 Super',
+    modelId: '@cf/meta/llama-4-scout-17b-16e-instruct',
+    name: 'Llama 4 Scout',
+    tag: 'Smart',
+    tier: 'smart',
+    supportsTools: true,
+    supportsThinking: false,
+    isDefault: true,
+    priority: 30,
+  },
+  {
+    modelId: '@cf/qwen/qwen3-30b-a3b-fp8',
+    name: 'Qwen3 30B A3B',
     tag: 'Smart',
     tier: 'smart',
     supportsTools: true,
     supportsThinking: true,
-    isDefault: true,
-    priority: 10,
+    priority: 40,
   },
   {
-    modelId: 'qwen/qwen4-35b-a3b',
-    name: 'Qwen4 35B',
+    modelId: '@cf/meta/llama-3.3-70b-instruct-fp8-fast',
+    name: 'Llama 3.3 70B',
     tag: 'Spec',
     tier: 'spec',
     supportsTools: true,
-    supportsThinking: true,
-    priority: 20,
+    supportsThinking: false,
+    priority: 50,
   },
   {
-    modelId: 'minimaxai/minimax-m3.1-flash',
-    name: 'MiniMax M3.1 Flash',
+    modelId: '@cf/ibm-granite/granite-4.0-h-micro',
+    name: 'Granite 4.0 Micro',
     tag: 'Fast',
     tier: 'fast',
     supportsTools: true,
     supportsThinking: false,
-    priority: 30,
+    priority: 10,
   },
 ]
 
 describe('Ghost AI Pipeline & Model Ports', () => {
-  it('resolves NIM models and tier aliases', () => {
-    expect(resolveNimModel('minimaxai/minimax-m3.1-flash', TEST_ACTIVE_MODELS)).toBe(
-      'minimaxai/minimax-m3.1-flash'
+  it('resolves Cloudflare Workers AI models and tier aliases', () => {
+    expect(resolveCloudflareModel('@cf/ibm-granite/granite-4.0-h-micro', TEST_ACTIVE_MODELS)).toBe(
+      '@cf/ibm-granite/granite-4.0-h-micro'
     )
-    expect(resolveNimModel('smart', TEST_ACTIVE_MODELS)).toBe(DEFAULT_SMART_NIM_MODEL)
-    expect(resolveNimModel('fast', TEST_ACTIVE_MODELS)).toBe(DEFAULT_FAST_NIM_MODEL)
-    expect(resolveNimModel('spec', TEST_ACTIVE_MODELS)).toBe(DEFAULT_SPEC_NIM_MODEL)
-    expect(resolveNimModel('nim-smart', TEST_ACTIVE_MODELS)).toBe(DEFAULT_SMART_NIM_MODEL)
-    expect(resolveNimModel('nim-fast', TEST_ACTIVE_MODELS)).toBe(DEFAULT_FAST_NIM_MODEL)
-    expect(resolveNimModel('nim-spec', TEST_ACTIVE_MODELS)).toBe(DEFAULT_SPEC_NIM_MODEL)
-    expect(resolveNimModel('unknown-model', TEST_ACTIVE_MODELS, 'fast')).toBe(
-      DEFAULT_FAST_NIM_MODEL
+    expect(resolveCloudflareModel('smart', TEST_ACTIVE_MODELS)).toBe(DEFAULT_SMART_CF_MODEL)
+    expect(resolveCloudflareModel('fast', TEST_ACTIVE_MODELS)).toBe(DEFAULT_FAST_CF_MODEL)
+    expect(resolveCloudflareModel('spec', TEST_ACTIVE_MODELS)).toBe(DEFAULT_SPEC_CF_MODEL)
+    expect(resolveCloudflareModel('cf-smart', TEST_ACTIVE_MODELS)).toBe(DEFAULT_SMART_CF_MODEL)
+    expect(resolveCloudflareModel('cf-fast', TEST_ACTIVE_MODELS)).toBe(DEFAULT_FAST_CF_MODEL)
+    expect(resolveCloudflareModel('cf-spec', TEST_ACTIVE_MODELS)).toBe(DEFAULT_SPEC_CF_MODEL)
+    expect(resolveCloudflareModel('unknown-model', TEST_ACTIVE_MODELS, 'fast')).toBe(
+      DEFAULT_FAST_CF_MODEL
     )
   })
 
   it('detects Ghost AI fallback HTTP statuses from statusCode or Error messages', () => {
     const err429 = Object.assign(new Error('Rate limited'), { statusCode: 429 })
-    expect(isNimFallbackStatus(err429)).toBe(true)
-    expect(isNimFallbackStatus(new Error('Ghost AI API error (403): forbidden'))).toBe(true)
-    expect(isNimFallbackStatus(new Error('Ghost AI API error (500): server error'))).toBe(false)
+    expect(isCloudflareFallbackStatus(err429)).toBe(true)
+    expect(isCloudflareFallbackStatus(new Error('Ghost AI API error (403): forbidden'))).toBe(true)
+    expect(isCloudflareFallbackStatus(new Error('Ghost AI API error (500): server error'))).toBe(
+      false
+    )
   })
 
   it('strips inline <think> reasoning tags cleanly', () => {
@@ -78,14 +90,14 @@ describe('Ghost AI Pipeline & Model Ports', () => {
     expect(stripThinkingTags('Plain reply')).toBe('Plain reply')
   })
 
-  it('parses NVIDIA NIM tool calls, usage tokens, strips thinking tags, and rejects truncated responses', () => {
+  it('parses Cloudflare Workers AI tool calls, usage tokens, strips thinking tags, and rejects truncated responses', () => {
     expect(() =>
-      parseNvidiaNimChatResponse({
+      parseCloudflareAiChatResponse({
         choices: [{ finish_reason: 'length', message: { content: 'partial' } }],
       })
     ).toThrow(/token limit reached/)
 
-    const parsed = parseNvidiaNimChatResponse({
+    const parsed = parseCloudflareAiChatResponse({
       choices: [
         {
           finish_reason: 'tool_calls',
@@ -109,11 +121,13 @@ describe('Ghost AI Pipeline & Model Ports', () => {
     expect(parsed.usage).toEqual({ promptTokens: 120, completionTokens: 45, totalTokens: 165 })
   })
 
-  it('sends chat_template_kwargs for thinking models and retries without it if rejected', async () => {
+  it('calls Cloudflare v1 chat completions, sends chat_template_kwargs for thinking models, and retries without it if rejected', async () => {
     const capturedBodies: Array<Record<string, unknown>> = []
+    const capturedUrls: string[] = []
     let callNum = 0
-    const mockFetch = vi.fn(async (_url: RequestInfo | URL, init?: RequestInit) => {
+    const mockFetch = vi.fn(async (url: RequestInfo | URL, init?: RequestInit) => {
       callNum++
+      capturedUrls.push(String(url))
       capturedBodies.push(JSON.parse(String(init?.body)) as Record<string, unknown>)
       if (callNum === 1) {
         return new Response(
@@ -130,9 +144,14 @@ describe('Ghost AI Pipeline & Model Ports', () => {
       )
     }) as unknown as typeof fetch
 
-    const adapter = createNvidiaNimLlmAdapter('nvapi-test', mockFetch, TEST_ACTIVE_MODELS)
+    const adapter = createCloudflareAiLlmAdapter(
+      'acc-123',
+      'cf-token',
+      mockFetch,
+      TEST_ACTIVE_MODELS
+    )
     const result = await adapter.complete({
-      model: DEFAULT_SMART_NIM_MODEL,
+      model: '@cf/qwen/qwen3-30b-a3b-fp8',
       messages: [{ role: 'user', content: 'Hi' }],
       enableThinking: true,
       toolChoice: 'any',
@@ -149,6 +168,7 @@ describe('Ghost AI Pipeline & Model Ports', () => {
     })
 
     expect(result.content).toBe('Ready')
+    expect(capturedUrls[0]).toBe(`${getCloudflareAiBaseUrl('acc-123')}/v1/chat/completions`)
     expect(capturedBodies).toHaveLength(2)
     expect(capturedBodies[0].chat_template_kwargs).toEqual({ enable_thinking: true })
     expect(capturedBodies[0].tool_choice).toBe('required')
@@ -243,7 +263,7 @@ describe('Ghost AI Pipeline & Model Ports', () => {
       { prompt: 'Design an ecommerce platform', model: 'smart' },
       { llm, activeModels: TEST_ACTIVE_MODELS }
     )
-    expect(modelsTried).toEqual([DEFAULT_SMART_NIM_MODEL, DEFAULT_FAST_NIM_MODEL])
+    expect(modelsTried).toEqual([DEFAULT_SMART_CF_MODEL, DEFAULT_FAST_CF_MODEL])
     expect(result.nodes?.length).toBeGreaterThan(0)
     expect(result.summary).toContain('Used local fallback')
   })
@@ -253,7 +273,7 @@ describe('Ghost AI Pipeline & Model Ports', () => {
     const llm: LlmChatPort = {
       complete: vi.fn(async (req) => {
         modelsTried.push(req.model)
-        if (req.model !== DEFAULT_FAST_NIM_MODEL) {
+        if (req.model !== DEFAULT_FAST_CF_MODEL) {
           throw Object.assign(new Error('Ghost AI API error (404): retired'), {
             statusCode: 404,
           })
@@ -278,13 +298,13 @@ describe('Ghost AI Pipeline & Model Ports', () => {
       }
     )
     expect(modelsTried).toEqual([
-      DEFAULT_SPEC_NIM_MODEL,
-      DEFAULT_SMART_NIM_MODEL,
-      DEFAULT_FAST_NIM_MODEL,
+      DEFAULT_SPEC_CF_MODEL,
+      DEFAULT_SMART_CF_MODEL,
+      DEFAULT_FAST_CF_MODEL,
     ])
     expect(uploaded.title).toBe('Realtime Chat Architecture')
     expect(uploaded.filePath).toBe('https://demo.blob.vercel-storage.com/specs/p1/spec-1.md')
-    expect(uploaded.model).toBe(DEFAULT_FAST_NIM_MODEL)
+    expect(uploaded.model).toBe(DEFAULT_FAST_CF_MODEL)
     expect(uploaded.usage).toEqual({ promptTokens: 300, completionTokens: 150, totalTokens: 450 })
 
     const fallbackUri = await runSpecPipeline(

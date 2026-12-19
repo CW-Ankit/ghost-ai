@@ -20,7 +20,7 @@ import {
   shouldRefitViewportAfterAi,
 } from '@/features/editor/ai/lib/ai-helpers'
 import {
-  NIM_FALLBACK_MODELS,
+  CLOUDFLARE_FALLBACK_MODELS,
   type AiDesignResult,
   type ChatMessage,
   type PreviewSpecState,
@@ -85,10 +85,10 @@ export function useAiArchitectSession(params: { projectId?: string; isReadOnly?:
 
   const availableModels: PromptBarModel[] = useMemo(() => {
     if (!planFilteredModels || planFilteredModels.length === 0) {
-      const fastFallback = NIM_FALLBACK_MODELS.filter((m) =>
+      const fastFallback = CLOUDFLARE_FALLBACK_MODELS.filter((m) =>
         allowedTierSet.has((m.tag ?? '').toLowerCase())
       )
-      return fastFallback.length > 0 ? fastFallback : [NIM_FALLBACK_MODELS[0]]
+      return fastFallback.length > 0 ? fastFallback : [CLOUDFLARE_FALLBACK_MODELS[0]]
     }
     return planFilteredModels.map((m) => ({
       key: m.modelId,

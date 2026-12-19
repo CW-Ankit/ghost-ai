@@ -1,7 +1,7 @@
 import {
   ARCHITECT_SYSTEM_PROMPT,
   COMPACT_SPEC_SYSTEM_PROMPT,
-  NIM_CANVAS_TOOLS,
+  CF_CANVAS_TOOLS,
   executeCanvasToolCall,
   getEffortConfig,
   serializeGraphCompact,
@@ -16,30 +16,30 @@ import {
 } from './aiOffline'
 import { resolveSpecTemplate } from '../lib/specTemplates'
 import {
-  CURATED_NIM_MODELS,
-  NVIDIA_NIM_BASE_URL,
+  CURATED_CLOUDFLARE_MODELS,
+  getCloudflareAiBaseUrl,
   getCuratedModelSpec,
   pickModelForTier,
-  type NimModelSpec,
-  type NimModelTier,
-} from './nimCatalog'
+  type CloudflareModelSpec,
+  type CloudflareModelTier,
+} from './cloudflareCatalog'
 
-const TIER_ALIASES: Record<string, NimModelTier> = {
+const TIER_ALIASES: Record<string, CloudflareModelTier> = {
   smart: 'smart',
-  'nim-smart': 'smart',
+  'cf-smart': 'smart',
   fast: 'fast',
-  'nim-fast': 'fast',
+  'cf-fast': 'fast',
   spec: 'spec',
-  'nim-spec': 'spec',
+  'cf-spec': 'spec',
 }
 
-export function resolveNimModel(
+export function resolveCloudflareModel(
   requested?: string,
-  activeModels?: readonly NimModelSpec[],
-  fallbackTier: NimModelTier = 'smart'
+  activeModels?: readonly CloudflareModelSpec[],
+  fallbackTier: CloudflareModelTier = 'smart'
 ): string {
   const pool =
-    activeModels && activeModels.length > 0 ? activeModels : CURATED_NIM_MODELS
+    activeModels && activeModels.length > 0 ? activeModels : CURATED_CLOUDFLARE_MODELS
 
   if (requested) {
     const trimmed = requested.trim()
@@ -55,7 +55,7 @@ export function resolveNimModel(
   return pickModelForTier(fallbackTier, pool)
 }
 
-export function isNimFallbackStatus(error: unknown): boolean {
+export function isCloudflareFallbackStatus(error: unknown): boolean {
   const status = (error as { statusCode?: number } | null)?.statusCode
   if (
     status === 400 ||
@@ -78,12 +78,12 @@ export function isNimFallbackStatus(error: unknown): boolean {
     msg.includes('Ghost AI API error (403)') ||
     msg.includes('Ghost AI API error (404)') ||
     msg.includes('Ghost AI API error (429)') ||
-    msg.includes('NVIDIA NIM API error (400)') ||
-    msg.includes('NVIDIA NIM API error (401)') ||
-    msg.includes('NVIDIA NIM API error (402)') ||
-    msg.includes('NVIDIA NIM API error (403)') ||
-    msg.includes('NVIDIA NIM API error (404)') ||
-    msg.includes('NVIDIA NIM API error (429)') ||
+    msg.includes('Cloudflare Workers AI API error (400)') ||
+    msg.includes('Cloudflare Workers AI API error (401)') ||
+    msg.includes('Cloudflare Workers AI API error (402)') ||
+    msg.includes('Cloudflare Workers AI API error (403)') ||
+    msg.includes('Cloudflare Workers AI API error (404)') ||
+    msg.includes('Cloudflare Workers AI API error (429)') ||
     msg.toLowerCase().includes('aborted due to timeout')
   )
 }
@@ -191,8 +191,8 @@ function addUsage(acc: LlmTokenUsage | undefined, next: LlmTokenUsage | undefine
   }
 }
 
-/** Parses raw NVIDIA NIM OpenAI-compatible Chat Completions JSON into `LlmChatResponse`. */
-export function parseNvidiaNimChatResponse(data: unknown): LlmChatResponse {
+/** Parses raw Cloudflare Workers AI OpenAI-compatible Chat Completions JSON into `LlmChatResponse`. */
+export function parseCloudflareAiChatResponse(data: unknown): LlmChatResponse {
   const dataRecord =
     data !== null && typeof data === 'object' && !Array.isArray(data)
       ? (data as Record<string, unknown>)
@@ -258,7 +258,7 @@ export function parseNvidiaNimChatResponse(data: unknown): LlmChatResponse {
 
 function modelSupportsThinking(
   modelId: string,
-  activeModels?: readonly NimModelSpec[]
+  activeModels?: readonly CloudflareModelSpec[]
 ): boolean {
   const fromActive = activeModels?.find((m) => m.modelId === modelId)
   if (fromActive) return fromActive.supportsThinking
@@ -276,12 +276,15 @@ function isThinkingKwargsRejection(status: number, bodyText: string): boolean {
   )
 }
 
-/** Creates a production NVIDIA NIM HTTP adapter implementing `LlmChatPort`. */
-export function createNvidiaNimLlmAdapter(
-  apiKey: string,
+/** Creates a production Cloudflare Workers AI HTTP adapter implementing `LlmChatPort`. */
+export function createCloudflareAiLlmAdapter(
+  accountId: string,
+  apiToken: string,
   fetchFn: typeof fetch = fetch,
-  activeModels?: readonly NimModelSpec[]
+  activeModels?: readonly CloudflareModelSpec[]
 ): LlmChatPort {
+  const baseUrl = getCloudflareAiBaseUrl(accountId)
+
   return {
     async complete({
       model,
@@ -314,11 +317,11 @@ export function createNvidiaNimLlmAdapter(
           payload.chat_template_kwargs = { enable_thinking: enableThinking }
         }
 
-        return fetchFn(`${NVIDIA_NIM_BASE_URL}/chat/completions`, {
+        return fetchFn(`${baseUrl}/v1/chat/completions`, {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
-            Authorization: `Bearer ${apiKey}`,
+            Authorization: `Bearer ${apiToken}`,
           },
           signal: AbortSignal.timeout(45000),
           body: JSON.stringify(payload),
@@ -348,7 +351,7 @@ export function createNvidiaNimLlmAdapter(
       }
 
       const data: unknown = await res.json()
-      return parseNvidiaNimChatResponse(data)
+      return parseCloudflareAiChatResponse(data)
     },
   }
 }
@@ -387,7 +390,7 @@ async function completeWithModelFallback(
     const response = await llm.complete({ ...request, model: selectedModel })
     return { response, modelUsed: selectedModel }
   } catch (primaryErr) {
-    if (!isNimFallbackStatus(primaryErr) || selectedModel === fastFallbackModel) {
+    if (!isCloudflareFallbackStatus(primaryErr) || selectedModel === fastFallbackModel) {
       throw primaryErr
     }
     const response = await llm.complete({ ...request, model: fastFallbackModel })
@@ -412,11 +415,11 @@ function serializeToolBatchSignature(toolCalls: LlmToolCall[]): string {
  */
 export async function runDesignPipeline(
   input: DesignPipelineInput,
-  deps: { llm?: LlmChatPort | null; activeModels?: readonly NimModelSpec[] } = {}
+  deps: { llm?: LlmChatPort | null; activeModels?: readonly CloudflareModelSpec[] } = {}
 ): Promise<DesignPipelineOutput> {
   const cleanPrompt = input.prompt.trim()
-  const selectedModel = resolveNimModel(input.model, deps.activeModels, 'smart')
-  const fastFallbackModel = resolveNimModel('fast', deps.activeModels, 'fast')
+  const selectedModel = resolveCloudflareModel(input.model, deps.activeModels, 'smart')
+  const fastFallbackModel = resolveCloudflareModel('fast', deps.activeModels, 'fast')
   const effortConfig = getEffortConfig(input.effort)
   const hasExistingNodes = Array.isArray(input.currentNodes) && input.currentNodes.length > 0
 
@@ -499,7 +502,7 @@ export async function runDesignPipeline(
           temperature: effortConfig.temperature,
           maxTokens: effortConfig.maxTokens,
           enableThinking: effortConfig.enableThinking,
-          tools: NIM_CANVAS_TOOLS,
+          tools: CF_CANVAS_TOOLS,
           toolChoice: 'auto',
         }
       )
@@ -596,7 +599,7 @@ export async function runDesignPipeline(
                 temperature: Math.max(0.2, effortConfig.temperature - 0.1),
                 maxTokens: effortConfig.maxTokens,
                 enableThinking: effortConfig.enableThinking,
-                tools: NIM_CANVAS_TOOLS,
+                tools: CF_CANVAS_TOOLS,
                 toolChoice: 'auto',
               }
             )
@@ -663,10 +666,13 @@ export async function runDesignPipeline(
           ]
         }
       }
-    } catch (nimErr) {
-      if (!isNimFallbackStatus(nimErr)) throw nimErr
-      const errMsg = nimErr instanceof Error ? nimErr.message : String(nimErr)
-      console.warn('NVIDIA NIM API unavailable, falling back to offline design generator:', errMsg)
+    } catch (cfErr) {
+      if (!isCloudflareFallbackStatus(cfErr)) throw cfErr
+      const errMsg = cfErr instanceof Error ? cfErr.message : String(cfErr)
+      console.warn(
+        'Cloudflare Workers AI API unavailable, falling back to offline design generator:',
+        errMsg
+      )
       const offlineResult = generateOfflineArchitecture(
         cleanPrompt,
         input.currentNodes,
@@ -676,7 +682,7 @@ export async function runDesignPipeline(
       )
       graph = { nodes: offlineResult.nodes, edges: offlineResult.edges }
       summary = offlineResult.summary.replace(
-        /Note: Configure NVIDIA_API_KEY.*$/,
+        /Note: Configure CLOUDFLARE_ACCOUNT_ID.*$/,
         `Ghost AI API returned an error (${errMsg}). Used local fallback.`
       )
       steps = [
@@ -728,12 +734,12 @@ export async function runSpecPipeline(
   deps: {
     llm?: LlmChatPort | null
     uploadSpec?: SpecUploadPort | null
-    activeModels?: readonly NimModelSpec[]
+    activeModels?: readonly CloudflareModelSpec[]
   } = {}
 ): Promise<SpecPipelineOutput> {
-  const primaryModel = resolveNimModel(input.model, deps.activeModels, 'spec')
-  const smartFallback = resolveNimModel('smart', deps.activeModels, 'smart')
-  const fastFallback = resolveNimModel('fast', deps.activeModels, 'fast')
+  const primaryModel = resolveCloudflareModel(input.model, deps.activeModels, 'spec')
+  const smartFallback = resolveCloudflareModel('smart', deps.activeModels, 'smart')
+  const fastFallback = resolveCloudflareModel('fast', deps.activeModels, 'fast')
   const effortConfig = getEffortConfig(input.effort)
   const specTemplate = resolveSpecTemplate(input.template)
   const cleanInstructions = input.instructions?.trim()
@@ -779,13 +785,16 @@ export async function runSpecPipeline(
         lastErr = null
         break
       } catch (err) {
-        if (!isNimFallbackStatus(err)) throw err
+        if (!isCloudflareFallbackStatus(err)) throw err
         lastErr = err
       }
     }
 
     if (!markdown) {
-      console.warn('NVIDIA NIM API unavailable, falling back to offline spec generator:', lastErr)
+      console.warn(
+        'Cloudflare Workers AI API unavailable, falling back to offline spec generator:',
+        lastErr
+      )
       markdown = generateOfflineSpecMarkdown(input.nodes, input.edges, {
         template: specTemplate.key,
         instructions: cleanInstructions,

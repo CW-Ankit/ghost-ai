@@ -15,7 +15,7 @@ import {
 } from '../lib/canvasGraph'
 
 /**
- * Ultra-compact system prompt (~1260 chars) for NVIDIA NIM Architect with Canvas Tools.
+ * Ultra-compact system prompt (~1260 chars) for Cloudflare Workers AI Architect with Canvas Tools.
  */
 export const ARCHITECT_SYSTEM_PROMPT = `You are Ghost AI, a senior system architect operating a live canvas via tools.
 SHAPES: rectangle(service), diamond(gateway/router), circle(event/client), pill(worker/microservice), cylinder(db/cache), hexagon(external/3p), frame(VPC/tier container via encloseIds), text(header/note).
@@ -31,7 +31,7 @@ RULES:
 - After tools, give a crisp 1-2 sentence summary.`
 
 /**
- * Ultra-compact system prompt (~715 chars) for NVIDIA NIM Technical Spec generation.
+ * Ultra-compact system prompt (~715 chars) for Cloudflare Workers AI Technical Spec generation.
  */
 export const COMPACT_SPEC_SYSTEM_PROMPT = `You are Ghost AI, a principal systems architect. Generate a production-grade Markdown technical specification from the architecture graph (including frame boundaries, nodes, and edge protocols).
 Include:
@@ -131,7 +131,7 @@ const EDGE_COMMON_PROPERTIES = {
   strokeColor: { type: 'string' },
 }
 
-export const NIM_CANVAS_TOOLS = [
+export const CF_CANVAS_TOOLS = [
   {
     type: 'function' as const,
     function: {

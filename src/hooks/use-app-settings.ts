@@ -6,7 +6,7 @@ export type GridStyle = 'dots' | 'lines' | 'crosses' | 'none'
 export type CanvasTheme = 'obsidian' | 'blueprint' | 'midnight'
 export type ConnectorStyle = 'bezier' | 'straight' | 'step'
 export type ArrowheadStyle = 'arrow' | 'open' | 'both' | 'none'
-export type AiModelPreference = 'nim-smart' | 'nim-fast' | 'nim-spec'
+export type AiModelPreference = 'cf-smart' | 'cf-fast' | 'cf-spec'
 export type AiDetailLevel = 'concise' | 'balanced' | 'comprehensive'
 export type ExportScale = 1 | 2 | 3
 export type ExportBackground = 'dark' | 'transparent'
@@ -62,7 +62,7 @@ export const DEFAULT_APP_SETTINGS: AppSettings = {
   autoPanOnSelect: false,
 
   // AI Architect Preferences
-  aiModel: 'nim-smart',
+  aiModel: 'cf-smart',
   aiDetailLevel: 'balanced',
   aiAutoFormat: true,
   aiStreamResponse: true,
@@ -86,7 +86,12 @@ const GRID_STYLES: readonly GridStyle[] = ['dots', 'lines', 'crosses', 'none']
 const CANVAS_THEMES: readonly CanvasTheme[] = ['obsidian', 'blueprint', 'midnight']
 const CONNECTOR_STYLES: readonly ConnectorStyle[] = ['bezier', 'straight', 'step']
 const ARROWHEAD_STYLES: readonly ArrowheadStyle[] = ['arrow', 'open', 'both', 'none']
-const AI_MODELS: readonly AiModelPreference[] = ['nim-smart', 'nim-fast', 'nim-spec']
+const AI_MODELS: readonly AiModelPreference[] = ['cf-smart', 'cf-fast', 'cf-spec']
+const LEGACY_AI_MODEL_MAP: Record<string, AiModelPreference> = {
+  'nim-smart': 'cf-smart',
+  'nim-fast': 'cf-fast',
+  'nim-spec': 'cf-spec',
+}
 const AI_DETAIL_LEVELS: readonly AiDetailLevel[] = ['concise', 'balanced', 'comprehensive']
 const EXPORT_SCALES: readonly ExportScale[] = [1, 2, 3]
 const EXPORT_BACKGROUNDS: readonly ExportBackground[] = ['dark', 'transparent']
@@ -129,7 +134,10 @@ function sanitizeStoredSettings(parsed: unknown): AppSettings {
   const next = { ...DEFAULT_APP_SETTINGS }
   const keys = Object.keys(DEFAULT_APP_SETTINGS) as Array<keyof AppSettings>
   for (const key of keys) {
-    const value = source[key]
+    let value = source[key]
+    if (key === 'aiModel' && typeof value === 'string' && value in LEGACY_AI_MODEL_MAP) {
+      value = LEGACY_AI_MODEL_MAP[value]
+    }
     if (value === undefined || !isValidSettingValue(key, value)) continue
     ;(next as Record<string, unknown>)[key] = value
   }

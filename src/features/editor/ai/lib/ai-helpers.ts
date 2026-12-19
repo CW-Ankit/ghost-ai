@@ -250,7 +250,7 @@ export interface AiDefaults {
   effort: 'Low' | 'Medium' | 'High'
 }
 
-export interface ActiveNimModelOption {
+export interface ActiveCloudflareModelOption {
   modelId: string
   name: string
   tier: 'smart' | 'fast' | 'spec'
@@ -262,12 +262,12 @@ export function resolveAiDefaults(
     aiModel?: string
     aiDetailLevel?: string
   },
-  activeModels?: ReadonlyArray<ActiveNimModelOption>
+  activeModels?: ReadonlyArray<ActiveCloudflareModelOption>
 ): AiDefaults {
   const targetTier: 'smart' | 'fast' | 'spec' =
-    settings?.aiModel === 'nim-fast'
+    settings?.aiModel === 'cf-fast'
       ? 'fast'
-      : settings?.aiModel === 'nim-spec'
+      : settings?.aiModel === 'cf-spec'
         ? 'spec'
         : 'smart'
 
@@ -279,16 +279,16 @@ export function resolveAiDefaults(
   const fallbackByTier: Record<'smart' | 'fast' | 'spec', { modelKey: string; modelName: string }> =
     {
       smart: {
-        modelKey: 'nvidia/nemotron-3.5-super-vl-120b-a12b',
-        modelName: 'Nemotron 3.5 Super',
+        modelKey: '@cf/meta/llama-4-scout-17b-16e-instruct',
+        modelName: 'Llama 4 Scout',
       },
       fast: {
-        modelKey: 'minimaxai/minimax-m3.1-flash',
-        modelName: 'MiniMax M3.1 Flash',
+        modelKey: '@cf/ibm-granite/granite-4.0-h-micro',
+        modelName: 'Granite 4.0 Micro',
       },
       spec: {
-        modelKey: 'qwen/qwen4-35b-a3b',
-        modelName: 'Qwen4 35B',
+        modelKey: '@cf/meta/llama-3.3-70b-instruct-fp8-fast',
+        modelName: 'Llama 3.3 70B',
       },
     }
 

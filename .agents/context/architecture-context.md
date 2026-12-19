@@ -9,8 +9,8 @@
 | Auth             | Clerk                   | User identity and route protection                                        |
 | Database         | Convex                  | Relational metadata: projects, collaborators, specs, task runs, templates, notifications, verified AI models |
 | Canvas           | Liveblocks + React Flow | Real-time collaborative canvas, presence, and cursors                     |
-| Background tasks | Convex actions          | Durable AI generation workflows (design + spec) + daily NIM model sync    |
-| AI               | NVIDIA NIM              | OpenAI-compatible LLM inference for tool-calling architecture & spec generation |
+| Background tasks | Convex actions          | Durable AI generation workflows (design + spec) + daily CF model sync     |
+| AI               | Cloudflare Workers AI   | OpenAI-compatible LLM inference for tool-calling architecture & spec generation |
 | Artifact storage | Vercel Blob             | Canvas snapshots and generated Markdown specs                             |
 
 ## System Boundaries
@@ -66,18 +66,18 @@
 ### Design Generation
 
 - Input: user prompt, project context, selection/viewport state, and current canvas state.
-- Execution: Convex action (`convex/ai.ts` -> `runDesignPipeline`) calling NVIDIA NIM (`https://integrate.api.nvidia.com/v1/chat/completions`) using active daily-verified free tool-calling models from `aiModels` (defaulting to `nvidia/nemotron-3.5-super-vl-120b-a12b`, with fast fallback and offline fallback) and recording `model` + token `usage` on `taskRuns`.
+- Execution: Convex action (`convex/ai.ts` -> `runDesignPipeline`) calling Cloudflare Workers AI (`https://api.cloudflare.com/client/v4/accounts/{accountId}/ai/v1/chat/completions`) using plan-gated, daily-verified tool-calling models from `aiModels` (Starter locked to `fast` tier such as `@cf/ibm-granite/granite-4.0-h-micro`; Pro/Team default to `@cf/meta/llama-4-scout-17b-16e-instruct`), enforced by atomic per-account quotas + global free-tier Neuron circuit breaker (`8,500 / 10,000 Neurons/day`), and recording `model` + token `usage` on `taskRuns`.
 - Output: structured node and edge updates written into the shared Liveblocks room via the client.
 
 ### Spec Generation
 
 - Input: current canvas graph and project context.
-- Execution: Convex action (`convex/ai.ts` -> `runSpecPipeline`) calling NVIDIA NIM across verified `spec` -> `smart` -> `fast` models (with effort-gated thinking mode and `<think>` stripping) for Markdown generation.
+- Execution: Convex action (`convex/ai.ts` -> `runSpecPipeline`) calling Cloudflare Workers AI across plan-allowed `spec` -> `smart` -> `fast` models (with effort-gated thinking mode and `<think>` stripping) for Markdown generation.
 - Output: Markdown technical spec saved to Vercel Blob and linked to the project in the database.
 
 ### Daily Model Catalog Sync
 
-- Execution: 24-hour Convex cron (`convex/crons.ts` -> `internal.aiModels.syncFreeModels`) fetching `GET /v1/models`, filtering to tool-capable architecture/spec LLMs, probing endpoints, and updating `aiModels` (`api.aiModels.listActiveModels`).
+- Execution: 24-hour Convex cron (`convex/crons.ts` -> `internal.aiModels.syncFreeModels`) fetching Text Generation models from Cloudflare's `GET /client/v4/accounts/{accountId}/ai/models/search`, filtering to curated tool-capable architecture/spec LLMs, probing endpoints against `/ai/v1/chat/completions`, and updating `aiModels` (`api.aiModels.listActiveModels`).
 
 ## Invariants
 

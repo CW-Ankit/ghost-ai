@@ -3,12 +3,12 @@ import { action } from './_generated/server'
 import { internal } from './_generated/api'
 import { Id } from './_generated/dataModel'
 import {
-  createNvidiaNimLlmAdapter,
+  createCloudflareAiLlmAdapter,
   runDesignPipeline,
   runSpecPipeline,
   type SpecUploadPort,
 } from './model/aiPipeline'
-import type { NimModelSpec, NimModelTier } from './model/nimCatalog'
+import type { CloudflareModelSpec, CloudflareModelTier } from './model/cloudflareCatalog'
 import { extractOrgContext } from './lib/access'
 import {
   estimateNeuronsFromTokens,
@@ -17,9 +17,9 @@ import {
 } from './lib/plans'
 
 function filterModelsByAllowedTiers(
-  models: readonly NimModelSpec[],
+  models: readonly CloudflareModelSpec[],
   allowedTiers: readonly PlanModelTier[]
-): NimModelSpec[] {
+): CloudflareModelSpec[] {
   const allowed = new Set<string>(allowedTiers)
   const filtered = models.filter((m) => allowed.has(m.tier))
   if (filtered.length > 0) return filtered
@@ -27,9 +27,9 @@ function filterModelsByAllowedTiers(
 }
 
 function resolveModelTierForUsage(
-  models: readonly NimModelSpec[],
+  models: readonly CloudflareModelSpec[],
   modelId?: string,
-  fallbackTier: NimModelTier = 'fast'
+  fallbackTier: CloudflareModelTier = 'fast'
 ): PlanModelTier {
   if (modelId) {
     const match = models.find((m) => m.modelId === modelId)
@@ -55,9 +55,12 @@ function resolveUploadOrigin(): string | null {
   }
 }
 
-function getNvidiaNimAdapter(activeModels: readonly NimModelSpec[]) {
-  const apiKey = (process.env.NVIDIA_API_KEY || '').trim()
-  return apiKey ? createNvidiaNimLlmAdapter(apiKey, fetch, activeModels) : null
+function getCloudflareAiAdapter(activeModels: readonly CloudflareModelSpec[]) {
+  const accountId = (process.env.CLOUDFLARE_ACCOUNT_ID || '').trim()
+  const apiToken = (process.env.CLOUDFLARE_API_TOKEN || '').trim()
+  return accountId && apiToken
+    ? createCloudflareAiLlmAdapter(accountId, apiToken, fetch, activeModels)
+    : null
 }
 
 function createSpecUploadAdapter(projectId: Id<'projects'>): SpecUploadPort | null {
@@ -113,7 +116,7 @@ export const generateDesign = action({
         projectId: args.projectId,
       }),
       ctx.auth.getUserIdentity(),
-      ctx.runQuery(internal.aiModels.getActiveModelsInternal, {}) as Promise<NimModelSpec[]>,
+      ctx.runQuery(internal.aiModels.getActiveModelsInternal, {}) as Promise<CloudflareModelSpec[]>,
     ])
     if (!access.ok || !identity) {
       throw new ConvexError(access.ok ? 'Unauthenticated' : access.error)
@@ -161,7 +164,7 @@ export const generateDesign = action({
           maxToolRounds: reservation.maxToolRounds,
         },
         {
-          llm: getNvidiaNimAdapter(allowedModels),
+          llm: getCloudflareAiAdapter(allowedModels),
           activeModels: allowedModels,
         }
       )
@@ -251,7 +254,7 @@ export const generateSpec = action({
         projectId: args.projectId,
       }),
       ctx.auth.getUserIdentity(),
-      ctx.runQuery(internal.aiModels.getActiveModelsInternal, {}) as Promise<NimModelSpec[]>,
+      ctx.runQuery(internal.aiModels.getActiveModelsInternal, {}) as Promise<CloudflareModelSpec[]>,
     ])
     if (!access.ok || !identity) {
       throw new ConvexError(access.ok ? 'Unauthenticated' : access.error)
@@ -298,7 +301,7 @@ export const generateSpec = action({
           effort: args.effort,
         },
         {
-          llm: getNvidiaNimAdapter(allowedModels),
+          llm: getCloudflareAiAdapter(allowedModels),
           uploadSpec: createSpecUploadAdapter(args.projectId),
           activeModels: allowedModels,
         }

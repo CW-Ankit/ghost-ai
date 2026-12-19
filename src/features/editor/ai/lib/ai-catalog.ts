@@ -96,10 +96,10 @@ export interface PromptSuggestionItem {
   prompt: string
 }
 
-export const NIM_FALLBACK_MODELS: PromptBarModel[] = [
-  { key: 'nvidia/nemotron-3.5-super-vl-120b-a12b', name: 'Nemotron 3.5 Super', tag: 'Smart' },
-  { key: 'minimaxai/minimax-m3.1-flash', name: 'MiniMax M3.1 Flash', tag: 'Fast' },
-  { key: 'qwen/qwen4-35b-a3b', name: 'Qwen4 35B', tag: 'Spec' },
+export const CLOUDFLARE_FALLBACK_MODELS: PromptBarModel[] = [
+  { key: '@cf/ibm-granite/granite-4.0-h-micro', name: 'Granite 4.0 Micro', tag: 'Fast' },
+  { key: '@cf/meta/llama-4-scout-17b-16e-instruct', name: 'Llama 4 Scout', tag: 'Smart' },
+  { key: '@cf/meta/llama-3.3-70b-instruct-fp8-fast', name: 'Llama 3.3 70B', tag: 'Spec' },
 ]
 
 export const EFFORT_LEVELS = ['Low', 'Medium', 'High', 'Extra', 'Max']

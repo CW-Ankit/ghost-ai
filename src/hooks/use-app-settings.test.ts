@@ -56,7 +56,7 @@ describe('App Settings and Customizations', () => {
     expect(settings.snapToGrid).toBe(false)
     expect(settings.gridStyle).toBe('dots')
     expect(settings.canvasTheme).toBe('obsidian')
-    expect(settings.aiModel).toBe('nim-smart')
+    expect(settings.aiModel).toBe('cf-smart')
     expect(settings.aiAutoFormat).toBe(true)
     expect(settings.exportScale).toBe(2)
   })
@@ -67,7 +67,7 @@ describe('App Settings and Customizations', () => {
       snapToGrid: true,
       gridStyle: 'lines',
       canvasTheme: 'blueprint',
-      aiModel: 'nim-spec',
+      aiModel: 'cf-spec',
       exportScale: 3,
     }
 
@@ -81,7 +81,7 @@ describe('App Settings and Customizations', () => {
     expect(stored.snapToGrid).toBe(true)
     expect(stored.gridStyle).toBe('lines')
     expect(stored.canvasTheme).toBe('blueprint')
-    expect(stored.aiModel).toBe('nim-spec')
+    expect(stored.aiModel).toBe('cf-spec')
     expect(stored.exportScale).toBe(3)
   })
 

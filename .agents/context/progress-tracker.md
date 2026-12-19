@@ -22,6 +22,11 @@ Update this file whenever the current phase, active feature, or implementation s
 
 ## Completed
 
+- [x] Cloudflare Workers AI Full Migration (`feat/cloudflare-workers-ai`):
+  - Replaced `convex/model/nimCatalog.ts` (+ test) with `convex/model/cloudflareCatalog.ts` (+ test), curating 8 verified function-calling models across `fast` (`@cf/ibm-granite/granite-4.0-h-micro`, `@cf/zai-org/glm-4.7-flash`, `@cf/meta/llama-3.1-8b-instruct-fast`), `smart` (`@cf/meta/llama-4-scout-17b-16e-instruct` default, `@cf/mistralai/mistral-small-3.1-24b-instruct`, `@cf/qwen/qwen3-30b-a3b-fp8`, `@cf/qwen/qwen3.8-27b`), and `spec` (`@cf/meta/llama-3.3-70b-instruct-fp8-fast`).
+  - Migrated `convex/aiModels.ts`, `convex/ai.ts`, `convex/model/aiPipeline.ts`, `convex/model/aiToolSchemas.ts` (`CF_CANVAS_TOOLS`), `convex/model/aiTools.ts`, `convex/model/aiOffline.ts`, and `convex/crons.ts` (`sync-cloudflare-free-models`) to `CLOUDFLARE_ACCOUNT_ID` + `CLOUDFLARE_API_TOKEN` hitting `/client/v4/accounts/{accountId}/ai/v1/chat/completions`, preserving all P4 strict Starter plan limits and the 8,500/day global free Neuron circuit breaker.
+  - Updated frontend preferences and catalog fallbacks (`src/hooks/use-app-settings.ts` with legacy `nim-*` -> `cf-*` migration, `settings-dialog.tsx`, `ai-catalog.ts`, `ai-helpers.ts`, `use-ai-architect.ts`), replaced `public/logos/nvidia.svg` with `public/logos/cloudflare.svg`, updated `.env.example`, `README.md`, and `.agents/context/architecture-context.md`, and updated all backend/frontend tests.
+
 - [x] Pricing Model & Strict Plan Limits (`feat/plans-and-strict-limits`, pre-Cloudflare Workers AI migration):
   - Added `convex/lib/plans.ts` as single source of truth for `starter` (\$0/mo: 3 active projects, 3 AI designs/day, 1 spec/day, 30K tokens/day, 30s cooldown, `fast` tier only, 1,000-char prompt, 25-node AI cap, 1 tool round, 7-day Trash retention), `pro` (\$19/mo), and `team` (\$49/mo), plus `GLOBAL_FREE_NEURON_BUDGET = 8,500` (out of Cloudflare's 10,000/day free Neuron cap) and `estimateNeuronsFromTokens()`.
   - Added `accountPlans` and `usageQuotas` tables to `convex/schema.ts` and atomic serializable mutations/queries in `convex/usageQuotas.ts` (`getMyQuota`, `setAccountPlan`, `reserveAiRun`, `finalizeAiRun` with failed-run refunds and global free-tier circuit breaker).
@@ -415,7 +420,7 @@ Update this file whenever the current phase, active feature, or implementation s
 
 - Switched from Prisma/PostgreSQL to Convex as the backend.
 - Using Convex actions (with Node runtime) for AI generation workflows instead of external Trigger.dev.
-- Using NVIDIA NIM (`https://integrate.api.nvidia.com/v1`) via Convex actions (`NVIDIA_API_KEY`), backed by a daily-verified `aiModels` catalog of free tool-calling and spec-writing models (with effort-gated thinking and token usage tracking on `taskRuns`).
+- Using Cloudflare Workers AI (`https://api.cloudflare.com/client/v4/accounts/{accountId}/ai/v1/chat/completions`) via Convex actions (`CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_API_TOKEN`), backed by a daily-verified `aiModels` catalog of tool-calling and spec-writing models, strict per-account quotas (`accountPlans` + `usageQuotas`), and an 8,500/10,000 global free-tier Neuron circuit breaker.
 - Using Vercel Blob for large canvas JSON and Markdown spec storage, with metadata in Convex.
 - Track postmortems, bugs, and edge-case lessons in `context/lessons-learned.md`.
 
