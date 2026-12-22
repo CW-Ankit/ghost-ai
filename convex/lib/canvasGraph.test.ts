@@ -29,7 +29,7 @@ describe('canvasGraph shared domain & geometry engine', () => {
 
     expect(resolvePaletteStrokeColor('default', 'text')).toBe('var(--text-primary)')
     expect(resolvePaletteStrokeColor('default', 'edge')).toBe('var(--border-subtle)')
-    expect(resolvePaletteStrokeColor('default', 'node')).toBe('#2c4260')
+    expect(resolvePaletteStrokeColor('default', 'node')).toBe('#323842')
     expect(resolveStrokeColor('blue', 'node')).toBe('#52A8FF')
     expect(resolveStrokeColor('#ff00aa', 'edge')).toBe('#ff00aa')
     expect(resolveStrokeColor('javascript:alert(1)', 'edge')).toBeNull()

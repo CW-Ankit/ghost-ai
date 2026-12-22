@@ -115,7 +115,7 @@ export function PricingSection({ isSignedIn: initialSignedIn = false }: PricingS
       className="mx-auto w-full max-w-6xl scroll-mt-8 space-y-10 px-6 pt-12 pb-36 outline-none"
     >
       <div className="max-w-2xl space-y-3">
-        <p className="font-mono text-xs font-medium tracking-[0.14em] text-accent-primary-text uppercase">
+        <p className="font-mono text-xs font-medium tracking-[0.14em] text-text-muted uppercase">
           Pricing
         </p>
         <h2 className="font-heading text-3xl font-bold tracking-tight text-text-primary sm:text-4xl">

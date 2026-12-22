@@ -84,7 +84,7 @@ const MARKDOWN_COMPONENTS: Components = {
     </h2>
   ),
   h3: ({ children }) => (
-    <h3 className="font-heading text-sm font-semibold text-accent-primary-text mt-4 mb-2">
+    <h3 className="font-heading text-sm font-semibold text-text-primary mt-4 mb-2">
       {children}
     </h3>
   ),
@@ -108,7 +108,7 @@ const MARKDOWN_COMPONENTS: Components = {
   ),
   li: ({ children }) => <li className="leading-relaxed pl-0.5">{children}</li>,
   blockquote: ({ children }) => (
-    <blockquote className="my-3 rounded-xl border border-accent-primary-text/30 bg-accent-primary/15 px-4 py-2.5 text-[13px] text-text-secondary [&>p]:my-1">
+    <blockquote className="my-3 rounded-xl border border-white/[0.12] bg-white/[0.04] px-4 py-2.5 text-[13px] text-text-secondary [&>p]:my-1">
       {children}
     </blockquote>
   ),
@@ -171,7 +171,7 @@ const MARKDOWN_COMPONENTS: Components = {
     }
     return (
       <code
-        className="rounded-md bg-bg-subtle px-1.5 py-0.5 font-mono text-[11.5px] text-accent-primary-text"
+        className="rounded-md bg-bg-subtle px-1.5 py-0.5 font-mono text-[11.5px] text-text-primary"
         {...props}
       >
         {children}

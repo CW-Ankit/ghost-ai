@@ -63,22 +63,22 @@
 
 :root {
   --bg-base: #000814;
-  --bg-surface: #071224;
-  --bg-elevated: #0c1a30;
-  --bg-subtle: #12243f;
-  --bg-shell: #071224;
-  --bg-shell-deep: #00050d;
-  --bg-shell-surface: #0c1a30;
-  --border-shell: #1c2d45;
-  --border-default: #1c2d45;
-  --border-subtle: #2c4260;
+  --bg-surface: #0b0d11;
+  --bg-elevated: #12151a;
+  --bg-subtle: #1a1e24;
+  --bg-shell: #0b0d11;
+  --bg-shell-deep: #00050b;
+  --bg-shell-surface: #12151a;
+  --border-shell: #232830;
+  --border-default: #232830;
+  --border-subtle: #323842;
   --text-primary: #e5e5e5;
-  --text-secondary: #c2c7d0;
-  --text-muted: #8892a4;
-  --text-faint: #5e6b80;
+  --text-secondary: #c5c8ce;
+  --text-muted: #8b9098;
+  --text-faint: #5b6069;
   --accent-primary: #01497c;
   --accent-primary-text: #5ba8dc;
-  --accent-primary-dim: rgba(1, 73, 124, 0.28);
+  --accent-primary-dim: rgba(1, 73, 124, 0.22);
   --accent-ai: #01497c;
   --accent-ai-text: #5ba8dc;
   --state-error: #ff4d4f;
@@ -187,11 +187,11 @@
   }
 
   *::-webkit-scrollbar-thumb:hover {
-    background-color: rgba(91, 168, 220, 0.45);
+    background-color: rgba(229, 229, 229, 0.28);
   }
 
   *::-webkit-scrollbar-thumb:active {
-    background-color: rgba(91, 168, 220, 0.6);
+    background-color: rgba(229, 229, 229, 0.42);
   }
 
   *::-webkit-scrollbar-corner {

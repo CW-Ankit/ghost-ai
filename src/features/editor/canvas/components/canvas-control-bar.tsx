@@ -7,8 +7,6 @@ import {
   Maximize2,
   Undo2,
   Redo2,
-  Magnet,
-  Map as MapIcon,
   Download,
   Image as ImageIcon,
   FileCode2,
@@ -59,7 +57,7 @@ export function CanvasControlBar({
 }: CanvasControlBarProps) {
   const { zoom } = useViewport()
   const { zoomTo, fitView, getNodes, getEdges } = useReactFlow<CanvasNode, CanvasEdge>()
-  const { settings, updateSetting } = useAppSettings()
+  const { settings } = useAppSettings()
   const [zoomMenuOpen, setZoomMenuOpen] = useState(false)
   const [exportMenuOpen, setExportMenuOpen] = useState(false)
   const [exporting, setExporting] = useState(false)
@@ -135,7 +133,7 @@ export function CanvasControlBar({
     <div
       ref={barRef}
       data-canvas-chrome="true"
-      className="absolute bottom-4 left-4 z-40 flex items-center gap-2"
+      className="relative flex flex-wrap items-center gap-2"
     >
       {/* Excalidraw-style Zoom Capsule */}
       <div className="relative flex items-center gap-0.5 p-1 bg-bg-surface/92 backdrop-blur-xl rounded-xl shadow-xl">
@@ -250,42 +248,22 @@ export function CanvasControlBar({
         </div>
       )}
 
-      {/* Quick Canvas Toggles & Export Capsule */}
+      {/* Layout & Export Capsule */}
       <div className="relative flex items-center gap-0.5 p-1 bg-bg-surface/92 backdrop-blur-xl rounded-xl shadow-xl">
         {!isReadOnly && onAutoLayout && (
-          <EditorButton
-            tone="socket"
-            size="icon-sm"
-            onClick={onAutoLayout}
-            aria-label="Tidy graph layout (Ctrl+Shift+L)"
-            title="Tidy graph layout (Ctrl+Shift+L)"
-          >
-            <Workflow className="h-3.5 w-3.5" />
-          </EditorButton>
+          <>
+            <EditorButton
+              tone="socket"
+              size="icon-sm"
+              onClick={onAutoLayout}
+              aria-label="Tidy graph layout (Ctrl+Shift+L)"
+              title="Tidy graph layout (Ctrl+Shift+L)"
+            >
+              <Workflow className="h-3.5 w-3.5" />
+            </EditorButton>
+            <div className="h-4 w-px bg-white/[0.08] mx-0.5" />
+          </>
         )}
-        {!isReadOnly && (
-          <EditorButton
-            tone={settings.snapToGrid ? 'primarySoft' : 'socket'}
-            size="icon-sm"
-            onClick={() => updateSetting('snapToGrid', !settings.snapToGrid)}
-            aria-pressed={settings.snapToGrid}
-            aria-label="Toggle snap to grid"
-            title={settings.snapToGrid ? 'Snap to grid: On' : 'Snap to grid: Off'}
-          >
-            <Magnet className={cn('h-3.5 w-3.5', settings.snapToGrid && 'text-accent-primary-text')} />
-          </EditorButton>
-        )}
-        <EditorButton
-          tone={settings.showMinimap ? 'primarySoft' : 'socket'}
-          size="icon-sm"
-          onClick={() => updateSetting('showMinimap', !settings.showMinimap)}
-          aria-pressed={settings.showMinimap}
-          aria-label="Toggle minimap"
-          title={settings.showMinimap ? 'Hide minimap' : 'Show minimap'}
-        >
-          <MapIcon className={cn('h-3.5 w-3.5', settings.showMinimap && 'text-accent-primary-text')} />
-        </EditorButton>
-        <div className="h-4 w-px bg-white/[0.08] mx-0.5" />
         <EditorButton
           tone="socket"
           size="icon-sm"
@@ -305,7 +283,7 @@ export function CanvasControlBar({
         </EditorButton>
 
         {exportMenuOpen && (
-          <div className="absolute bottom-full right-0 mb-2 w-48 p-1 bg-bg-surface/95 backdrop-blur-2xl rounded-xl shadow-2xl z-50">
+          <div className="absolute bottom-full left-0 sm:left-auto sm:right-0 mb-2 w-48 p-1 bg-bg-surface/95 backdrop-blur-2xl rounded-xl shadow-2xl z-50">
             <button
               type="button"
               onClick={() => runExport('png')}

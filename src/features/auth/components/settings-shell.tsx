@@ -82,14 +82,14 @@ export function SettingsDialogShell<T extends string>({
                       className={cn(
                         'flex items-center gap-2.5 rounded-xl px-3 py-2 text-left text-[13px] font-medium transition-colors whitespace-nowrap cursor-pointer',
                         isActive
-                          ? 'bg-accent-primary-dim text-accent-primary-text'
+                          ? 'bg-white/[0.10] text-text-primary'
                           : 'text-text-muted hover:bg-white/[0.04] hover:text-text-primary'
                       )}
                     >
                       <Icon
                         className={cn(
                           'h-4 w-4 shrink-0',
-                          isActive ? 'text-accent-primary-text' : 'text-text-muted'
+                          isActive ? 'text-text-primary' : 'text-text-muted'
                         )}
                       />
                       <span>{item.label}</span>
@@ -220,7 +220,7 @@ export function SettingsOptionRow<T extends string | number>({
               className={cn(
                 'rounded-xl px-3 py-2 text-center text-xs font-medium transition-colors cursor-pointer',
                 isSelected
-                  ? 'bg-accent-primary-dim text-accent-primary-text'
+                  ? 'bg-white/[0.12] text-text-primary shadow-[inset_0_0_0_1px_rgba(229,229,229,0.18)]'
                   : 'bg-white/[0.04] text-text-secondary hover:bg-white/[0.07] hover:text-text-primary'
               )}
             >

@@ -150,7 +150,7 @@ export function ProjectSidebar({
           className="font-medium truncate flex items-center gap-2 min-w-0 flex-1 py-0.5"
         >
           <FileText
-            className={cn('h-3.5 w-3.5 shrink-0', isActive ? 'text-accent-primary-text' : 'text-text-muted')}
+            className={cn('h-3.5 w-3.5 shrink-0', isActive ? 'text-text-primary' : 'text-text-muted')}
           />
           <span className="truncate">{project.name}</span>
           {(project.activeUsers ?? 0) > 0 && (
@@ -163,7 +163,7 @@ export function ProjectSidebar({
 
         <div className="flex items-center gap-0.5 shrink-0">
           {project.isPinned && (
-            <Pin className="h-3 w-3 text-accent-primary-text shrink-0 mr-0.5" aria-hidden="true" />
+            <Pin className="h-3 w-3 text-text-muted shrink-0 mr-0.5" aria-hidden="true" />
           )}
 
           <EditorButton
@@ -219,7 +219,7 @@ export function ProjectSidebar({
         {pinnedProjects.length > 0 && (
           <div className="space-y-1.5 shrink-0">
             <div className="px-2 flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-[0.12em] text-text-muted">
-              <Pin className="h-3 w-3 text-accent-primary-text" />
+              <Pin className="h-3 w-3 text-text-muted" />
               <span>Pinned</span>
             </div>
             <GhostScrollArea

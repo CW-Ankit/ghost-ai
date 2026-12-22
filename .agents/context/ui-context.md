@@ -9,26 +9,26 @@ All colors are defined as CSS custom properties in `globals.css` and mapped to T
 | Role             | CSS Variable            | Hex / Value               |
 | ---------------- | ----------------------- | ------------------------- |
 | Page background  | `--bg-base`             | `#000814`                 |
-| Deep shell       | `--bg-shell-deep`       | `#00050d`                 |
-| Surface          | `--bg-surface`          | `#071224`                 |
-| Elevated surface | `--bg-elevated`         | `#0c1a30`                 |
-| Subtle surface   | `--bg-subtle`           | `#12243f`                 |
-| Default border   | `--border-default`      | `#1c2d45`                 |
-| Subtle border    | `--border-subtle`       | `#2c4260`                 |
+| Deep shell       | `--bg-shell-deep`       | `#00050b`                 |
+| Surface          | `--bg-surface`          | `#0b0d11`                 |
+| Elevated surface | `--bg-elevated`         | `#12151a`                 |
+| Subtle surface   | `--bg-subtle`           | `#1a1e24`                 |
+| Default border   | `--border-default`      | `#232830`                 |
+| Subtle border    | `--border-subtle`       | `#323842`                 |
 | Primary text     | `--text-primary`        | `#e5e5e5`                 |
-| Secondary text   | `--text-secondary`      | `#c2c7d0`                 |
-| Muted text       | `--text-muted`          | `#8892a4`                 |
-| Faint text       | `--text-faint`          | `#5e6b80`                 |
+| Secondary text   | `--text-secondary`      | `#c5c8ce`                 |
+| Muted text       | `--text-muted`          | `#8b9098`                 |
+| Faint text       | `--text-faint`          | `#5b6069`                 |
 | Primary CTA fill | `--accent-primary`      | `#01497c` (deep blue)     |
 | Primary text/UI  | `--accent-primary-text` | `#5ba8dc` (accessible)    |
-| Primary dim      | `--accent-primary-dim`  | `rgba(1, 73, 124, 0.28)`  |
+| Primary dim      | `--accent-primary-dim`  | `rgba(1, 73, 124, 0.22)`  |
 | AI accent        | `--accent-ai`           | `#01497c` (aliased)       |
 | AI text          | `--accent-ai-text`      | `#5ba8dc` (aliased)       |
 | Error            | `--state-error`         | `#ff4d4f`                 |
 | Success          | `--state-success`       | `#34d399`                 |
 | Warning          | `--state-warning`       | `#fbbf24`                 |
 
-Color hierarchy follows the 60-30-10 rule: neutral deep-navy/off-white tokens cover 60%–85% of the UI, secondary surfaces (`#071224`–`#12243f`) provide 10%–30% structure, solid `#01497c` (with `#e5e5e5` text, 7.42:1) is reserved for primary CTAs and brand fills, `#5ba8dc` handles readable active/link/focus states (7.73:1 on `#000814`), and semantic colors remain strictly for feedback. AI controls share the monochromatic `#01497c` / `#5ba8dc` family.
+Color hierarchy follows the 60-30-10 rule: low-saturation neutral dark surfaces (`#000814`, `#0b0d11`, `#12151a`, `#1a1e24`), neutral borders/muted text, and off-white `#e5e5e5` cover 60%–85% of the UI (including active toggles, tool dock selections, property controls, chat bubbles, minimap, and sidebar/dashboard icons). Solid `#01497c` (with `#e5e5e5` text, 7.42:1) is reserved sparingly (5%–10%) for primary CTAs and brand fills, `#5ba8dc` handles occasional links, focus rings, and transient canvas selection/connection cues, and semantic colors remain strictly for feedback. AI controls share the monochromatic `#01497c` / `#5ba8dc` family.
 
 Tailwind utility names map to these variables. Use `bg-base`, `bg-surface`, `text-copy-primary`, `text-copy-muted`, `border-surface-border`, `text-brand`, `bg-accent-dim`, etc.
 

@@ -127,7 +127,7 @@ function StrokeWidthPicker({
           className={cn(
             'flex-1 h-7 flex items-center justify-center rounded-lg border transition-colors',
             value === w
-              ? 'bg-accent-primary-dim border-accent-primary-text/65 text-accent-primary-text'
+              ? 'bg-white/[0.12] border-white/[0.22] text-text-primary'
               : 'border-transparent bg-white/[0.04] text-text-secondary hover:bg-white/[0.08]'
           )}
         >
@@ -281,7 +281,7 @@ export function PropertiesPanel() {
   return (
     <div
       data-canvas-chrome="true"
-      className="absolute left-4 top-4 z-40 w-[228px] max-h-[calc(100vh-170px)] overflow-y-auto no-scrollbar"
+      className="absolute left-4 top-4 z-40 w-[228px] max-h-[calc(100vh-204px)] overflow-y-auto no-scrollbar"
     >
       <div className="flex flex-col gap-3 p-3 bg-bg-surface/92 backdrop-blur-xl rounded-xl shadow-[0_12px_36px_rgba(0,0,0,0.55)]">
         {/* Header */}
@@ -303,7 +303,7 @@ export function PropertiesPanel() {
               className="p-1 rounded-md text-text-muted hover:text-text-primary hover:bg-white/[0.06] transition-colors"
             >
               {currentLocked ? (
-                <Lock className="h-3.5 w-3.5 text-accent-primary-text" />
+                <Lock className="h-3.5 w-3.5 text-text-primary" />
               ) : (
                 <Unlock className="h-3.5 w-3.5" />
               )}
@@ -323,7 +323,7 @@ export function PropertiesPanel() {
                   value={singleNode.data?.label || ''}
                   placeholder={singleNode.data?.shape === 'frame' ? 'Container name...' : 'Component label...'}
                   onChange={(e) => patchNodesOrDefaults({ label: e.target.value })}
-                  className="w-full h-7 px-2 rounded-lg bg-white/[0.04] border border-white/[0.08] text-xs text-text-primary placeholder:text-text-faint outline-none focus:border-accent-primary-text/65"
+                  className="w-full h-7 px-2 rounded-lg bg-white/[0.04] border border-white/[0.08] text-xs text-text-primary placeholder:text-text-faint outline-none focus:border-white/30"
                 />
               </div>
             )}
@@ -343,7 +343,7 @@ export function PropertiesPanel() {
                       className={cn(
                         'w-5 h-5 rounded-md border transition-transform',
                         currentColor === key
-                          ? 'scale-110 ring-2 ring-accent-primary-text ring-offset-1 ring-offset-bg-surface'
+                          ? 'scale-110 ring-2 ring-text-primary ring-offset-1 ring-offset-bg-surface'
                           : 'hover:scale-110 border-white/15'
                       )}
                       style={{
@@ -387,7 +387,7 @@ export function PropertiesPanel() {
                         className={cn(
                           'h-7 rounded-lg border text-[10px] font-medium transition-colors',
                           currentFillStyle === opt.id
-                            ? 'bg-accent-primary-dim border-accent-primary-text/65 text-accent-primary-text'
+                            ? 'bg-white/[0.12] border-white/[0.22] text-text-primary'
                             : 'border-transparent bg-white/[0.04] text-text-muted hover:text-text-primary hover:bg-white/[0.08]'
                         )}
                       >
@@ -420,7 +420,7 @@ export function PropertiesPanel() {
                           className={cn(
                             'flex-1 h-7 flex items-center justify-center rounded-lg border transition-colors',
                             currentBorderStyle === style
-                              ? 'bg-accent-primary-dim border-accent-primary-text/65 text-accent-primary-text'
+                              ? 'bg-white/[0.12] border-white/[0.22] text-text-primary'
                               : 'border-transparent bg-white/[0.04] text-text-secondary hover:bg-white/[0.08]'
                           )}
                         >
@@ -467,7 +467,7 @@ export function PropertiesPanel() {
                           className={cn(
                             'flex-1 h-7 rounded-lg border text-[10px] transition-colors',
                             currentRoughness === r.level
-                              ? 'bg-accent-primary-dim border-accent-primary-text/65 text-accent-primary-text font-medium'
+                              ? 'bg-white/[0.12] border-white/[0.22] text-text-primary font-medium'
                               : 'border-transparent bg-white/[0.04] text-text-muted hover:text-text-primary hover:bg-white/[0.08]'
                           )}
                         >
@@ -489,7 +489,7 @@ export function PropertiesPanel() {
                             className={cn(
                               'flex-1 h-7 rounded-lg border text-[10px] capitalize transition-colors',
                               currentRoundness === r
-                                ? 'bg-accent-primary-dim border-accent-primary-text/65 text-accent-primary-text font-medium'
+                                ? 'bg-white/[0.12] border-white/[0.22] text-text-primary font-medium'
                                 : 'border-transparent bg-white/[0.04] text-text-muted hover:text-text-primary hover:bg-white/[0.08]'
                             )}
                           >
@@ -544,7 +544,7 @@ export function PropertiesPanel() {
                         className={cn(
                           'h-7 flex items-center justify-center rounded-lg border transition-colors',
                           currentShape === shape
-                            ? 'bg-accent-primary-dim border-accent-primary-text/65 text-accent-primary-text'
+                            ? 'bg-white/[0.12] border-white/[0.22] text-text-primary'
                             : 'border-transparent bg-white/[0.04] text-text-secondary hover:bg-white/[0.08]'
                         )}
                       >
@@ -569,7 +569,7 @@ export function PropertiesPanel() {
                         className={cn(
                           'flex-1 h-7 rounded-lg border text-[11px] uppercase transition-colors',
                           currentFontSize === size
-                            ? 'bg-accent-primary-dim border-accent-primary-text/65 text-accent-primary-text font-semibold'
+                            ? 'bg-white/[0.12] border-white/[0.22] text-text-primary font-semibold'
                             : 'border-transparent bg-white/[0.04] text-text-muted hover:text-text-primary hover:bg-white/[0.08]'
                         )}
                       >
@@ -592,7 +592,7 @@ export function PropertiesPanel() {
                         className={cn(
                           'flex-1 h-7 flex items-center justify-center rounded-lg border transition-colors',
                           currentTextAlign === align
-                            ? 'bg-accent-primary-dim border-accent-primary-text/65 text-accent-primary-text'
+                            ? 'bg-white/[0.12] border-white/[0.22] text-text-primary'
                             : 'border-transparent bg-white/[0.04] text-text-muted hover:text-text-primary hover:bg-white/[0.08]'
                         )}
                       >
@@ -616,7 +616,7 @@ export function PropertiesPanel() {
                 step={5}
                 value={currentOpacity}
                 onChange={(e) => patchNodesOrDefaults({ opacity: Number(e.target.value) })}
-                className="w-full h-1 rounded-full accent-accent-primary cursor-pointer"
+                className="w-full h-1 rounded-full accent-text-primary cursor-pointer"
               />
             </div>
 
@@ -774,7 +774,7 @@ export function PropertiesPanel() {
                   value={currentEdgeLabel}
                   placeholder="Protocol / Event..."
                   onChange={(e) => patchEdges({ label: e.target.value })}
-                  className="w-full h-7 px-2 rounded-lg bg-white/[0.04] border border-white/[0.08] text-xs text-text-primary placeholder:text-text-faint outline-none focus:border-accent-primary-text/65"
+                  className="w-full h-7 px-2 rounded-lg bg-white/[0.04] border border-white/[0.08] text-xs text-text-primary placeholder:text-text-faint outline-none focus:border-white/30"
                 />
               </div>
             )}
@@ -794,7 +794,7 @@ export function PropertiesPanel() {
                       className={cn(
                         'w-5 h-5 rounded-md border transition-transform',
                         isActive
-                          ? 'scale-110 ring-2 ring-accent-primary-text ring-offset-1 ring-offset-bg-surface'
+                          ? 'scale-110 ring-2 ring-text-primary ring-offset-1 ring-offset-bg-surface'
                           : 'hover:scale-110 border-white/15'
                       )}
                       style={{
@@ -825,7 +825,7 @@ export function PropertiesPanel() {
                     className={cn(
                       'h-7 rounded-lg border text-[10px] transition-colors',
                       currentEdgeLineType === opt.id
-                        ? 'bg-accent-primary-dim border-accent-primary-text/65 text-accent-primary-text font-medium'
+                        ? 'bg-white/[0.12] border-white/[0.22] text-text-primary font-medium'
                         : 'border-transparent bg-white/[0.04] text-text-muted hover:text-text-primary hover:bg-white/[0.08]'
                     )}
                   >
@@ -848,7 +848,7 @@ export function PropertiesPanel() {
                       className={cn(
                         'flex-1 h-7 flex items-center justify-center rounded-lg border transition-colors',
                         currentEdgeWidth === w
-                          ? 'bg-accent-primary-dim border-accent-primary-text/65 text-accent-primary-text'
+                          ? 'bg-white/[0.12] border-white/[0.22] text-text-primary'
                           : 'border-transparent bg-white/[0.04] text-text-secondary hover:bg-white/[0.08]'
                       )}
                     >
@@ -873,7 +873,7 @@ export function PropertiesPanel() {
                       className={cn(
                         'flex-1 h-7 flex items-center justify-center rounded-lg border transition-colors',
                         currentEdgeLineStyle === style
-                          ? 'bg-accent-primary-dim border-accent-primary-text/65 text-accent-primary-text'
+                          ? 'bg-white/[0.12] border-white/[0.22] text-text-primary'
                           : 'border-transparent bg-white/[0.04] text-text-secondary hover:bg-white/[0.08]'
                       )}
                     >
@@ -907,7 +907,7 @@ export function PropertiesPanel() {
                     className={cn(
                       'h-7 rounded-lg border text-[10px] capitalize transition-colors',
                       currentEdgeArrow === type
-                        ? 'bg-accent-primary-dim border-accent-primary-text/65 text-accent-primary-text font-medium'
+                        ? 'bg-white/[0.12] border-white/[0.22] text-text-primary font-medium'
                         : 'border-transparent bg-white/[0.04] text-text-muted hover:text-text-primary hover:bg-white/[0.08]'
                     )}
                   >
@@ -924,7 +924,7 @@ export function PropertiesPanel() {
                 className={cn(
                   'h-7 flex items-center justify-center gap-1 rounded-lg border text-[10px] transition-colors',
                   currentEdgeAnimated
-                    ? 'bg-accent-primary-dim border-accent-primary-text/65 text-accent-primary-text font-medium'
+                    ? 'bg-white/[0.12] border-white/[0.22] text-text-primary font-medium'
                     : 'border-transparent bg-white/[0.04] text-text-secondary hover:text-text-primary hover:bg-white/[0.08]'
                 )}
               >

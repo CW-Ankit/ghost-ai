@@ -1362,12 +1362,12 @@ function CanvasInner({ projectId }: { projectId: string }) {
             zoomable
             className="!bg-bg-surface/95 border border-white/[0.09] rounded-xl overflow-hidden shadow-2xl !bottom-12 !right-4"
             style={{ backgroundColor: 'var(--bg-surface)' }}
-            bgColor="#071224"
+            bgColor="#0b0d11"
             maskColor="rgba(0, 8, 20, 0.78)"
-            maskStrokeColor="rgba(91, 168, 220, 0.45)"
+            maskStrokeColor="rgba(229, 229, 229, 0.28)"
             maskStrokeWidth={1}
             nodeColor={(n) =>
-              n.data?.shape === 'frame' ? 'rgba(1, 73, 124, 0.25)' : 'var(--accent-primary-text)'
+              n.data?.shape === 'frame' ? 'rgba(229, 229, 229, 0.14)' : 'rgba(229, 229, 229, 0.65)'
             }
             nodeStrokeColor="rgba(255, 255, 255, 0.16)"
           />
@@ -1379,21 +1379,29 @@ function CanvasInner({ projectId }: { projectId: string }) {
       <LiveCursors />
       <PresenceAvatars />
 
-      <CanvasControlBar
-        onZoomIn={handleZoomIn}
-        onZoomOut={handleZoomOut}
-        onFitView={handleFitView}
-        onUndo={undo}
-        onRedo={redo}
-        canUndo={canUndo}
-        canRedo={canRedo}
-        isReadOnly={isReadOnly}
-        projectName={projectDoc?.name}
-        onAutoLayout={handleAutoLayout}
-      />
-
-      {/* Top-center Excalidraw tool dock */}
-      <CanvasToolbar />
+      {/* Bottom-left canvas tool dock & viewport controls */}
+      <div
+        data-canvas-chrome="true"
+        className="pointer-events-none absolute bottom-4 left-4 z-40 flex flex-wrap-reverse items-center gap-2 max-w-[calc(100%-2rem)]"
+      >
+        <div className="pointer-events-auto max-w-full">
+          <CanvasToolbar />
+        </div>
+        <div className="pointer-events-auto">
+          <CanvasControlBar
+            onZoomIn={handleZoomIn}
+            onZoomOut={handleZoomOut}
+            onFitView={handleFitView}
+            onUndo={undo}
+            onRedo={redo}
+            canUndo={canUndo}
+            canRedo={canRedo}
+            isReadOnly={isReadOnly}
+            projectName={projectDoc?.name}
+            onAutoLayout={handleAutoLayout}
+          />
+        </div>
+      </div>
 
       {/* Empty canvas hint */}
       {nodes.length === 0 && edges.length === 0 && (
@@ -1402,7 +1410,7 @@ function CanvasInner({ projectId }: { projectId: string }) {
           <p className="text-xs font-medium text-text-secondary">
             {isReadOnly
               ? 'Nothing has been mapped on this canvas yet.'
-              : 'Pick a tool above or ask Ghost AI on the right to start mapping.'}
+              : 'Pick a tool below or ask Ghost AI on the right to start mapping.'}
           </p>
         </div>
       )}
@@ -1451,10 +1459,10 @@ function CanvasInner({ projectId }: { projectId: string }) {
               y1={snapGuides.vertical.y1 * zoom + viewportY}
               x2={snapGuides.vertical.x * zoom + viewportX}
               y2={snapGuides.vertical.y2 * zoom + viewportY}
-              stroke="var(--accent-primary-text)"
+              stroke="var(--text-primary)"
               strokeWidth={1}
               strokeDasharray="4 3"
-              opacity={0.85}
+              opacity={0.45}
             />
           )}
           {snapGuides.horizontal && (
@@ -1463,10 +1471,10 @@ function CanvasInner({ projectId }: { projectId: string }) {
               y1={snapGuides.horizontal.y * zoom + viewportY}
               x2={snapGuides.horizontal.x2 * zoom + viewportX}
               y2={snapGuides.horizontal.y * zoom + viewportY}
-              stroke="var(--accent-primary-text)"
+              stroke="var(--text-primary)"
               strokeWidth={1}
               strokeDasharray="4 3"
-              opacity={0.85}
+              opacity={0.45}
             />
           )}
           {dropTargetFrameId &&

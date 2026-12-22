@@ -44,7 +44,7 @@ export const NODE_COLOR_KEYS = [
 export type NodeColorKey = (typeof NODE_COLOR_KEYS)[number]
 
 export const NODE_COLORS: Record<string, NodeColor> = {
-  default: { fill: '#0c1a30', stroke: '#2c4260', text: '#e5e5e5' },
+  default: { fill: '#12151a', stroke: '#323842', text: '#e5e5e5' },
   blue: { fill: '#10233D', stroke: '#52A8FF', text: '#8ec8ff' },
   purple: { fill: '#261735', stroke: '#BF7AF0', text: '#d8aff8' },
   orange: { fill: '#2f1c07', stroke: '#FF990A', text: '#ffba52' },

@@ -35,7 +35,7 @@ export function FeaturesBento() {
       {/* Canvas & Workspace Section */}
       <div className="space-y-8">
         <div id="overview" tabIndex={-1} className="max-w-2xl scroll-mt-8 space-y-3 outline-none">
-          <p className="font-mono text-xs font-medium tracking-[0.14em] text-accent-primary-text uppercase">
+          <p className="font-mono text-xs font-medium tracking-[0.14em] text-text-muted uppercase">
             The Studio
           </p>
           <h2 className="font-heading text-3xl font-bold tracking-tight text-text-primary sm:text-4xl">
@@ -66,7 +66,7 @@ export function FeaturesBento() {
               </div>
 
               <div aria-hidden="true" className={ASSET_WELL_CLASS}>
-                <div className="absolute inset-0 bg-[radial-gradient(60%_70%_at_50%_50%,color-mix(in_srgb,var(--accent-primary)_30%,transparent)_0%,transparent_75%)] blur-2xl" />
+                <div className="absolute inset-0 bg-[radial-gradient(60%_70%_at_50%_50%,color-mix(in_srgb,var(--accent-primary)_16%,transparent)_0%,transparent_75%)] blur-2xl" />
               </div>
 
               <div className="space-y-1.5">
@@ -129,7 +129,7 @@ export function FeaturesBento() {
               </div>
 
               <div aria-hidden="true" className={ASSET_WELL_CLASS}>
-                <div className="absolute inset-0 bg-[radial-gradient(65%_70%_at_50%_50%,color-mix(in_srgb,var(--accent-primary)_30%,transparent)_0%,transparent_75%)] blur-2xl" />
+                <div className="absolute inset-0 bg-[radial-gradient(65%_70%_at_50%_50%,color-mix(in_srgb,var(--accent-primary)_16%,transparent)_0%,transparent_75%)] blur-2xl" />
               </div>
 
               <div className="space-y-1.5">

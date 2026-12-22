@@ -75,7 +75,7 @@ export function ShortcutsDialog() {
                     className="flex items-center justify-between gap-2 text-xs py-1 rounded-lg px-1.5 hover:bg-white/[0.04] transition-colors"
                   >
                     <span className="text-text-secondary">{item.label}</span>
-                    <kbd className="px-1.5 py-0.5 rounded bg-white/[0.07] text-[10px] font-mono text-accent-primary-text shrink-0">
+                    <kbd className="px-1.5 py-0.5 rounded bg-white/[0.07] text-[10px] font-mono text-text-primary shrink-0">
                       {item.keys}
                     </kbd>
                   </div>
