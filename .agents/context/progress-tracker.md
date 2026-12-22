@@ -22,6 +22,10 @@ Update this file whenever the current phase, active feature, or implementation s
 
 ## Completed
 
+- [x] Dashboard Empty-State Header Polish (`project-dashboard.tsx`):
+  - Removed the redundant `"0 owned blueprints"` subtitle on the active workspace view (counts remain visible on the `Mine`/`Shared` tabs, and on Archive/Trash views where tabs are hidden).
+  - Moved the Grid/List view toggle and Sort dropdown to the left of the `Mine`/`Shared` tablist and hid them when the current list is empty so the tabs stay anchored in place with no layout shift.
+
 - [x] Neutral-Dominant Theme Calibration (rebalanced 60-30-10):
   - Desaturated structural surfaces, borders, muted text, and scrollbar hover states in `src/app/globals.css` (`--bg-surface: #0b0d11`, `--bg-elevated: #12151a`, `--bg-subtle: #1a1e24`, `--border-default: #232830`, `--border-subtle: #323842`, `--text-secondary: #c5c8ce`, `--text-muted: #8b9098`, `--text-faint: #5b6069`) while preserving `#000814` base, `#e5e5e5` primary text, and `#01497c` primary CTAs.
   - Updated default canvas node color pair in `convex/lib/canvasGraph.ts` (`#12151a` / `#323842` / `#e5e5e5`) and `convex/lib/canvasGraph.test.ts`.

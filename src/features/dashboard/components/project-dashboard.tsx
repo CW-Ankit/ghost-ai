@@ -904,8 +904,6 @@ export function ProjectDashboard({
     const allTags = Array.from(new Set(visiblePoolForTags.flatMap((p) => p.tags || []))).sort()
 
     return {
-      activeOwned,
-      activeShared,
       archivedProjects: archived,
       trashedProjects: trashed,
       recentProjects,
@@ -948,8 +946,6 @@ export function ProjectDashboard({
   }
 
   const {
-    activeOwned,
-    activeShared,
     archivedProjects,
     trashedProjects,
     recentProjects,
@@ -1007,18 +1003,91 @@ export function ProjectDashboard({
                       ? 'Team workspace'
                       : 'My workspace'}
               </h1>
-              <p className="text-xs text-text-muted mt-0.5">
-                {collectionView === 'archive'
-                  ? `${archivedProjects.length} archived blueprint${archivedProjects.length === 1 ? '' : 's'}`
-                  : collectionView === 'trash'
-                    ? `${trashedProjects.length} item${trashedProjects.length === 1 ? '' : 's'} in Trash`
-                    : `${activeOwned.length} ${isOrgMode ? 'team' : 'owned'} blueprint${activeOwned.length === 1 ? '' : 's'}${
-                        activeShared.length > 0 ? ` · ${activeShared.length} shared` : ''
-                      }`}
-              </p>
+              {collectionView !== 'active' && (
+                <p className="text-xs text-text-muted mt-0.5">
+                  {collectionView === 'archive'
+                    ? `${archivedProjects.length} archived blueprint${archivedProjects.length === 1 ? '' : 's'}`
+                    : `${trashedProjects.length} item${trashedProjects.length === 1 ? '' : 's'} in Trash`}
+                </p>
+              )}
             </div>
 
             <div className="flex flex-wrap items-center gap-2">
+              {currentList.length > 0 && (
+                <>
+                  <div className="flex items-center gap-1 rounded-xl bg-bg-surface p-1">
+                    <EditorButton
+                      tone={viewMode === 'grid' ? 'surface' : 'ghost3d'}
+                      size="icon-sm"
+                      onClick={() => setViewMode('grid')}
+                      aria-label="Grid view"
+                      title="Show projects as cards"
+                      aria-pressed={viewMode === 'grid'}
+                    >
+                      <Grid3X3 className="h-3.5 w-3.5" />
+                    </EditorButton>
+                    <EditorButton
+                      tone={viewMode === 'list' ? 'surface' : 'ghost3d'}
+                      size="icon-sm"
+                      onClick={() => setViewMode('list')}
+                      aria-label="List view"
+                      title="Show projects as a list"
+                      aria-pressed={viewMode === 'list'}
+                    >
+                      <List className="h-3.5 w-3.5" />
+                    </EditorButton>
+                  </div>
+
+                  <Select.Root
+                    items={SORT_ITEMS}
+                    value={sortBy}
+                    onValueChange={(value) => {
+                      if (value) setSortBy(value)
+                    }}
+                  >
+                    <Select.Trigger
+                      aria-label="Sort projects"
+                      disabled={isSearchActive}
+                      title={
+                        isSearchActive ? 'Sorted by relevance while searching' : 'Change project order'
+                      }
+                      className={editorButtonClass({
+                        tone: 'surface',
+                        size: 'sm',
+                        className: 'px-2.5 text-xs text-text-secondary hover:text-text-primary gap-1.5',
+                      })}
+                    >
+                      <ArrowUpDown className="h-3.5 w-3.5 text-text-muted" />
+                      <Select.Value />
+                      <Select.Icon className="text-text-muted">
+                        <ChevronDown className="h-3.5 w-3.5" />
+                      </Select.Icon>
+                    </Select.Trigger>
+
+                    <Select.Portal>
+                      <Select.Positioner sideOffset={8} align="end" className="z-[70]">
+                        <Select.Popup className="min-w-[168px] rounded-2xl bg-bg-elevated/95 backdrop-blur-2xl p-1.5 shadow-[0_24px_64px_-12px_rgba(0,0,0,0.88)] outline-none transition-[opacity,transform] duration-150 data-[starting-style]:opacity-0 data-[starting-style]:-translate-y-1 data-[ending-style]:opacity-0 data-[ending-style]:-translate-y-1">
+                          <Select.List className="flex flex-col gap-0.5">
+                            {SORT_ITEMS.map((item) => (
+                              <Select.Item
+                                key={item.value}
+                                value={item.value}
+                                className="flex items-center justify-between gap-2 px-3 py-2 rounded-xl text-xs text-text-secondary cursor-pointer select-none outline-none transition-colors data-[highlighted]:bg-white/[0.08] data-[highlighted]:text-text-primary data-[selected]:text-text-primary data-[selected]:font-medium"
+                              >
+                                <Select.ItemText>{item.label}</Select.ItemText>
+                                <Select.ItemIndicator>
+                                  <Check className="h-3.5 w-3.5 text-text-primary" />
+                                </Select.ItemIndicator>
+                              </Select.Item>
+                            ))}
+                          </Select.List>
+                        </Select.Popup>
+                      </Select.Positioner>
+                    </Select.Portal>
+                  </Select.Root>
+                </>
+              )}
+
               {collectionView === 'active' ? (
                 <div
                   role="tablist"
@@ -1077,77 +1146,6 @@ export function ProjectDashboard({
                   <span>Back to Projects</span>
                 </EditorButton>
               )}
-
-              <div className="flex items-center gap-1 rounded-xl bg-bg-surface p-1">
-                <EditorButton
-                  tone={viewMode === 'grid' ? 'surface' : 'ghost3d'}
-                  size="icon-sm"
-                  onClick={() => setViewMode('grid')}
-                  aria-label="Grid view"
-                  title="Show projects as cards"
-                  aria-pressed={viewMode === 'grid'}
-                >
-                  <Grid3X3 className="h-3.5 w-3.5" />
-                </EditorButton>
-                <EditorButton
-                  tone={viewMode === 'list' ? 'surface' : 'ghost3d'}
-                  size="icon-sm"
-                  onClick={() => setViewMode('list')}
-                  aria-label="List view"
-                  title="Show projects as a list"
-                  aria-pressed={viewMode === 'list'}
-                >
-                  <List className="h-3.5 w-3.5" />
-                </EditorButton>
-              </div>
-
-              <Select.Root
-                items={SORT_ITEMS}
-                value={sortBy}
-                onValueChange={(value) => {
-                  if (value) setSortBy(value)
-                }}
-              >
-                <Select.Trigger
-                  aria-label="Sort projects"
-                  disabled={isSearchActive}
-                  title={
-                    isSearchActive ? 'Sorted by relevance while searching' : 'Change project order'
-                  }
-                  className={editorButtonClass({
-                    tone: 'surface',
-                    size: 'sm',
-                    className: 'px-2.5 text-xs text-text-secondary hover:text-text-primary gap-1.5',
-                  })}
-                >
-                  <ArrowUpDown className="h-3.5 w-3.5 text-text-muted" />
-                  <Select.Value />
-                  <Select.Icon className="text-text-muted">
-                    <ChevronDown className="h-3.5 w-3.5" />
-                  </Select.Icon>
-                </Select.Trigger>
-
-                <Select.Portal>
-                  <Select.Positioner sideOffset={8} align="end" className="z-[70]">
-                    <Select.Popup className="min-w-[168px] rounded-2xl bg-bg-elevated/95 backdrop-blur-2xl p-1.5 shadow-[0_24px_64px_-12px_rgba(0,0,0,0.88)] outline-none transition-[opacity,transform] duration-150 data-[starting-style]:opacity-0 data-[starting-style]:-translate-y-1 data-[ending-style]:opacity-0 data-[ending-style]:-translate-y-1">
-                      <Select.List className="flex flex-col gap-0.5">
-                        {SORT_ITEMS.map((item) => (
-                          <Select.Item
-                            key={item.value}
-                            value={item.value}
-                            className="flex items-center justify-between gap-2 px-3 py-2 rounded-xl text-xs text-text-secondary cursor-pointer select-none outline-none transition-colors data-[highlighted]:bg-white/[0.08] data-[highlighted]:text-text-primary data-[selected]:text-text-primary data-[selected]:font-medium"
-                          >
-                            <Select.ItemText>{item.label}</Select.ItemText>
-                            <Select.ItemIndicator>
-                              <Check className="h-3.5 w-3.5 text-text-primary" />
-                            </Select.ItemIndicator>
-                          </Select.Item>
-                        ))}
-                      </Select.List>
-                    </Select.Popup>
-                  </Select.Positioner>
-                </Select.Portal>
-              </Select.Root>
             </div>
           </div>
 
