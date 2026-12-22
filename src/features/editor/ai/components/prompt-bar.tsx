@@ -12,9 +12,9 @@ import React, {
   type ReactNode
 } from 'react';
 import { animate, useMotionValue, useMotionValueEvent, useReducedMotion } from 'motion/react';
+import { ChevronDown } from 'lucide-react';
 import { HugeiconsIcon, type IconSvgElement } from '@hugeicons/react';
 import {
-  ArrowDown01Icon,
   Attachment01Icon,
   Calendar03Icon,
   Cancel01Icon,
@@ -813,7 +813,7 @@ const PromptBar: React.FC<PromptBarProps> = ({
             >
               {modelIcon ? <span className="inline-flex shrink-0">{modelIcon}</span> : null}
               <span>{model.name}</span>
-              <HugeiconsIcon icon={ArrowDown01Icon} size={12} strokeWidth={2.4} />
+              <ChevronDown className="h-3 w-3" strokeWidth={2.2} />
             </button>
           ) : null}
           {efforts.length > 0 ? (

@@ -2,8 +2,9 @@
 
 import React, { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { animate, useReducedMotion, type AnimationPlaybackControls } from 'motion/react';
+import { ChevronDown } from 'lucide-react';
 import { HugeiconsIcon } from '@hugeicons/react';
-import { ArrowDown01Icon, SparklesIcon, Tick02Icon } from '@hugeicons/core-free-icons';
+import { SparklesIcon, Tick02Icon } from '@hugeicons/core-free-icons';
 
 export type ThoughtLineGlyph = 'sparkle' | 'dot' | 'none' | ReactNode;
 
@@ -255,7 +256,7 @@ const ThoughtLine: React.FC<ThoughtLineProps> = ({
           data-on={hasTrace ? '' : undefined}
           aria-hidden="true"
         >
-          <HugeiconsIcon icon={ArrowDown01Icon} size="1em" strokeWidth={2.2} />
+          <ChevronDown className="h-[1em] w-[1em]" strokeWidth={2.2} />
         </span>
       ) : null}
       <span className="sr-only" role="status">

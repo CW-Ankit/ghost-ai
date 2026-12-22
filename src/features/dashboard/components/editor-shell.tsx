@@ -2,11 +2,9 @@
 
 import React from 'react'
 import { useAuth } from '@clerk/nextjs'
-import { GhostUserButton } from '@/features/auth'
 import { Bell, Menu } from 'lucide-react'
 import { EditorButton } from '@/components/ui/editor-button'
 import { ProjectSidebar } from './project-sidebar'
-import { ClientOnly } from '@/components/ui/client-only'
 import { useProjectActions } from '@/hooks/use-project-actions'
 import { NotificationsPanel } from './notifications-panel'
 import { api } from '@/convex/_generated/api'
@@ -107,7 +105,7 @@ export function EditorShell({
         {/* Center: Big Search Control */}
         <div className="flex-1 flex justify-center min-w-0 px-1 sm:px-4">{searchSlot}</div>
 
-        {/* Right: Contextual Page Quick Actions + AI Switch + Account */}
+        {/* Right: Contextual Page Quick Actions + Notifications */}
         <div className="flex items-center gap-1.5 sm:gap-3 shrink-0">
           {actionsSlot}
 
@@ -124,12 +122,6 @@ export function EditorShell({
               <span className="absolute right-1 top-1 h-2 w-2 rounded-sm bg-accent-primary ring-2 ring-[var(--bg-shell-deep)]" />
             )}
           </EditorButton>
-
-          <ClientOnly>
-            <div className="flex items-center">
-              <GhostUserButton variant="header" />
-            </div>
-          </ClientOnly>
         </div>
       </header>
 

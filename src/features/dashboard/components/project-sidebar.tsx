@@ -3,7 +3,7 @@
 import React from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { GhostOrgSwitcher } from '@/features/auth'
+import { GhostOrgSwitcher, GhostUserButton } from '@/features/auth'
 import {
   Archive,
   Copy,
@@ -299,7 +299,7 @@ export function ProjectSidebar({
             )}
           >
             <span className="flex items-center gap-2">
-              <Folder className="h-3.5 w-3.5 text-accent-primary-text" />
+              <Folder className="h-3.5 w-3.5 text-text-secondary" />
               <span>All Projects</span>
             </span>
             <span className="text-[11px] font-mono text-text-muted">
@@ -346,16 +346,13 @@ export function ProjectSidebar({
           </button>
         </div>
 
-        {/* Footer CTA */}
+        {/* Footer Account Switcher */}
         <div className="pt-1 shrink-0">
-          <EditorButton
-            tone="surface"
-            size="md"
-            onClick={() => actions.openCreateDialog()}
-            className="w-full"
-          >
-            New Project
-          </EditorButton>
+          <div className="rounded-2xl bg-black/25 p-1.5 shadow-[inset_0_1px_2px_rgba(0,0,0,0.35),0_1px_0_rgba(255,255,255,0.04)]">
+            <ClientOnly>
+              <GhostUserButton variant="sidebar" />
+            </ClientOnly>
+          </div>
         </div>
       </div>
     </div>
@@ -425,7 +422,7 @@ export function ProjectSidebar({
               }}
               className="w-full flex items-center gap-2.5 rounded-xl px-2.5 py-2 text-left text-xs font-medium text-text-secondary hover:bg-white/[0.07] hover:text-text-primary focus-visible:bg-white/[0.09] focus-visible:text-text-primary focus-visible:outline-none transition-colors cursor-pointer"
             >
-              <Share2 className="h-3.5 w-3.5 text-accent-primary-text shrink-0" />
+              <Share2 className="h-3.5 w-3.5 text-text-secondary shrink-0" />
               <span>Share</span>
             </button>
             <button

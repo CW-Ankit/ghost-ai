@@ -19,7 +19,7 @@ import { NODE_COLORS, NodeShape } from '@/lib/canvas/types'
 import { cn } from '@/lib/utils'
 import {
   AlertTriangle,
-  ArrowLeft,
+  ChevronLeft,
   Eye,
   LayoutTemplate,
   Maximize2,
@@ -826,7 +826,7 @@ export function StarterTemplatesModal({
                       onClick={() => setPreviewTemplate(null)}
                       className="px-2.5 shrink-0"
                     >
-                      <ArrowLeft className="h-3.5 w-3.5" />
+                      <ChevronLeft className="h-3.5 w-3.5" />
                       <span>Back</span>
                     </EditorButton>
                     <div className="flex items-center gap-2.5 min-w-0">

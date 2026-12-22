@@ -5,8 +5,7 @@ import Link from 'next/link'
 import { useClerk, useOrganization, useUser } from '@clerk/nextjs'
 import {
   Building2,
-  ChevronDown,
-  ChevronRight,
+  ChevronsUpDown,
   Loader2,
   LogOut,
   type LucideIcon,
@@ -20,8 +19,8 @@ import { useOrganizationModal } from './org-profile-dialog'
 import { GhostWorkspaceSettingsDialog } from './settings-dialog'
 
 interface GhostUserButtonProps {
-  /** `header` renders a tactile button for the app bar; `compact` renders an avatar ring for the canvas dock. */
-  variant?: 'header' | 'compact'
+  /** `sidebar` renders a full-width card matching GhostOrgSwitcher; `header` renders a tactile button; `compact` renders an avatar ring. */
+  variant?: 'header' | 'sidebar' | 'compact'
   className?: string
 }
 
@@ -52,10 +51,6 @@ function MenuActionRow({
         <div className="truncate text-xs font-medium text-text-primary">{label}</div>
         {hint && <div className="truncate text-[11px] text-text-muted">{hint}</div>}
       </div>
-      <ChevronRight
-        aria-hidden="true"
-        className="h-3.5 w-3.5 shrink-0 text-text-faint transition-transform duration-150 group-hover:translate-x-0.5 group-hover:text-text-secondary"
-      />
     </button>
   )
 }
@@ -79,7 +74,11 @@ export function GhostUserButton({ variant = 'header', className }: GhostUserButt
       <div
         className={cn(
           'animate-pulse bg-bg-elevated',
-          variant === 'compact' ? 'h-8 w-8 rounded-full' : 'h-9 w-9 rounded-xl sm:w-28',
+          variant === 'sidebar'
+            ? 'h-10 w-full rounded-xl bg-white/[0.04]'
+            : variant === 'compact'
+              ? 'h-8 w-8 rounded-full'
+              : 'h-9 w-9 rounded-xl sm:w-28',
           className
         )}
       />
@@ -132,8 +131,47 @@ export function GhostUserButton({ variant = 'header', className }: GhostUserButt
   }
 
   return (
-    <div className={cn('relative inline-flex items-center', className)}>
-      {variant === 'compact' ? (
+    <div
+      className={cn(
+        'relative inline-flex items-center',
+        variant === 'sidebar' && 'w-full',
+        className
+      )}
+    >
+      {variant === 'sidebar' ? (
+        <button
+          ref={triggerRef}
+          id={triggerId}
+          type="button"
+          aria-haspopup="menu"
+          aria-expanded={open}
+          aria-controls={menuId}
+          aria-label="Open account and workspace menu"
+          onClick={() => setOpen((prev) => !prev)}
+          className={cn(
+            'w-full flex items-center justify-between gap-2.5 rounded-xl px-2.5 py-2 text-left transition-colors cursor-pointer',
+            'hover:bg-white/[0.06] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-accent-primary-text',
+            open && 'bg-white/[0.07]'
+          )}
+        >
+          <div className="flex items-center gap-2.5 min-w-0">
+            <GhostAvatar
+              imageUrl={user.imageUrl}
+              hasImage={user.hasImage}
+              name={displayName}
+              size="sm"
+              shape="rounded"
+            />
+            <div className="min-w-0">
+              <div className="text-xs font-semibold text-text-primary truncate">{displayName}</div>
+              <div className="text-[11px] text-text-muted truncate">
+                {email || (organization ? organization.name : 'Personal workspace')}
+              </div>
+            </div>
+          </div>
+          <ChevronsUpDown className="h-3.5 w-3.5 text-text-muted shrink-0" />
+        </button>
+      ) : variant === 'compact' ? (
         <button
           ref={triggerRef}
           id={triggerId}
@@ -184,10 +222,10 @@ export function GhostUserButton({ variant = 'header', className }: GhostUserButt
           <span className="hidden max-w-[104px] truncate text-xs font-medium text-text-primary md:inline">
             {shortName}
           </span>
-          <ChevronDown
+          <ChevronsUpDown
             className={cn(
-              'hidden h-3.5 w-3.5 text-text-muted transition-transform duration-150 md:block',
-              open && 'rotate-180 text-accent-primary-text'
+              'hidden h-3.5 w-3.5 shrink-0 transition-colors duration-150 md:block',
+              open ? 'text-text-primary' : 'text-text-muted'
             )}
           />
         </button>
@@ -197,9 +235,10 @@ export function GhostUserButton({ variant = 'header', className }: GhostUserButt
         open={open}
         onOpenChange={setOpen}
         anchorRef={triggerRef}
-        align="end"
-        minWidth={280}
+        align={variant === 'sidebar' ? 'start' : 'end'}
+        minWidth={variant === 'sidebar' ? 240 : 280}
         maxWidth={304}
+        matchAnchorWidth={variant === 'sidebar'}
         enableArrowNavigation
         id={menuId}
         role="menu"
@@ -219,7 +258,7 @@ export function GhostUserButton({ variant = 'header', className }: GhostUserButt
             <div className="min-w-0 flex-1">
               <div className="truncate text-xs font-semibold text-text-primary">{displayName}</div>
               {email && <div className="truncate text-[11px] text-text-muted">{email}</div>}
-              <div className="mt-1 flex items-center gap-1.5 text-[10px] font-medium text-accent-primary-text">
+              <div className="mt-1 flex items-center gap-1.5 text-[10px] font-medium text-text-muted">
                 {organization ? (
                   <Building2 className="h-3 w-3 shrink-0" />
                 ) : (

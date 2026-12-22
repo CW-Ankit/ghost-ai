@@ -22,6 +22,10 @@ Update this file whenever the current phase, active feature, or implementation s
 
 ## Completed
 
+- [x] Sidebar Account Switcher & Unified Chevron System:
+  - Moved `GhostUserButton` from the `EditorShell` top header to the bottom of `ProjectSidebar` (replacing the duplicate `New Project` button) as a full-width card matching `GhostOrgSwitcher` (`variant="sidebar"`, upward `AnchoredPopup`, `matchAnchorWidth`).
+  - Standardized disclosure and navigation icons across the app onto Lucide: `ChevronsUpDown` on both `GhostOrgSwitcher` and `GhostUserButton`, removed `ChevronRight` from Account menu rows, switched `templates-modal.tsx` `ArrowLeft` → `ChevronLeft`, dropped `ArrowRight` from AI starter prompt rows, and replaced Hugeicons `ArrowDown01Icon` with Lucide `ChevronDown` in `prompt-bar.tsx` and `thought-line.tsx`.
+
 - [x] Dashboard Empty-State Header Polish (`project-dashboard.tsx`):
   - Removed the redundant `"0 owned blueprints"` subtitle on the active workspace view (counts remain visible on the `Mine`/`Shared` tabs, and on Archive/Trash views where tabs are hidden).
   - Moved the Grid/List view toggle and Sort dropdown to the left of the `Mine`/`Shared` tablist and hid them when the current list is empty so the tabs stay anchored in place with no layout shift.

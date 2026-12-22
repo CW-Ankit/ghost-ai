@@ -6,7 +6,6 @@ import {
   X,
   FileText,
   Download,
-  ArrowRight,
   Clock,
   Trash2,
   Eye,
@@ -406,7 +405,6 @@ export function AISidebar({ isOpen, onClose, projectId, isReadOnly = false }: AI
                                   {item.label}
                                 </span>
                               </div>
-                              <ArrowRight className="h-3 w-3 text-text-faint group-hover:text-text-primary group-hover:translate-x-0.5 transition-all" />
                             </button>
                           )
                         })}
