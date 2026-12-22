@@ -20,7 +20,7 @@ vi.mock('convex/browser', () => ({
 }))
 
 vi.mock('@/lib/server/liveblocks', () => ({
-  getCursorColor: () => '#00c8d4',
+  getCursorColor: () => '#5ba8dc',
   getLiveblocksClient: () => ({
     prepareSession: mockPrepareSession,
   }),

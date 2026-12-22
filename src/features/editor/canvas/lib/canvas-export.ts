@@ -23,7 +23,7 @@ function resolveBackgroundHex(background: 'dark' | 'transparent'): string | unde
       }
     }
   }
-  return '#080809'
+  return '#000814'
 }
 
 function nextAnimationFrame(): Promise<void> {
@@ -109,7 +109,7 @@ async function applyPngWatermark(dataUrl: string): Promise<string> {
       const label = 'Ghost AI'
       const fontSize = Math.max(12, Math.round(img.width * 0.012))
       ctx.font = `600 ${fontSize}px sans-serif`
-      ctx.fillStyle = 'rgba(240, 240, 244, 0.42)'
+      ctx.fillStyle = 'rgba(229, 229, 229, 0.42)'
       ctx.textAlign = 'right'
       ctx.textBaseline = 'bottom'
       ctx.fillText(label, img.width - 20, img.height - 16)
@@ -201,7 +201,7 @@ export async function exportCanvasToSvg(
         const decoded = decodeURIComponent(svgDataUrl.slice(commaIdx + 1))
         const stamped = decoded.replace(
           /<\/svg>\s*$/i,
-          `<text x="${target.width - 20}" y="${target.height - 16}" text-anchor="end" fill="rgba(240,240,244,0.42)" font-family="sans-serif" font-size="13" font-weight="600">Ghost AI</text></svg>`
+          `<text x="${target.width - 20}" y="${target.height - 16}" text-anchor="end" fill="rgba(229,229,229,0.42)" font-family="sans-serif" font-size="13" font-weight="600">Ghost AI</text></svg>`
         )
         svgDataUrl = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(stamped)}`
       }

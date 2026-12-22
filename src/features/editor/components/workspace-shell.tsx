@@ -62,7 +62,7 @@ function SaveStatusIndicator({ isReadOnly }: { isReadOnly?: boolean }) {
         className="gap-1.5 h-8 px-2.5 rounded-lg bg-bg-subtle/60 text-text-muted text-xs font-medium inline-flex items-center select-none"
         title="Project is view-only. Changes cannot be saved."
       >
-        <Eye className="h-3.5 w-3.5 text-accent-primary" />
+        <Eye className="h-3.5 w-3.5 text-accent-primary-text" />
         <span className="hidden sm:inline">View Only</span>
       </div>
     )
@@ -343,7 +343,7 @@ function WorkspaceShellInner({ children }: WorkspaceShellProps) {
     return (
       <div className="h-screen w-full flex items-center justify-center bg-base text-text-muted">
         <div className="flex flex-col items-center gap-3">
-          <Loader2 className="h-8 w-8 text-accent-primary animate-spin" />
+          <Loader2 className="h-8 w-8 text-accent-primary-text animate-spin" />
           <p className="text-sm font-medium text-text-secondary">
             Loading project...
           </p>
@@ -368,7 +368,7 @@ function WorkspaceShellInner({ children }: WorkspaceShellProps) {
             })}
             title="Back to Projects"
           >
-            <ChevronLeft className="h-3.5 w-3.5 text-text-muted group-hover:text-accent-primary transition-colors" />
+            <ChevronLeft className="h-3.5 w-3.5 text-text-muted group-hover:text-accent-primary-text transition-colors" />
             <span>Projects</span>
           </Link>
 
@@ -390,7 +390,7 @@ function WorkspaceShellInner({ children }: WorkspaceShellProps) {
                 }
               }}
               aria-label="Canvas title"
-              className="text-sm font-semibold font-heading text-text-primary bg-white/[0.06] border border-accent-primary/50 rounded-lg px-2 py-0.5 outline-none min-w-[120px] max-w-[220px] md:max-w-xs"
+              className="text-sm font-semibold font-heading text-text-primary bg-white/[0.06] border border-accent-primary-text/50 rounded-lg px-2 py-0.5 outline-none min-w-[120px] max-w-[220px] md:max-w-xs"
             />
           ) : (
             <h1
@@ -398,7 +398,7 @@ function WorkspaceShellInner({ children }: WorkspaceShellProps) {
               title={canRenameTitle ? 'Double-click to rename' : project?.name}
               className={cn(
                 'text-sm font-semibold font-heading text-text-primary truncate min-w-0 max-w-[140px] sm:max-w-[220px] md:max-w-xs',
-                canRenameTitle && 'cursor-text hover:text-accent-primary transition-colors'
+                canRenameTitle && 'cursor-text hover:text-accent-primary-text transition-colors'
               )}
             >
               {project?.name || 'Loading...'}
@@ -406,7 +406,7 @@ function WorkspaceShellInner({ children }: WorkspaceShellProps) {
           )}
 
           {isReadOnly && (
-            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-[11px] font-medium bg-white/[0.06] text-accent-primary shrink-0">
+            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-[11px] font-medium bg-white/[0.06] text-accent-primary-text shrink-0">
               <Eye className="h-3 w-3" />
               <span className="hidden md:inline">View Only</span>
             </span>
@@ -444,7 +444,7 @@ function WorkspaceShellInner({ children }: WorkspaceShellProps) {
               tone="surface"
               size="icon-md"
               onClick={() => setTemplatesModalOpen(true)}
-              className="hidden lg:inline-flex hover:text-accent-primary"
+              className="hidden lg:inline-flex hover:text-accent-primary-text"
               aria-label="Browse templates"
               title="Browse templates"
             >
@@ -485,7 +485,7 @@ function WorkspaceShellInner({ children }: WorkspaceShellProps) {
             title={aiSidebarOpen ? 'Close AI tools' : 'Open AI design and spec tools'}
             className="hidden lg:inline-flex"
           >
-            <Bot className="h-4 w-4 text-accent-ai-text" />
+            <Bot className="h-4 w-4 text-accent-primary-text" />
           </EditorButton>
         </div>
       }

@@ -44,7 +44,7 @@ export const NODE_COLOR_KEYS = [
 export type NodeColorKey = (typeof NODE_COLOR_KEYS)[number]
 
 export const NODE_COLORS: Record<string, NodeColor> = {
-  default: { fill: '#171b22', stroke: '#4b5565', text: '#f0f2f6' },
+  default: { fill: '#0c1a30', stroke: '#2c4260', text: '#e5e5e5' },
   blue: { fill: '#10233D', stroke: '#52A8FF', text: '#8ec8ff' },
   purple: { fill: '#261735', stroke: '#BF7AF0', text: '#d8aff8' },
   orange: { fill: '#2f1c07', stroke: '#FF990A', text: '#ffba52' },
@@ -59,12 +59,12 @@ export const SETTINGS_ACCENT_COLORS: ReadonlyArray<{
   value: string
   colorKey: NodeColorKey
 }> = [
+  { name: 'Primary', value: '#5ba8dc', colorKey: 'blue' },
   { name: 'Cyan', value: '#7ecbd4', colorKey: 'teal' },
   { name: 'Purple', value: '#a855f7', colorKey: 'purple' },
   { name: 'Emerald', value: '#10b981', colorKey: 'green' },
   { name: 'Amber', value: '#f59e0b', colorKey: 'orange' },
   { name: 'Rose', value: '#f43f5e', colorKey: 'red' },
-  { name: 'Sky', value: '#38bdf8', colorKey: 'blue' },
 ]
 
 export function resolveSettingsColorKey(hex: string): NodeColorKey | undefined {

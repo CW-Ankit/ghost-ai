@@ -207,7 +207,7 @@ function GhostConnectionLine({
     targetPosition: toPosition,
   })
   const snapped = connectionStatus === 'valid' || Boolean(toHandle)
-  const stroke = snapped ? 'var(--accent-primary)' : '#7ecbd4'
+  const stroke = snapped ? 'var(--accent-primary-text)' : 'color-mix(in srgb, var(--accent-primary-text) 78%, transparent)'
 
   return (
     <g pointerEvents="none">
@@ -235,7 +235,7 @@ function GhostConnectionLine({
         cx={toX}
         cy={toY}
         r={snapped ? 5.5 : 3.5}
-        fill="#0d1117"
+        fill="var(--bg-surface)"
         stroke={stroke}
         strokeWidth={2}
       />
@@ -1360,14 +1360,14 @@ function CanvasInner({ projectId }: { projectId: string }) {
           <MiniMap
             pannable
             zoomable
-            className="!bg-[#0d1117]/95 border border-white/[0.09] rounded-xl overflow-hidden shadow-2xl !bottom-12 !right-4"
-            style={{ backgroundColor: '#0d1117' }}
-            bgColor="#0d1117"
-            maskColor="rgba(5, 8, 12, 0.78)"
-            maskStrokeColor="rgba(0, 200, 212, 0.4)"
+            className="!bg-bg-surface/95 border border-white/[0.09] rounded-xl overflow-hidden shadow-2xl !bottom-12 !right-4"
+            style={{ backgroundColor: 'var(--bg-surface)' }}
+            bgColor="#071224"
+            maskColor="rgba(0, 8, 20, 0.78)"
+            maskStrokeColor="rgba(91, 168, 220, 0.45)"
             maskStrokeWidth={1}
             nodeColor={(n) =>
-              n.data?.shape === 'frame' ? 'rgba(0, 200, 212, 0.14)' : 'var(--accent-primary)'
+              n.data?.shape === 'frame' ? 'rgba(1, 73, 124, 0.25)' : 'var(--accent-primary-text)'
             }
             nodeStrokeColor="rgba(255, 255, 255, 0.16)"
           />
@@ -1451,7 +1451,7 @@ function CanvasInner({ projectId }: { projectId: string }) {
               y1={snapGuides.vertical.y1 * zoom + viewportY}
               x2={snapGuides.vertical.x * zoom + viewportX}
               y2={snapGuides.vertical.y2 * zoom + viewportY}
-              stroke="#00c8d4"
+              stroke="var(--accent-primary-text)"
               strokeWidth={1}
               strokeDasharray="4 3"
               opacity={0.85}
@@ -1463,7 +1463,7 @@ function CanvasInner({ projectId }: { projectId: string }) {
               y1={snapGuides.horizontal.y * zoom + viewportY}
               x2={snapGuides.horizontal.x2 * zoom + viewportX}
               y2={snapGuides.horizontal.y * zoom + viewportY}
-              stroke="#00c8d4"
+              stroke="var(--accent-primary-text)"
               strokeWidth={1}
               strokeDasharray="4 3"
               opacity={0.85}
@@ -1481,8 +1481,8 @@ function CanvasInner({ projectId }: { projectId: string }) {
                   width={dim.width * zoom + 8}
                   height={dim.height * zoom + 8}
                   rx={8}
-                  fill="rgba(0, 200, 212, 0.05)"
-                  stroke="#00c8d4"
+                  fill="rgba(1, 73, 124, 0.14)"
+                  stroke="var(--accent-primary-text)"
                   strokeWidth={2}
                   strokeDasharray="6 4"
                 />
@@ -1553,7 +1553,7 @@ function CanvasInner({ projectId }: { projectId: string }) {
             sourcePosition: startFlow.position,
             targetPosition: endFlow.position,
           })
-          const stroke = targetNode ? 'var(--accent-primary)' : '#7ecbd4'
+          const stroke = targetNode ? 'var(--accent-primary-text)' : 'color-mix(in srgb, var(--accent-primary-text) 78%, transparent)'
 
           return (
             <svg className="pointer-events-none absolute inset-0 w-full h-full z-40 overflow-hidden">
@@ -1577,12 +1577,12 @@ function CanvasInner({ projectId }: { projectId: string }) {
                 strokeDasharray={targetNode ? undefined : '5 4'}
                 markerEnd="url(#ghost-arrow-preview)"
               />
-              <circle cx={sx} cy={sy} r={4.5} fill="#0d1117" stroke={stroke} strokeWidth={2} />
+              <circle cx={sx} cy={sy} r={4.5} fill="var(--bg-surface)" stroke={stroke} strokeWidth={2} />
               <circle
                 cx={tx}
                 cy={ty}
                 r={targetNode ? 5.5 : 3.5}
-                fill="#0d1117"
+                fill="var(--bg-surface)"
                 stroke={stroke}
                 strokeWidth={2}
               />
@@ -1599,7 +1599,7 @@ function CanvasInner({ projectId }: { projectId: string }) {
           const isRound = activeTool === 'circle' || activeTool === 'pill'
           return (
             <div
-              className={`fixed pointer-events-none z-50 border-2 border-accent-primary/80 bg-accent-primary/10 ${
+              className={`fixed pointer-events-none z-50 border-2 border-accent-primary-text/80 bg-accent-primary/20 ${
                 activeTool === 'frame' ? 'border-dashed rounded-none' : isRound ? 'rounded-full' : 'rounded-lg'
               }`}
               style={{ left, top, width: w, height: h }}

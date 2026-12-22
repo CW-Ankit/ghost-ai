@@ -75,7 +75,7 @@ export function printSpecDocument({ title, htmlContent, createdAt }: PrintSpecOp
       margin: 0;
     }
     .header-meta {
-      border-bottom: 2px solid #00c8d4;
+      border-bottom: 2px solid #01497c;
       padding-bottom: 12px;
       margin-bottom: 24px;
     }
@@ -85,7 +85,7 @@ export function printSpecDocument({ title, htmlContent, createdAt }: PrintSpecOp
       font-weight: 700;
       letter-spacing: 0.08em;
       text-transform: uppercase;
-      color: #008791;
+      color: #01497c;
       margin-bottom: 6px;
     }
     h1 {
@@ -176,7 +176,7 @@ export function printSpecDocument({ title, htmlContent, createdAt }: PrintSpecOp
       padding: 0;
     }
     blockquote {
-      border-left: 3px solid #00c8d4;
+      border-left: 3px solid #01497c;
       padding-left: 12px;
       margin: 12px 0;
       color: #475569;

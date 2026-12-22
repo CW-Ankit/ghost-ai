@@ -84,7 +84,7 @@ const MARKDOWN_COMPONENTS: Components = {
     </h2>
   ),
   h3: ({ children }) => (
-    <h3 className="font-heading text-sm font-semibold text-accent-primary mt-4 mb-2">
+    <h3 className="font-heading text-sm font-semibold text-accent-primary-text mt-4 mb-2">
       {children}
     </h3>
   ),
@@ -108,7 +108,7 @@ const MARKDOWN_COMPONENTS: Components = {
   ),
   li: ({ children }) => <li className="leading-relaxed pl-0.5">{children}</li>,
   blockquote: ({ children }) => (
-    <blockquote className="my-3 rounded-xl border border-accent-primary/25 bg-accent-primary/5 px-4 py-2.5 text-[13px] text-text-secondary [&>p]:my-1">
+    <blockquote className="my-3 rounded-xl border border-accent-primary-text/30 bg-accent-primary/15 px-4 py-2.5 text-[13px] text-text-secondary [&>p]:my-1">
       {children}
     </blockquote>
   ),
@@ -121,7 +121,7 @@ const MARKDOWN_COMPONENTS: Components = {
       href={href}
       target="_blank"
       rel="noopener noreferrer"
-      className="text-accent-primary underline underline-offset-2 hover:opacity-85"
+      className="text-accent-primary-text underline underline-offset-2 hover:opacity-85"
     >
       {children}
     </a>
@@ -171,7 +171,7 @@ const MARKDOWN_COMPONENTS: Components = {
     }
     return (
       <code
-        className="rounded-md bg-bg-subtle px-1.5 py-0.5 font-mono text-[11.5px] text-accent-primary"
+        className="rounded-md bg-bg-subtle px-1.5 py-0.5 font-mono text-[11.5px] text-accent-primary-text"
         {...props}
       >
         {children}
@@ -347,7 +347,7 @@ export function SpecPreviewDialog({
                   onChange={(e) => setDraftTitle(e.target.value)}
                   aria-label="Specification title"
                   placeholder="Specification title"
-                  className="w-full rounded-xl bg-bg-base/80 border border-border-default px-3 py-1.5 text-sm font-semibold font-heading text-text-primary outline-none focus:border-accent-primary"
+                  className="w-full rounded-xl bg-bg-base/80 border border-border-default px-3 py-1.5 text-sm font-semibold font-heading text-text-primary outline-none focus:border-accent-primary-text"
                 />
               ) : (
                 <>
@@ -479,7 +479,7 @@ export function SpecPreviewDialog({
 
         {isLoadingPreview ? (
           <div className="flex-1 flex flex-col items-center justify-center gap-2 text-text-muted">
-            <Loader2 className="h-6 w-6 animate-spin text-accent-primary" />
+            <Loader2 className="h-6 w-6 animate-spin text-accent-primary-text" />
             <p className="text-xs">Loading specification...</p>
           </div>
         ) : mode === 'preview' ? (

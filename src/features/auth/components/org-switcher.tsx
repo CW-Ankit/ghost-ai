@@ -132,7 +132,7 @@ export function GhostOrgSwitcher({ className }: { className?: string }) {
         onClick={() => setOpen((prev) => !prev)}
         className={cn(
           'w-full flex items-center justify-between gap-2.5 rounded-xl px-2.5 py-2 text-left transition-colors cursor-pointer',
-          'hover:bg-white/[0.06] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-accent-primary',
+          'hover:bg-white/[0.06] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-accent-primary-text',
           open && 'bg-white/[0.07]'
         )}
       >
@@ -207,9 +207,9 @@ export function GhostOrgSwitcher({ className }: { className?: string }) {
               </div>
             </div>
             {switchingId === '__personal__' ? (
-              <Loader2 className="h-3.5 w-3.5 animate-spin text-[#7ecbd4] shrink-0" />
+              <Loader2 className="h-3.5 w-3.5 animate-spin text-accent-primary-text shrink-0" />
             ) : (
-              !organization && <Check className="h-3.5 w-3.5 text-[#7ecbd4] shrink-0" />
+              !organization && <Check className="h-3.5 w-3.5 text-accent-primary-text shrink-0" />
             )}
           </button>
 
@@ -254,9 +254,9 @@ export function GhostOrgSwitcher({ className }: { className?: string }) {
                       </div>
                     </div>
                     {switchingId === org.id ? (
-                      <Loader2 className="h-3.5 w-3.5 animate-spin text-[#7ecbd4] shrink-0" />
+                      <Loader2 className="h-3.5 w-3.5 animate-spin text-accent-primary-text shrink-0" />
                     ) : (
-                      isCurrent && <Check className="h-3.5 w-3.5 text-[#7ecbd4] shrink-0" />
+                      isCurrent && <Check className="h-3.5 w-3.5 text-accent-primary-text shrink-0" />
                     )}
                   </button>
                 )
@@ -265,7 +265,7 @@ export function GhostOrgSwitcher({ className }: { className?: string }) {
                 <button
                   type="button"
                   onClick={() => userMemberships.fetchNext?.()}
-                  className="w-full py-1.5 text-center text-[11px] font-medium text-[#7ecbd4] hover:underline cursor-pointer"
+                  className="w-full py-1.5 text-center text-[11px] font-medium text-accent-primary-text hover:underline cursor-pointer"
                 >
                   Load more workspaces
                 </button>

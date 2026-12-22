@@ -91,7 +91,7 @@ export function GhostScrollArea({
         onWheel={handleWheel}
         style={maskImage ? { maskImage, WebkitMaskImage: maskImage } : undefined}
         className={cn(
-          'size-full rounded-[inherit] outline-none focus-visible:ring-2 focus-visible:ring-accent-primary/40',
+          'size-full rounded-[inherit] outline-none focus-visible:ring-2 focus-visible:ring-accent-primary-text/45',
           hideScrollbar && 'no-scrollbar',
           viewportClassName
         )}
@@ -104,7 +104,7 @@ export function GhostScrollArea({
           orientation="vertical"
           className="flex w-2.5 touch-none select-none p-[2px] transition-opacity duration-200 data-[hovering]:opacity-100 data-[scrolling]:opacity-100"
         >
-          <ScrollAreaPrimitive.Thumb className="relative flex-1 rounded-lg bg-white/[0.14] hover:bg-[#7ecbd4]/45 active:bg-[#7ecbd4]/60 transition-colors duration-150 shadow-[inset_0_1px_0_rgba(255,255,255,0.16)]" />
+          <ScrollAreaPrimitive.Thumb className="relative flex-1 rounded-lg bg-white/[0.14] hover:bg-accent-primary-text/45 active:bg-accent-primary-text/60 transition-colors duration-150 shadow-[inset_0_1px_0_rgba(255,255,255,0.16)]" />
         </ScrollAreaPrimitive.Scrollbar>
       )}
 
@@ -113,7 +113,7 @@ export function GhostScrollArea({
           orientation="horizontal"
           className="flex h-2 touch-none select-none flex-col p-[2px] transition-opacity duration-200 data-[hovering]:opacity-100 data-[scrolling]:opacity-100"
         >
-          <ScrollAreaPrimitive.Thumb className="relative flex-1 rounded-lg bg-white/[0.14] hover:bg-[#7ecbd4]/45 active:bg-[#7ecbd4]/60 transition-colors duration-150 shadow-[inset_0_1px_0_rgba(255,255,255,0.16)]" />
+          <ScrollAreaPrimitive.Thumb className="relative flex-1 rounded-lg bg-white/[0.14] hover:bg-accent-primary-text/45 active:bg-accent-primary-text/60 transition-colors duration-150 shadow-[inset_0_1px_0_rgba(255,255,255,0.16)]" />
         </ScrollAreaPrimitive.Scrollbar>
       )}
 

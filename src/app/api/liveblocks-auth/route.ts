@@ -46,7 +46,7 @@ export async function POST(req: Request) {
     let displayName = isReadOnly ? 'Guest Viewer' : 'Collaborator'
     let avatar = ''
     const effectiveUserId = userId || `guest-${Math.random().toString(36).slice(2, 9)}`
-    const cursorColor = userId ? getCursorColor(userId) : '#00c8d4'
+    const cursorColor = userId ? getCursorColor(userId) : '#5ba8dc'
 
     if (userId) {
       const claimName = claims.displayName

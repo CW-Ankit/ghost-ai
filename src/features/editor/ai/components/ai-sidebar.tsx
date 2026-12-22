@@ -188,7 +188,7 @@ function UsageRing({
             <Link
               href="/#pricing"
               onClick={() => setOpen(false)}
-              className="rounded-lg bg-accent-primary-dim px-2 py-1 text-[10px] font-medium text-accent-primary transition-colors hover:bg-accent-primary/20"
+              className="rounded-lg bg-accent-primary-dim px-2 py-1 text-[10px] font-medium text-accent-primary-text transition-colors hover:bg-accent-primary/35"
             >
               Upgrade
             </Link>
@@ -347,13 +347,13 @@ export function AISidebar({ isOpen, onClose, projectId, isReadOnly = false }: AI
             >
               {isReadOnly && (
                 <div className="flex items-center gap-2 p-2.5 mx-1 mb-2 rounded-xl bg-accent-primary-dim/60 text-xs text-text-secondary select-none">
-                  <Eye className="h-4 w-4 text-accent-primary shrink-0" />
+                  <Eye className="h-4 w-4 text-accent-primary-text shrink-0" />
                   <span>View only. AI edits are disabled.</span>
                 </div>
               )}
 
               {isSomeoneElseThinking && (
-                <div className="flex items-center gap-2 px-2.5 py-1.5 mx-1 mb-2 rounded-xl bg-accent-ai/10 text-xs text-accent-ai-text select-none">
+                <div className="flex items-center gap-2 px-2.5 py-1.5 mx-1 mb-2 rounded-xl bg-accent-primary/20 text-xs text-accent-primary-text select-none">
                   <GhostThinking width={36} theme="dark" className="shrink-0" />
                   <span>{collaboratorThinkingName} is generating...</span>
                 </div>
@@ -399,14 +399,14 @@ export function AISidebar({ isOpen, onClose, projectId, isReadOnly = false }: AI
                               )}
                             >
                               <div className="flex items-center gap-2.5">
-                                <div className="p-1.5 rounded-lg bg-bg-surface group-hover:text-accent-ai-text text-text-muted transition-colors">
+                                <div className="p-1.5 rounded-lg bg-bg-surface group-hover:text-accent-primary-text text-text-muted transition-colors">
                                   <Icon className="h-3.5 w-3.5" />
                                 </div>
                                 <span className="font-medium text-text-secondary group-hover:text-text-primary transition-colors">
                                   {item.label}
                                 </span>
                               </div>
-                              <ArrowRight className="h-3 w-3 text-text-faint group-hover:text-accent-ai-text group-hover:translate-x-0.5 transition-all" />
+                              <ArrowRight className="h-3 w-3 text-text-faint group-hover:text-accent-primary-text group-hover:translate-x-0.5 transition-all" />
                             </button>
                           )
                         })}
@@ -435,7 +435,7 @@ export function AISidebar({ isOpen, onClose, projectId, isReadOnly = false }: AI
                                       key={file}
                                       className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-bg-surface/70 text-[10px] text-text-secondary"
                                     >
-                                      <FileText className="h-2.5 w-2.5 text-accent-primary" />
+                                      <FileText className="h-2.5 w-2.5 text-accent-primary-text" />
                                       {file}
                                     </span>
                                   ))}
@@ -466,7 +466,7 @@ export function AISidebar({ isOpen, onClose, projectId, isReadOnly = false }: AI
                                 collapsible
                                 collapseOnSettle
                                 glyph="sparkle"
-                                glyphColor="var(--accent-ai-text)"
+                                glyphColor="var(--accent-primary-text)"
                                 color="var(--text-secondary)"
                                 fontSize={12}
                               />
@@ -475,7 +475,7 @@ export function AISidebar({ isOpen, onClose, projectId, isReadOnly = false }: AI
                             {msg.isError ? (
                               <p className="text-xs leading-relaxed">{msg.content}</p>
                             ) : (
-                              <div className="text-xs text-text-primary leading-relaxed space-y-2 break-words [&>h1]:text-sm [&>h1]:font-semibold [&>h1]:text-text-primary [&>h1]:pt-1 [&>h2]:text-[13px] [&>h2]:font-semibold [&>h2]:text-text-primary [&>h2]:pt-1 [&>h3]:text-xs [&>h3]:font-semibold [&>h3]:text-accent-primary [&>h3]:pt-1 [&>p]:leading-relaxed [&>ul]:list-disc [&>ul]:pl-4 [&>ul]:space-y-1 [&>ol]:list-decimal [&>ol]:pl-4 [&>ol]:space-y-1 [&>hr]:border-border-subtle [&>hr]:my-2 [&>blockquote]:border-l-2 [&>blockquote]:border-accent-primary/50 [&>blockquote]:pl-2.5 [&>blockquote]:text-text-muted [&>pre]:overflow-x-auto [&>pre]:rounded-lg [&>pre]:bg-bg-base/80 [&>pre]:border [&>pre]:border-border-subtle [&>pre]:p-2.5 [&>pre]:font-mono [&>pre]:text-[11px] [&_code]:rounded [&_code]:bg-bg-subtle/80 [&_code]:px-1 [&_code]:py-0.5 [&_code]:font-mono [&_code]:text-[11px] [&_code]:text-accent-primary [&_strong]:font-semibold [&_strong]:text-text-primary">
+                              <div className="text-xs text-text-primary leading-relaxed space-y-2 break-words [&>h1]:text-sm [&>h1]:font-semibold [&>h1]:text-text-primary [&>h1]:pt-1 [&>h2]:text-[13px] [&>h2]:font-semibold [&>h2]:text-text-primary [&>h2]:pt-1 [&>h3]:text-xs [&>h3]:font-semibold [&>h3]:text-accent-primary-text [&>h3]:pt-1 [&>p]:leading-relaxed [&>ul]:list-disc [&>ul]:pl-4 [&>ul]:space-y-1 [&>ol]:list-decimal [&>ol]:pl-4 [&>ol]:space-y-1 [&>hr]:border-border-subtle [&>hr]:my-2 [&>blockquote]:border-l-2 [&>blockquote]:border-accent-primary-text/50 [&>blockquote]:pl-2.5 [&>blockquote]:text-text-muted [&>pre]:overflow-x-auto [&>pre]:rounded-lg [&>pre]:bg-bg-base/80 [&>pre]:border [&>pre]:border-border-subtle [&>pre]:p-2.5 [&>pre]:font-mono [&>pre]:text-[11px] [&_code]:rounded [&_code]:bg-bg-subtle/80 [&_code]:px-1 [&_code]:py-0.5 [&_code]:font-mono [&_code]:text-[11px] [&_code]:text-accent-primary-text [&_strong]:font-semibold [&_strong]:text-text-primary">
                                 <ReactMarkdown remarkPlugins={[remarkGfm]}>
                                   {msg.content}
                                 </ReactMarkdown>
@@ -514,7 +514,7 @@ export function AISidebar({ isOpen, onClose, projectId, isReadOnly = false }: AI
                                 )}
                                 {msg.diffStats &&
                                   (msg.diffStats.added > 0 || msg.diffStats.modified > 0) && (
-                                    <span className="px-1.5 py-0.5 rounded-md bg-accent-ai/15 text-accent-ai-text">
+                                    <span className="px-1.5 py-0.5 rounded-md bg-accent-primary-dim text-accent-primary-text">
                                       +{msg.diffStats.added} · ~{msg.diffStats.modified}
                                     </span>
                                   )}
@@ -536,7 +536,7 @@ export function AISidebar({ isOpen, onClose, projectId, isReadOnly = false }: AI
                           steps={liveSteps}
                           label="Architecting with Ghost AI…"
                           glyph="sparkle"
-                          glyphColor="var(--accent-ai-text)"
+                          glyphColor="var(--accent-primary-text)"
                           color="var(--text-primary)"
                           fontSize={13}
                           collapsible={false}
@@ -546,7 +546,7 @@ export function AISidebar({ isOpen, onClose, projectId, isReadOnly = false }: AI
                           label="Executing canvas tools"
                           size={15}
                           fontSize={12}
-                          color="var(--accent-ai-text)"
+                          color="var(--accent-primary-text)"
                         />
                       </div>
                     )}
@@ -571,7 +571,7 @@ export function AISidebar({ isOpen, onClose, projectId, isReadOnly = false }: AI
                     </span>
                     <Link
                       href="/#pricing"
-                      className="shrink-0 font-medium text-accent-primary hover:underline"
+                      className="shrink-0 font-medium text-accent-primary-text hover:underline"
                     >
                       Upgrade
                     </Link>
@@ -603,7 +603,7 @@ export function AISidebar({ isOpen, onClose, projectId, isReadOnly = false }: AI
                     background="var(--bg-elevated)"
                     color="var(--text-primary)"
                     menuBackground="var(--bg-subtle)"
-                    sparkColor="var(--accent-ai-text)"
+                    sparkColor="var(--accent-primary-text)"
                     sparkBoost={1}
                     width={396}
                     radius={16}
@@ -620,7 +620,7 @@ export function AISidebar({ isOpen, onClose, projectId, isReadOnly = false }: AI
             >
               {isReadOnly && (
                 <div className="flex items-center gap-2 p-2.5 mx-1 mb-2 rounded-xl bg-accent-primary-dim/60 text-xs text-text-secondary select-none">
-                  <Eye className="h-4 w-4 text-accent-primary shrink-0" />
+                  <Eye className="h-4 w-4 text-accent-primary-text shrink-0" />
                   <span>View only. Spec generation and editing are disabled.</span>
                 </div>
               )}
@@ -642,7 +642,7 @@ export function AISidebar({ isOpen, onClose, projectId, isReadOnly = false }: AI
 
                   {isGeneratingSpec && (
                     <div className="rounded-2xl bg-bg-elevated px-3.5 py-3 flex items-center gap-3">
-                      <Loader2 className="h-4 w-4 animate-spin text-accent-primary shrink-0" />
+                      <Loader2 className="h-4 w-4 animate-spin text-accent-primary-text shrink-0" />
                       <div className="min-w-0">
                         <p className="text-xs font-medium text-text-primary">
                           Generating specification…
@@ -655,7 +655,7 @@ export function AISidebar({ isOpen, onClose, projectId, isReadOnly = false }: AI
                   )}
 
                   {isSomeoneElseThinking && !isGeneratingSpec && (
-                    <div className="rounded-2xl bg-accent-ai/10 px-3 py-2 flex items-center gap-2 text-xs text-accent-ai-text select-none">
+                    <div className="rounded-2xl bg-accent-primary/20 px-3 py-2 flex items-center gap-2 text-xs text-accent-primary-text select-none">
                       <GhostThinking width={32} theme="dark" className="shrink-0" />
                       <span>{collaboratorThinkingName} is generating...</span>
                     </div>
@@ -707,11 +707,11 @@ export function AISidebar({ isOpen, onClose, projectId, isReadOnly = false }: AI
                             className="flex items-center gap-2.5 min-w-0 flex-1 text-left cursor-pointer group outline-none"
                             title={spec.title}
                           >
-                            <div className="p-2 rounded-xl bg-bg-subtle text-accent-primary flex-shrink-0">
+                            <div className="p-2 rounded-xl bg-bg-subtle text-accent-primary-text flex-shrink-0">
                               <FileText className="h-4 w-4" />
                             </div>
                             <div className="min-w-0 flex-1">
-                              <h5 className="text-xs font-semibold text-text-primary leading-snug truncate group-hover:text-accent-primary transition-colors">
+                              <h5 className="text-xs font-semibold text-text-primary leading-snug truncate group-hover:text-accent-primary-text transition-colors">
                                 {spec.title}
                               </h5>
                               <span className="text-[10px] text-text-muted flex items-center gap-1 mt-0.5">
@@ -785,7 +785,7 @@ export function AISidebar({ isOpen, onClose, projectId, isReadOnly = false }: AI
                     </span>
                     <Link
                       href="/#pricing"
-                      className="shrink-0 font-medium text-accent-primary hover:underline"
+                      className="shrink-0 font-medium text-accent-primary-text hover:underline"
                     >
                       Upgrade
                     </Link>

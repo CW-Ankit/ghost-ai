@@ -58,7 +58,7 @@ export const DEFAULT_APP_SETTINGS: AppSettings = {
   canvasTheme: 'obsidian',
   defaultConnectorStyle: 'bezier',
   defaultArrowhead: 'arrow',
-  defaultShapeColor: '#7ecbd4',
+  defaultShapeColor: '#5ba8dc',
   autoPanOnSelect: false,
 
   // AI Architect Preferences

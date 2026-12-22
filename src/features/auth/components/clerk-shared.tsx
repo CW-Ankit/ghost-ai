@@ -140,7 +140,7 @@ export function GhostAvatar({
 }
 
 export const ghostAuthInputClass =
-  'w-full rounded-xl bg-bg-base/85 border border-white/[0.09] px-3.5 h-10 text-sm text-text-primary placeholder:text-text-faint outline-none transition-colors focus:border-accent-primary/65 focus:ring-2 focus:ring-accent-primary/20 disabled:opacity-50'
+  'w-full rounded-xl bg-bg-base/85 border border-white/[0.09] px-3.5 h-10 text-sm text-text-primary placeholder:text-text-faint outline-none transition-colors focus:border-accent-primary-text/65 focus:ring-2 focus:ring-accent-primary-text/25 disabled:opacity-50'
 
 export type GhostOAuthStrategy =
   'oauth_google' | 'oauth_github' | 'oauth_discord' | 'oauth_apple' | 'oauth_microsoft'
@@ -188,7 +188,7 @@ export function OAuthProviderIcon({ strategy }: { strategy: string }) {
     )
   }
 
-  return <ShieldCheck className="h-4 w-4 shrink-0 text-[#7ecbd4]" />
+  return <ShieldCheck className="h-4 w-4 shrink-0 text-accent-primary-text" />
 }
 
 const LAST_AUTH_STRATEGY_KEY = 'ghostai:last-auth-strategy'

@@ -130,7 +130,7 @@ export function EditorLayout() {
       onSelectCollectionView={handleSelectCollectionView}
       locationSlot={
         <div className="flex items-center gap-2 min-w-0">
-          <Logo className="text-accent-primary shrink-0" size={20} />
+          <Logo className="text-accent-primary-text shrink-0" size={20} />
           <span className="text-sm font-semibold font-heading text-text-primary truncate hidden sm:inline">
             {locationTitle}
           </span>
@@ -154,7 +154,7 @@ export function EditorLayout() {
             onClick={() => setTemplatesOpen(true)}
             aria-label="Browse templates"
             title="Browse templates"
-            className="hidden lg:inline-flex hover:text-accent-primary"
+            className="hidden lg:inline-flex hover:text-accent-primary-text"
           >
             <LayoutTemplate className="h-3.5 w-3.5" />
           </EditorButton>

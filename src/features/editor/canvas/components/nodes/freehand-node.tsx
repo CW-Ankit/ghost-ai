@@ -26,7 +26,7 @@ function FreehandNodeComponent({ data, selected, width, height }: NodeProps<Canv
     <div
       className={cn(
         'relative w-full h-full pointer-events-none',
-        selected && 'ring-1 ring-accent-primary/50 rounded-md'
+        selected && 'ring-1 ring-accent-primary-text/55 rounded-md'
       )}
       style={{ opacity: opacity / 100 }}
     >
@@ -35,7 +35,7 @@ function FreehandNodeComponent({ data, selected, width, height }: NodeProps<Canv
         minWidth={24}
         minHeight={24}
         keepAspectRatio={shiftHeld}
-        handleClassName="border-accent-primary bg-accent-primary"
+        handleClassName="border-accent-primary-text bg-accent-primary"
       />
       <svg
         viewBox={`0 0 ${baseW} ${baseH}`}

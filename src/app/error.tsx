@@ -25,7 +25,7 @@ export default function GlobalError({
 
   if (isClerkBlocked) {
     return (
-      <div className="min-h-screen bg-bg-base text-text-primary flex items-center justify-center p-6 selection:bg-accent-primary/20">
+      <div className="min-h-screen bg-bg-base text-text-primary flex items-center justify-center p-6 selection:bg-accent-primary/35">
         <div className="max-w-md w-full bg-bg-surface border border-border-default rounded-3xl p-8 shadow-2xl flex flex-col items-center text-center">
           <div className="select-none mb-3">
             <GhostShieldBlocked size={160} theme="dark" />
@@ -37,7 +37,7 @@ export default function GlobalError({
 
           <p className="text-xs text-text-secondary leading-relaxed mb-6">
             Your browser may be blocking the sign-in script (
-            <code className="font-mono text-accent-primary bg-bg-elevated px-1.5 py-0.5 rounded text-[11px]">
+            <code className="font-mono text-accent-primary-text bg-bg-elevated px-1.5 py-0.5 rounded text-[11px]">
               *.clerk.accounts.dev
             </code>
             ).
@@ -63,7 +63,7 @@ export default function GlobalError({
             <Button
               variant="default"
               onClick={() => reset()}
-              className="flex-1 bg-accent-primary text-bg-base hover:bg-accent-primary/90 font-medium h-10 rounded-xl gap-2 text-xs"
+              className="flex-1 bg-accent-primary text-primary-foreground hover:brightness-110 font-medium h-10 rounded-xl gap-2 text-xs"
             >
               <RefreshCw className="h-3.5 w-3.5" />
               <span>Try Again</span>
@@ -99,7 +99,7 @@ export default function GlobalError({
         <Button
           variant="default"
           onClick={() => reset()}
-          className="bg-accent-primary text-bg-base hover:bg-accent-primary/90 font-medium h-9 px-6 rounded-xl gap-2 text-xs"
+          className="bg-accent-primary text-primary-foreground hover:brightness-110 font-medium h-9 px-6 rounded-xl gap-2 text-xs"
         >
           <RefreshCw className="h-3.5 w-3.5" />
           <span>Try Again</span>

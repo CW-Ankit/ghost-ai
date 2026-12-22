@@ -24,6 +24,7 @@
   --color-text-muted: var(--text-muted);
   --color-text-faint: var(--text-faint);
   --color-accent-primary: var(--accent-primary);
+  --color-accent-primary-text: var(--accent-primary-text);
   --color-accent-primary-dim: var(--accent-primary-dim);
   --color-accent-ai: var(--accent-ai);
   --color-accent-ai-text: var(--accent-ai-text);
@@ -61,24 +62,25 @@
 }
 
 :root {
-  --bg-base: #080809;
-  --bg-surface: #111114;
-  --bg-elevated: #18181c;
-  --bg-subtle: #1e1e23;
-  --bg-shell: #091720;
-  --bg-shell-deep: #050d13;
-  --bg-shell-surface: #0e222e;
-  --border-shell: rgba(139, 201, 209, 0.12);
-  --border-default: #2a2a30;
-  --border-subtle: #3a3a42;
-  --text-primary: #f0f0f4;
-  --text-secondary: #c0c0cc;
-  --text-muted: #808090;
-  --text-faint: #505060;
-  --accent-primary: #00c8d4;
-  --accent-primary-dim: rgba(0, 200, 212, 0.12);
-  --accent-ai: #6457f9;
-  --accent-ai-text: #8b82ff;
+  --bg-base: #000814;
+  --bg-surface: #071224;
+  --bg-elevated: #0c1a30;
+  --bg-subtle: #12243f;
+  --bg-shell: #071224;
+  --bg-shell-deep: #00050d;
+  --bg-shell-surface: #0c1a30;
+  --border-shell: #1c2d45;
+  --border-default: #1c2d45;
+  --border-subtle: #2c4260;
+  --text-primary: #e5e5e5;
+  --text-secondary: #c2c7d0;
+  --text-muted: #8892a4;
+  --text-faint: #5e6b80;
+  --accent-primary: #01497c;
+  --accent-primary-text: #5ba8dc;
+  --accent-primary-dim: rgba(1, 73, 124, 0.28);
+  --accent-ai: #01497c;
+  --accent-ai-text: #5ba8dc;
   --state-error: #ff4d4f;
   --state-success: #34d399;
   --state-warning: #fbbf24;
@@ -99,7 +101,7 @@
   --popover: var(--bg-surface);
   --popover-foreground: var(--text-primary);
   --primary: var(--accent-primary);
-  --primary-foreground: var(--bg-base);
+  --primary-foreground: var(--text-primary);
   --secondary: var(--bg-subtle);
   --secondary-foreground: var(--text-secondary);
   --muted: var(--bg-subtle);
@@ -110,7 +112,7 @@
   --destructive-foreground: #ffffff;
   --border: var(--border-default);
   --input: var(--border-default);
-  --ring: var(--accent-primary);
+  --ring: var(--accent-primary-text);
   --radius: 0.75rem;
 }
 
@@ -185,11 +187,11 @@
   }
 
   *::-webkit-scrollbar-thumb:hover {
-    background-color: rgba(126, 203, 212, 0.45);
+    background-color: rgba(91, 168, 220, 0.45);
   }
 
   *::-webkit-scrollbar-thumb:active {
-    background-color: rgba(126, 203, 212, 0.6);
+    background-color: rgba(91, 168, 220, 0.6);
   }
 
   *::-webkit-scrollbar-corner {

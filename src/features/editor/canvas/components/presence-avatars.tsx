@@ -75,7 +75,7 @@ export function PresenceAvatars() {
             connectionId: other.connectionId,
             name: other.info?.displayName || 'Collaborator',
             avatar: other.info?.avatar,
-            color: other.info?.cursorColor || '#00c8d4',
+            color: other.info?.cursorColor || '#5ba8dc',
             isThinking: Boolean(other.presence?.thinking),
             canJump: Boolean(other.presence?.cursor || other.presence?.selectedNodeIds?.length),
           })
@@ -144,7 +144,7 @@ export function PresenceAvatars() {
                   alt={collab.name}
                   className={`h-8 w-8 rounded-full object-cover ring-2 ring-bg-surface ${
                     collab.isThinking
-                      ? 'border border-accent-ai shadow-[0_0_8px_rgba(168,85,247,0.5)]'
+                      ? 'border border-accent-primary-text shadow-[0_0_8px_rgba(91,168,220,0.5)]'
                       : ''
                   }`}
                 />
@@ -152,7 +152,7 @@ export function PresenceAvatars() {
                 <div
                   className={`h-8 w-8 rounded-full flex items-center justify-center text-xs font-semibold text-bg-base ring-2 ring-bg-surface ${
                     collab.isThinking
-                      ? 'border border-accent-ai shadow-[0_0_8px_rgba(168,85,247,0.5)]'
+                      ? 'border border-accent-primary-text shadow-[0_0_8px_rgba(91,168,220,0.5)]'
                       : ''
                   }`}
                   style={{ backgroundColor: collab.color }}
@@ -166,8 +166,8 @@ export function PresenceAvatars() {
                   className="absolute -top-0.5 -right-0.5 flex h-3 w-3"
                   title="AI Generation in progress"
                 >
-                  <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-accent-ai opacity-75" />
-                  <span className="relative inline-flex rounded-full h-3 w-3 bg-accent-ai border-2 border-bg-surface" />
+                  <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-accent-primary-text opacity-75" />
+                  <span className="relative inline-flex rounded-full h-3 w-3 bg-accent-primary border-2 border-bg-surface" />
                 </span>
               )}
             </button>

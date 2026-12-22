@@ -84,7 +84,7 @@ export function GhostCreateOrgDialog({ open, onOpenChange, onCreated }: GhostCre
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
         showCloseButton
-        className="sm:max-w-[440px] rounded-3xl border-0 bg-[#0e141c] p-6 shadow-[0_28px_80px_-16px_rgba(0,0,0,0.9)]"
+        className="sm:max-w-[440px] rounded-3xl border-0 bg-bg-surface p-6 shadow-[0_28px_80px_-16px_rgba(0,0,0,0.9)]"
       >
         <DialogHeader className="flex-row items-center gap-3 pr-6">
           <Building2 className="h-5 w-5 shrink-0 text-[#8ee0ea]" />

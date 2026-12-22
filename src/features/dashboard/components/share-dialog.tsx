@@ -197,7 +197,7 @@ export function ShareDialog({
             <div className="flex items-center justify-between gap-3">
               <div className="flex items-center gap-2.5 min-w-0">
                 {isPublic ? (
-                  <Globe className="h-4 w-4 shrink-0 text-accent-primary" />
+                  <Globe className="h-4 w-4 shrink-0 text-text-secondary" />
                 ) : (
                   <Lock className="h-4 w-4 shrink-0 text-text-muted" />
                 )}
@@ -207,7 +207,7 @@ export function ShareDialog({
                     <span
                       className={`text-[10px] px-2 py-0.5 rounded-md font-medium ${
                         isPublic
-                          ? 'bg-accent-primary-dim text-accent-primary'
+                          ? 'bg-accent-primary-dim text-accent-primary-text'
                           : 'bg-white/[0.05] text-text-muted'
                       }`}
                     >
@@ -257,7 +257,7 @@ export function ShareDialog({
                         void handleInvite()
                       }
                     }}
-                    className="bg-bg-base/85 border-white/[0.09] text-text-primary placeholder:text-text-faint rounded-xl text-xs h-9 focus-visible:border-accent-primary/65"
+                    className="bg-bg-base/85 border-white/[0.09] text-text-primary placeholder:text-text-faint rounded-xl text-xs h-9 focus-visible:border-accent-primary-text/65"
                   />
                 </div>
                 <EditorButton

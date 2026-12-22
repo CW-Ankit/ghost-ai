@@ -58,10 +58,10 @@ export function InviteAcceptView({ token }: { token: string }) {
   }
 
   return (
-    <div className="w-full rounded-2xl bg-[#0e141c]/95 backdrop-blur-2xl p-6 sm:p-8 shadow-[0_28px_80px_-16px_rgba(0,0,0,0.88)] space-y-5">
+    <div className="w-full rounded-2xl bg-bg-surface/95 backdrop-blur-2xl p-6 sm:p-8 shadow-[0_28px_80px_-16px_rgba(0,0,0,0.88)] space-y-5">
       {invite === undefined || !isLoaded ? (
         <div className="py-8 flex flex-col items-center gap-3 text-text-muted">
-          <Loader2 className="h-6 w-6 animate-spin text-accent-primary" />
+          <Loader2 className="h-6 w-6 animate-spin text-accent-primary-text" />
           <p className="text-xs">Loading invitation...</p>
         </div>
       ) : !invite ? (
@@ -76,7 +76,7 @@ export function InviteAcceptView({ token }: { token: string }) {
           <div className="pt-2">
             <Link
               href="/editor"
-              className="text-xs font-medium text-accent-primary hover:underline"
+              className="text-xs font-medium text-accent-primary-text hover:underline"
             >
               Go to workspace
             </Link>
@@ -94,7 +94,7 @@ export function InviteAcceptView({ token }: { token: string }) {
           <div className="pt-2">
             <Link
               href="/editor"
-              className="text-xs font-medium text-accent-primary hover:underline"
+              className="text-xs font-medium text-accent-primary-text hover:underline"
             >
               Go to workspace
             </Link>
@@ -103,7 +103,7 @@ export function InviteAcceptView({ token }: { token: string }) {
       ) : (
         <>
           <div className="flex items-start gap-3">
-            <Building2 className="h-6 w-6 text-accent-primary shrink-0 mt-0.5" />
+            <Building2 className="h-6 w-6 text-accent-primary-text shrink-0 mt-0.5" />
             <div>
               <h2 className="font-heading text-lg font-semibold text-text-primary">
                 Join {invite.orgName}
@@ -163,7 +163,7 @@ export function InviteAcceptView({ token }: { token: string }) {
                 </Link>
                 <Link
                   href={`/sign-up?redirect_url=${redirectParam}`}
-                  className="inline-flex h-10 items-center justify-center rounded-xl bg-[linear-gradient(180deg,#23bfd0_0%,#0b9aa8_100%)] text-xs font-semibold text-bg-base hover:brightness-105 transition-all"
+                  className="inline-flex h-10 items-center justify-center rounded-xl bg-[linear-gradient(180deg,color-mix(in_oklab,var(--accent-primary)_88%,white)_0%,var(--accent-primary)_100%)] text-xs font-semibold text-primary-foreground hover:brightness-110 transition-all"
                 >
                   Sign up
                 </Link>

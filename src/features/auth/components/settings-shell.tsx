@@ -45,7 +45,7 @@ export function SettingsDialogShell<T extends string>({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
         showCloseButton
-        className="sm:max-w-[740px] gap-0 overflow-hidden rounded-3xl border-0 bg-[#0d1219] p-0 shadow-[0_32px_90px_-16px_rgba(0,0,0,0.92)]"
+        className="sm:max-w-[740px] gap-0 overflow-hidden rounded-3xl border-0 bg-bg-surface p-0 shadow-[0_32px_90px_-16px_rgba(0,0,0,0.92)]"
       >
         <DialogTitle className="sr-only">{title}</DialogTitle>
         <DialogDescription className="sr-only">
@@ -53,7 +53,7 @@ export function SettingsDialogShell<T extends string>({
         </DialogDescription>
 
         <div className="flex flex-col sm:flex-row min-h-[480px] sm:h-[540px]">
-          <aside className="sm:w-[216px] shrink-0 bg-[#101720] px-3.5 py-5 flex flex-col justify-between gap-4">
+          <aside className="sm:w-[216px] shrink-0 bg-bg-elevated px-3.5 py-5 flex flex-col justify-between gap-4">
             <div className="space-y-4">
               <div className="px-2.5">
                 <h2 className="font-heading text-[15px] font-semibold text-text-primary tracking-tight">
@@ -82,14 +82,14 @@ export function SettingsDialogShell<T extends string>({
                       className={cn(
                         'flex items-center gap-2.5 rounded-xl px-3 py-2 text-left text-[13px] font-medium transition-colors whitespace-nowrap cursor-pointer',
                         isActive
-                          ? 'bg-accent-primary/14 text-accent-primary'
+                          ? 'bg-accent-primary-dim text-accent-primary-text'
                           : 'text-text-muted hover:bg-white/[0.04] hover:text-text-primary'
                       )}
                     >
                       <Icon
                         className={cn(
                           'h-4 w-4 shrink-0',
-                          isActive ? 'text-accent-primary' : 'text-text-muted'
+                          isActive ? 'text-accent-primary-text' : 'text-text-muted'
                         )}
                       />
                       <span>{item.label}</span>
@@ -102,7 +102,7 @@ export function SettingsDialogShell<T extends string>({
             {sidebarFooter && <div className="pt-2">{sidebarFooter}</div>}
           </aside>
 
-          <section className="flex-1 min-w-0 flex flex-col bg-[#0d1219]">
+          <section className="flex-1 min-w-0 flex flex-col bg-bg-surface">
             <header className="px-6 pt-5 pb-3 pr-12 shrink-0">
               <h3 className="font-heading text-[15px] font-semibold text-text-primary">
                 {activeItem?.label ?? title}
@@ -163,7 +163,7 @@ export function SettingsToggleRow({
         disabled={disabled}
         onClick={() => onCheckedChange(!checked)}
         className={cn(
-          'relative inline-flex h-5 w-9 shrink-0 items-center rounded-full transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-primary/60',
+          'relative inline-flex h-5 w-9 shrink-0 items-center rounded-full transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-primary-text/60',
           disabled ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer',
           checked ? 'bg-accent-primary' : 'bg-white/[0.12]'
         )}
@@ -220,7 +220,7 @@ export function SettingsOptionRow<T extends string | number>({
               className={cn(
                 'rounded-xl px-3 py-2 text-center text-xs font-medium transition-colors cursor-pointer',
                 isSelected
-                  ? 'bg-accent-primary/14 text-accent-primary'
+                  ? 'bg-accent-primary-dim text-accent-primary-text'
                   : 'bg-white/[0.04] text-text-secondary hover:bg-white/[0.07] hover:text-text-primary'
               )}
             >

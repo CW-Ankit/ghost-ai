@@ -578,7 +578,7 @@ export function SearchCommandBar({
                               {hit.project.canvasSnapshot ? (
                                 <CanvasPreview snapshot={hit.project.canvasSnapshot} />
                               ) : (
-                                <div className="h-full w-full flex items-center justify-center text-accent-primary">
+                                <div className="h-full w-full flex items-center justify-center text-accent-primary-text">
                                   <FileText className="h-3.5 w-3.5" />
                                 </div>
                               )}
@@ -633,7 +633,7 @@ export function SearchCommandBar({
                           )}
                         >
                           <span className="flex items-center gap-2.5 min-w-0">
-                            <LayoutTemplate className="h-4 w-4 text-accent-primary shrink-0" />
+                            <LayoutTemplate className="h-4 w-4 text-accent-primary-text shrink-0" />
                             <span className="text-xs font-medium text-text-primary truncate">
                               <HighlightedText text={hit.template.name} ranges={hit.nameMatches} />
                             </span>
@@ -680,7 +680,7 @@ export function SearchCommandBar({
                           )}
                         >
                           <span className="flex items-center gap-2.5 min-w-0">
-                            <Sparkles className="h-3.5 w-3.5 text-accent-ai-text shrink-0" />
+                            <Sparkles className="h-3.5 w-3.5 text-accent-primary-text shrink-0" />
                             <span className="text-xs font-medium text-text-primary truncate">
                               <HighlightedText text={hit.action.label} ranges={hit.labelMatches} />
                             </span>

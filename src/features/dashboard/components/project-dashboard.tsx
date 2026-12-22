@@ -79,7 +79,7 @@ function StatusBadge({ status }: { status: string }) {
       className={cn(
         'inline-flex items-center rounded-md px-2 py-0.5 text-[10px] font-medium uppercase tracking-wider',
         status === 'DRAFT' && 'bg-bg-elevated/90 text-text-secondary',
-        status === 'REVIEW' && 'bg-accent-primary-dim text-accent-primary',
+        status === 'REVIEW' && 'bg-accent-primary-dim text-accent-primary-text',
         status === 'ARCHIVED' && 'bg-bg-subtle/90 text-text-muted'
       )}
     >
@@ -136,7 +136,7 @@ function ProjectMenuContent({
           }}
           className={itemClass}
         >
-          <RotateCcw className="h-3.5 w-3.5 text-accent-primary shrink-0" />
+          <RotateCcw className="h-3.5 w-3.5 text-accent-primary-text shrink-0" />
           <span>Restore project</span>
         </button>
         <button
@@ -196,7 +196,7 @@ function ProjectMenuContent({
           {project.isPinned ? (
             <PinOff className="h-3.5 w-3.5 text-text-muted shrink-0" />
           ) : (
-            <Pin className="h-3.5 w-3.5 text-accent-primary shrink-0" />
+            <Pin className="h-3.5 w-3.5 text-accent-primary-text shrink-0" />
           )}
           <span>{project.isPinned ? 'Unpin' : 'Pin to top'}</span>
         </button>
@@ -211,7 +211,7 @@ function ProjectMenuContent({
         }}
         className={itemClass}
       >
-        <Share2 className="h-3.5 w-3.5 text-accent-primary shrink-0" />
+        <Share2 className="h-3.5 w-3.5 text-accent-primary-text shrink-0" />
         <span>Share &amp; invite</span>
       </button>
 
@@ -306,7 +306,7 @@ function ProjectMenuContent({
               }}
               className={itemClass}
             >
-              <ArchiveRestore className="h-3.5 w-3.5 text-accent-primary shrink-0" />
+              <ArchiveRestore className="h-3.5 w-3.5 text-accent-primary-text shrink-0" />
               <span>Restore to Active</span>
             </button>
           )}
@@ -396,7 +396,7 @@ function ProjectCard({
         'group relative flex flex-col rounded-2xl p-3.5 transition-colors duration-150 outline-none',
         'bg-bg-surface',
         !isTrash &&
-          'cursor-pointer hover:bg-bg-elevated focus-visible:ring-2 focus-visible:ring-accent-primary/60'
+          'cursor-pointer hover:bg-bg-elevated focus-visible:ring-2 focus-visible:ring-accent-primary-text/60'
       )}
     >
       {/* Visual Preview Banner */}
@@ -442,7 +442,7 @@ function ProjectCard({
               }}
             >
               {project.isPinned ? (
-                <Pin className="h-3.5 w-3.5 text-accent-primary" />
+                <Pin className="h-3.5 w-3.5 text-accent-primary-text" />
               ) : (
                 <Pin className="h-3.5 w-3.5 text-text-muted" />
               )}
@@ -515,7 +515,7 @@ function ProjectCard({
                 className={cn(
                   'inline-flex items-center rounded-md px-1.5 py-0.5 text-[10px] font-medium transition-colors cursor-pointer',
                   selected
-                    ? 'bg-accent-primary-dim text-accent-primary'
+                    ? 'bg-accent-primary-dim text-accent-primary-text'
                     : 'bg-bg-elevated text-text-secondary hover:bg-bg-subtle hover:text-text-primary'
                 )}
               >
@@ -735,7 +735,7 @@ function ProjectListView({
                     className={cn(
                       'inline-flex h-7 w-7 items-center justify-center rounded-lg transition-all cursor-pointer hover:bg-white/[0.06]',
                       project.isPinned
-                        ? 'opacity-100 text-accent-primary'
+                        ? 'opacity-100 text-accent-primary-text'
                         : 'opacity-0 group-hover:opacity-100 focus-visible:opacity-100 text-text-muted hover:text-text-primary'
                     )}
                     onClick={() => onTogglePin(project._id)}
@@ -749,7 +749,7 @@ function ProjectListView({
                     type="button"
                     aria-label={`Restore ${project.name}`}
                     title="Restore"
-                    className="inline-flex h-7 w-7 items-center justify-center rounded-lg text-accent-primary transition-colors hover:bg-white/[0.06] cursor-pointer"
+                    className="inline-flex h-7 w-7 items-center justify-center rounded-lg text-accent-primary-text transition-colors hover:bg-white/[0.06] cursor-pointer"
                     onClick={() => onRestoreTrash(project._id)}
                   >
                     <RotateCcw className="h-3.5 w-3.5" />
@@ -1037,7 +1037,7 @@ export function ProjectDashboard({
                     <Folder
                       className={cn(
                         'h-3.5 w-3.5',
-                        activeTab === 'my-projects' ? 'text-accent-primary' : 'text-text-muted'
+                        activeTab === 'my-projects' ? 'text-accent-primary-text' : 'text-text-muted'
                       )}
                     />
                     <span>{isOrgMode ? 'Team' : 'Mine'}</span>
@@ -1057,7 +1057,7 @@ export function ProjectDashboard({
                     <Users
                       className={cn(
                         'h-3.5 w-3.5',
-                        activeTab === 'shared' ? 'text-accent-primary' : 'text-text-muted'
+                        activeTab === 'shared' ? 'text-accent-primary-text' : 'text-text-muted'
                       )}
                     />
                     <span>Shared</span>
@@ -1073,7 +1073,7 @@ export function ProjectDashboard({
                   onClick={() => onChangeCollectionView('active')}
                   className="px-3 text-xs"
                 >
-                  <Folder className="h-3.5 w-3.5 text-accent-primary" />
+                  <Folder className="h-3.5 w-3.5 text-accent-primary-text" />
                   <span>Back to Projects</span>
                 </EditorButton>
               )}
@@ -1139,7 +1139,7 @@ export function ProjectDashboard({
                           >
                             <Select.ItemText>{item.label}</Select.ItemText>
                             <Select.ItemIndicator>
-                              <Check className="h-3.5 w-3.5 text-accent-primary" />
+                              <Check className="h-3.5 w-3.5 text-accent-primary-text" />
                             </Select.ItemIndicator>
                           </Select.Item>
                         ))}
@@ -1155,7 +1155,7 @@ export function ProjectDashboard({
           {collectionView === 'active' && recentProjects.length > 0 && !isFiltered && (
             <section className="space-y-2.5">
               <h2 className="text-[11px] font-semibold text-text-muted uppercase tracking-[0.12em] flex items-center gap-2">
-                <Clock className="h-3.5 w-3.5 text-accent-primary" />
+                <Clock className="h-3.5 w-3.5 text-accent-primary-text" />
                 <span>Recent projects</span>
               </h2>
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
@@ -1175,7 +1175,7 @@ export function ProjectDashboard({
                           {project.name}
                         </p>
                         {project.isPinned && (
-                          <Pin className="h-3 w-3 text-accent-primary shrink-0" />
+                          <Pin className="h-3 w-3 text-accent-primary-text shrink-0" />
                         )}
                       </div>
                       <p className="text-[11px] text-text-muted truncate mt-0.5">
@@ -1228,7 +1228,7 @@ export function ProjectDashboard({
           {/* Bulk Action Bar */}
           {selectedProjects.length > 0 && (
             <div className="p-3.5 bg-bg-elevated rounded-2xl flex flex-wrap items-center justify-between gap-3">
-              <span className="text-xs sm:text-sm font-medium text-accent-primary">
+              <span className="text-xs sm:text-sm font-medium text-accent-primary-text">
                 {selectedProjects.length} selected
               </span>
               <div className="flex items-center gap-2">

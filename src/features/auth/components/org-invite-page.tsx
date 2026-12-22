@@ -164,7 +164,7 @@ export function OrgInvitePage() {
                 className={cn(
                   'rounded-lg px-3 py-1.5 text-xs font-medium transition-colors cursor-pointer',
                   role === option.value
-                    ? 'bg-accent-primary-dim text-accent-primary'
+                    ? 'bg-accent-primary-dim text-accent-primary-text'
                     : 'text-text-muted hover:text-text-primary'
                 )}
               >
@@ -187,7 +187,7 @@ export function OrgInvitePage() {
       {latestLink && (
         <div className="flex items-center justify-between gap-3 rounded-xl bg-white/[0.04] px-3.5 py-2.5">
           <div className="min-w-0 flex-1">
-            <div className="text-[11px] font-medium text-accent-primary">Shareable invite link</div>
+            <div className="text-[11px] font-medium text-accent-primary-text">Shareable invite link</div>
             <div className="truncate font-mono text-xs text-text-secondary">{latestLink}</div>
           </div>
           <button

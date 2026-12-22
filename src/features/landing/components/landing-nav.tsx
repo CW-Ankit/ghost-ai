@@ -105,7 +105,7 @@ export function LandingNav({ initialSignedIn = false }: LandingNavProps) {
     <div className="pointer-events-none fixed inset-x-0 bottom-6 z-50 flex justify-center px-4">
       <div className="pointer-events-auto flex w-full max-w-full items-center justify-center sm:w-auto">
         <PillNav
-          logo={<Logo size={20} className="text-accent-primary" />}
+          logo={<Logo size={20} className="text-accent-primary-text" />}
           logoAlt="Ghost AI"
           logoHref="#hero"
           onLogoClick={() => lockActiveHref('#hero')}
@@ -117,7 +117,7 @@ export function LandingNav({ initialSignedIn = false }: LandingNavProps) {
           action={
             <Link
               href={showOpenStudio ? '/editor' : '/sign-up'}
-              className="inline-flex h-full items-center justify-center rounded-full bg-accent-primary px-5 text-[14px] leading-none font-medium tracking-[-0.005em] whitespace-nowrap text-bg-base shadow-[inset_0_1px_0_rgba(255,255,255,0.28),0_22px_44px_-20px_rgba(0,0,0,0.8),0_6px_16px_-8px_rgba(0,0,0,0.5)] transition-[background-color,transform] duration-200 hover:bg-accent-primary/90 active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-primary"
+              className="inline-flex h-full items-center justify-center rounded-full bg-accent-primary px-5 text-[14px] leading-none font-medium tracking-[-0.005em] whitespace-nowrap text-primary-foreground shadow-[inset_0_1px_0_rgba(229,229,229,0.22),0_22px_44px_-20px_rgba(0,0,0,0.8),0_6px_16px_-8px_rgba(0,0,0,0.5)] transition-[filter,transform] duration-200 hover:brightness-115 active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-primary-text"
             >
               {showOpenStudio ? 'Open Studio' : 'Get Started'}
             </Link>
@@ -134,12 +134,12 @@ export function LandingNav({ initialSignedIn = false }: LandingNavProps) {
           barColor="color-mix(in srgb, var(--bg-surface) 84%, transparent)"
           textColor="var(--text-primary)"
           highlightColor="var(--accent-primary)"
-          highlightTextColor="var(--bg-base)"
+          highlightTextColor="var(--text-primary)"
           style={
             {
               '--pn-edge': 'var(--border-default)',
               '--pn-rim': 'color-mix(in srgb, var(--text-primary) 8%, transparent)',
-              '--pn-ring': 'var(--accent-primary)',
+              '--pn-ring': 'var(--accent-primary-text)',
             } as CSSProperties
           }
         />

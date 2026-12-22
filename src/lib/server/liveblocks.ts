@@ -19,7 +19,7 @@ export const getLiveblocksClient = () => {
 }
 
 export const CURSOR_COLORS = [
-  '#00c8d4', // Cyan
+  '#5ba8dc', // Steel Blue
   '#6457f9', // Indigo
   '#34d399', // Green
   '#fbbf24', // Yellow

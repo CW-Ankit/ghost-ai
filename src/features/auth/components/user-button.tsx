@@ -90,7 +90,7 @@ export function GhostUserButton({ variant = 'header', className }: GhostUserButt
     return (
       <Link
         href="/sign-in"
-        className="inline-flex h-8 items-center justify-center rounded-xl bg-[linear-gradient(180deg,var(--bg-shell-surface)_0%,var(--bg-shell)_100%)] px-3 text-xs font-medium text-accent-primary shadow-[inset_0_1px_0_rgba(255,255,255,0.12),0_4px_12px_-4px_rgba(0,0,0,0.7)] transition-all hover:brightness-110"
+        className="inline-flex h-8 items-center justify-center rounded-xl bg-[linear-gradient(180deg,var(--bg-elevated)_0%,var(--bg-surface)_100%)] px-3 text-xs font-medium text-accent-primary-text shadow-[inset_0_1px_0_rgba(229,229,229,0.10),0_4px_12px_-4px_rgba(0,0,0,0.7)] transition-all hover:brightness-115"
       >
         Sign in
       </Link>
@@ -144,8 +144,8 @@ export function GhostUserButton({ variant = 'header', className }: GhostUserButt
           aria-label="Open account and workspace menu"
           onClick={() => setOpen((prev) => !prev)}
           className={cn(
-            'relative rounded-full transition-transform cursor-pointer hover:scale-105 active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-primary',
-            open && 'ring-2 ring-accent-primary/60'
+            'relative rounded-full transition-transform cursor-pointer hover:scale-105 active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-primary-text',
+            open && 'ring-2 ring-accent-primary-text/60'
           )}
         >
           <GhostAvatar
@@ -154,7 +154,7 @@ export function GhostUserButton({ variant = 'header', className }: GhostUserButt
             name={displayName}
             size="md"
             shape="circle"
-            className="ring-2 ring-accent-primary/45"
+            className="ring-2 ring-border-subtle"
           />
         </button>
       ) : (
@@ -171,7 +171,7 @@ export function GhostUserButton({ variant = 'header', className }: GhostUserButt
             'inline-flex h-9 items-center gap-2 rounded-xl px-1.5 sm:pr-2.5 select-none cursor-pointer transition-all',
             'bg-[linear-gradient(180deg,var(--bg-shell-surface)_0%,var(--bg-shell)_100%)] hover:brightness-110',
             'shadow-[inset_0_1px_0_rgba(255,255,255,0.12),0_6px_14px_-4px_rgba(0,0,0,0.85)]',
-            open && 'ring-1 ring-accent-primary/45'
+            open && 'ring-1 ring-accent-primary-text/50'
           )}
         >
           <GhostAvatar
@@ -187,7 +187,7 @@ export function GhostUserButton({ variant = 'header', className }: GhostUserButt
           <ChevronDown
             className={cn(
               'hidden h-3.5 w-3.5 text-text-muted transition-transform duration-150 md:block',
-              open && 'rotate-180 text-accent-primary'
+              open && 'rotate-180 text-accent-primary-text'
             )}
           />
         </button>
@@ -219,7 +219,7 @@ export function GhostUserButton({ variant = 'header', className }: GhostUserButt
             <div className="min-w-0 flex-1">
               <div className="truncate text-xs font-semibold text-text-primary">{displayName}</div>
               {email && <div className="truncate text-[11px] text-text-muted">{email}</div>}
-              <div className="mt-1 flex items-center gap-1.5 text-[10px] font-medium text-accent-primary">
+              <div className="mt-1 flex items-center gap-1.5 text-[10px] font-medium text-accent-primary-text">
                 {organization ? (
                   <Building2 className="h-3 w-3 shrink-0" />
                 ) : (
@@ -237,7 +237,7 @@ export function GhostUserButton({ variant = 'header', className }: GhostUserButt
               icon={SlidersHorizontal}
               label="Settings"
               hint="Canvas, AI & exports"
-              iconClassName="text-accent-primary"
+              iconClassName="text-text-secondary"
               onClick={openWorkspaceSettings}
             />
             <MenuActionRow

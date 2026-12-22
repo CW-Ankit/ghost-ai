@@ -14,7 +14,7 @@ export function HeroBackground() {
         <GhostFibers
           glowColor="var(--accent-primary)"
           lineColor="var(--text-primary)"
-          secondaryColor="var(--accent-ai)"
+          secondaryColor="var(--accent-primary-text)"
           gradient="along"
           layers={3}
           scale={0.76}

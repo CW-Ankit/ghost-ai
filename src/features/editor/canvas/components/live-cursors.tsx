@@ -34,7 +34,7 @@ function LiveCursorsComponent() {
         const { x, y } = other.presence.cursor
         const screenX = x * zoom + viewportX
         const screenY = y * zoom + viewportY
-        const color = other.info?.cursorColor || '#00c8d4'
+        const color = other.info?.cursorColor || '#5ba8dc'
         const name = other.info?.displayName || 'Collaborator'
         const avatar = other.info?.avatar
 
@@ -56,7 +56,7 @@ function LiveCursorsComponent() {
               <path
                 d="M5.65376 12.3673H5.46026L5.31717 12.4976L0.5 16.8829L0.5 1.19841L11.7841 12.3673H5.65376Z"
                 fill={color}
-                stroke="#080809"
+                stroke="#000814"
                 strokeWidth="1.5"
               />
             </svg>
@@ -192,7 +192,7 @@ function CollaboratorSelectionsComponent() {
           if (!Array.isArray(selectedIds) || selectedIds.length === 0) continue
           list.push({
             connectionId: other.connectionId,
-            color: other.info?.cursorColor || '#00c8d4',
+            color: other.info?.cursorColor || '#5ba8dc',
             name: other.info?.displayName || 'Collaborator',
             selectedIds,
           })

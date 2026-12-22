@@ -566,9 +566,9 @@ export const CustomCursor: React.FC<CustomCursorProps> = ({
             transition: opacity 0.1s ease-out;
             contain: layout style size;
             filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.35));
-            --cc-fill: #ffffff;
-            --cc-stroke: rgba(8, 10, 15, 0.85);
-            --cc-accent: #00c8d4;
+            --cc-fill: #e5e5e5;
+            --cc-stroke: rgba(0, 8, 20, 0.88);
+            --cc-accent: #5ba8dc;
           }
 
           .custom-cursor[data-in-canvas="true"] {
@@ -775,8 +775,8 @@ export const CustomCursor: React.FC<CustomCursorProps> = ({
 
           {/* 8. Snap-Connect Magnetic Reticle */}
           <g className="cc-layer cc-connect">
-            <circle cx="11" cy="11" r="5.5" fill="rgba(0, 200, 212, 0.16)" stroke="var(--cc-accent)" strokeWidth={1.5} />
-            <circle cx="11" cy="11" r="2" fill="#ffffff" />
+            <circle cx="11" cy="11" r="5.5" fill="rgba(1, 73, 124, 0.28)" stroke="var(--cc-accent)" strokeWidth={1.5} />
+            <circle cx="11" cy="11" r="2" fill="#e5e5e5" />
           </g>
 
           {/* 9. Crisp Bidirectional Node Resize */}

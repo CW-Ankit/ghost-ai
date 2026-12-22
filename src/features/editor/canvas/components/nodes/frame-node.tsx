@@ -100,13 +100,13 @@ function FrameNodeComponent({ id, data, selected, width, height }: NodeProps<Can
         minWidth={200}
         minHeight={140}
         keepAspectRatio={shiftHeld}
-        handleClassName="border-accent-primary bg-accent-primary"
+        handleClassName="border-accent-primary-text bg-accent-primary"
       />
 
       {/* Top-left Frame Title Tab */}
       <div
-        className="absolute -top-6 left-0 flex items-center gap-1.5 px-2 py-0.5 rounded-t-md border border-b-0 bg-[#0d1117]/95 backdrop-blur-sm"
-        style={{ borderColor: selected ? '#00c8d4' : `${color.stroke}55` }}
+        className="absolute -top-6 left-0 flex items-center gap-1.5 px-2 py-0.5 rounded-t-md border border-b-0 bg-bg-surface/95 backdrop-blur-sm"
+        style={{ borderColor: selected ? 'var(--accent-primary-text)' : `${color.stroke}55` }}
       >
         {isEditing ? (
           <input
@@ -161,7 +161,7 @@ function FrameNodeComponent({ id, data, selected, width, height }: NodeProps<Can
               key={idx}
               d={p.d}
               fill={p.fill || 'none'}
-              stroke={selected && isOutlineStroke ? '#00c8d4' : p.stroke || 'none'}
+              stroke={selected && isOutlineStroke ? 'var(--accent-primary-text)' : p.stroke || 'none'}
               strokeWidth={p.strokeWidth}
               strokeLinecap="round"
               strokeLinejoin="round"

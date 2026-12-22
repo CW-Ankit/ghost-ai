@@ -658,7 +658,7 @@ const applyMat3 = (m: number[], v: number[]) => [
 ]
 
 const GhostFibers = ({
-  glowColor = '#8b5cf6',
+  glowColor = '#01497c',
   lineColor,
   secondaryColor,
   gradient = 'depth',

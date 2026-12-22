@@ -59,7 +59,7 @@ export function CanvasEdgeMarkerDefs({ edges }: { edges: readonly CanvasEdgeType
     }
 
     // Pre-register selected, hovered, and default edge colors so state changes never miss a marker.
-    const stateColors = ['var(--accent-primary)', 'var(--text-primary)', DEFAULT_EDGE_BASE_COLOR]
+    const stateColors = ['var(--accent-primary-text)', 'var(--text-primary)', DEFAULT_EDGE_BASE_COLOR]
     for (const color of stateColors) {
       add('end-arrow', color)
       add('end-open', color)
@@ -253,7 +253,7 @@ function CanvasEdgeComponent({
   const dashArray = isAnimated && lineStyle === 'solid' ? '6 4' : DASH_MAP[lineStyle]
   const baseVisibleColor = resolveBaseVisibleColor(strokeColor)
   const finalColor = selected
-    ? 'var(--accent-primary)'
+    ? 'var(--accent-primary-text)'
     : isHovered
       ? 'var(--text-primary)'
       : baseVisibleColor
@@ -271,7 +271,7 @@ function CanvasEdgeComponent({
         <path
           d={edgePath}
           fill="none"
-          stroke={selected ? 'var(--accent-primary)' : 'rgba(255,255,255,0.22)'}
+          stroke={selected ? 'var(--accent-primary-text)' : 'rgba(255,255,255,0.22)'}
           strokeWidth={renderedWidth + 5}
           strokeOpacity={selected ? 0.16 : 0.08}
           strokeLinecap="round"
@@ -326,16 +326,16 @@ function CanvasEdgeComponent({
             cx={routedSourceX}
             cy={routedSourceY}
             r={5}
-            fill="#0d1117"
-            stroke="var(--accent-primary)"
+            fill="var(--bg-surface)"
+            stroke="var(--accent-primary-text)"
             strokeWidth={1.75}
           />
           <circle
             cx={routedTargetX}
             cy={routedTargetY}
             r={5}
-            fill="#0d1117"
-            stroke="var(--accent-primary)"
+            fill="var(--bg-surface)"
+            stroke="var(--accent-primary-text)"
             strokeWidth={1.75}
           />
         </g>
@@ -355,7 +355,7 @@ function CanvasEdgeComponent({
           {isEditing ? (
             <input
               ref={inputRef}
-              className="bg-bg-surface border border-accent-primary/70 text-text-primary text-[11px] font-medium px-2 py-0.5 rounded-md outline-none min-w-[64px] max-w-[200px] shadow-lg text-center"
+              className="bg-bg-surface border border-accent-primary-text/70 text-text-primary text-[11px] font-medium px-2 py-0.5 rounded-md outline-none min-w-[64px] max-w-[200px] shadow-lg text-center"
               value={draftLabel}
               placeholder="Label..."
               onChange={(e) => setDraftLabel(e.target.value)}
@@ -370,11 +370,11 @@ function CanvasEdgeComponent({
                 isReadOnly ? 'cursor-default' : 'cursor-pointer',
                 committedLabel
                   ? cn(
-                      'bg-[#0d1117]/95 border text-text-primary shadow-sm',
-                      selected ? 'border-accent-primary/70' : 'border-white/[0.12]'
+                      'bg-bg-surface/95 border text-text-primary shadow-sm',
+                      selected ? 'border-accent-primary-text/70' : 'border-white/[0.12]'
                     )
                   : cn(
-                      'bg-[#0d1117]/80 border border-dashed border-white/[0.14] text-text-muted italic',
+                      'bg-bg-surface/80 border border-dashed border-white/[0.14] text-text-muted italic',
                       isHovered || selected ? 'opacity-75' : 'opacity-0'
                     )
               )}

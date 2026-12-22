@@ -157,7 +157,7 @@ export function NotificationsPanel({ isOpen, onClose, data: propData }: Notifica
         <div className="flex h-full w-full flex-col lg:w-[350px] lg:pl-3">
           <div className="flex h-14 shrink-0 items-center justify-between px-4 lg:px-2">
             <div className="flex items-center gap-2.5">
-              <Bell className="h-4 w-4 text-accent-primary" />
+              <Bell className="h-4 w-4 text-text-secondary" />
               <h2 className="text-sm font-semibold text-text-primary">Notifications</h2>
               {(data?.unreadCount ?? 0) > 0 && (
                 <span className="text-xs text-text-muted">{data?.unreadCount} unread</span>
@@ -212,7 +212,7 @@ export function NotificationsPanel({ isOpen, onClose, data: propData }: Notifica
                       />
                       <span className="min-w-0 flex-1">
                         <span className="flex items-center gap-1.5 text-sm font-medium text-text-primary">
-                          {isOrgInvite && <Building2 className="h-3.5 w-3.5 text-accent-primary shrink-0" />}
+                          {isOrgInvite && <Building2 className="h-3.5 w-3.5 text-accent-primary-text shrink-0" />}
                           <span className="truncate">{notification.title}</span>
                         </span>
                         <span className="mt-1 block text-xs leading-relaxed text-text-secondary">

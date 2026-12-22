@@ -85,7 +85,7 @@ function useLastAuthStrategy(): string | null {
 
 function LastUsedBadge() {
   return (
-    <span className="rounded-md bg-accent-primary-dim px-1.5 py-0.5 text-[10px] font-medium text-accent-primary leading-none shrink-0">
+    <span className="rounded-md bg-accent-primary-dim px-1.5 py-0.5 text-[10px] font-medium text-accent-primary-text leading-none shrink-0">
       Last used
     </span>
   )
@@ -103,7 +103,7 @@ function AuthCardShell({
   children: React.ReactNode
 }) {
   return (
-    <div className="w-full rounded-2xl bg-[#0e141c]/90 backdrop-blur-2xl shadow-[0_28px_80px_-16px_rgba(0,0,0,0.88)] overflow-hidden">
+    <div className="w-full rounded-2xl bg-bg-surface/90 backdrop-blur-2xl shadow-[0_28px_80px_-16px_rgba(0,0,0,0.88)] overflow-hidden">
       <div className="p-6 sm:p-8 space-y-5">
         <h2 className="font-heading text-xl font-semibold tracking-tight text-text-primary">
           {title}
@@ -138,7 +138,7 @@ function IdentifierSummaryChip({ value, onEdit }: { value: string; onEdit: () =>
       <button
         type="button"
         onClick={onEdit}
-        className="inline-flex items-center gap-1 text-[11px] font-medium text-accent-primary hover:text-accent-primary shrink-0 cursor-pointer"
+        className="inline-flex items-center gap-1 text-[11px] font-medium text-accent-primary-text hover:text-accent-primary-text shrink-0 cursor-pointer"
       >
         <Pencil className="h-3 w-3" />
         <span>Edit</span>
@@ -165,7 +165,7 @@ function SSOCallbackView() {
       <div className="py-8 flex flex-col items-center justify-center gap-3 text-text-muted text-center">
         {!timedOut ? (
           <>
-            <Loader2 className="h-7 w-7 animate-spin text-accent-primary" />
+            <Loader2 className="h-7 w-7 animate-spin text-accent-primary-text" />
             <p className="text-xs">Redirecting to your workspace...</p>
           </>
         ) : (
@@ -174,7 +174,7 @@ function SSOCallbackView() {
             <p className="text-xs text-text-secondary">Missing or expired callback session.</p>
             <Link
               href="/sign-in"
-              className="inline-block text-xs font-medium text-accent-primary hover:underline"
+              className="inline-block text-xs font-medium text-accent-primary-text hover:underline"
             >
               Return to sign in
             </Link>
@@ -223,17 +223,17 @@ function OAuthButtonRow({
               onClick={() => onSelect(strategy)}
               className={cn(
                 'relative h-10 w-full justify-center gap-2 text-xs font-medium text-text-primary',
-                isLast && 'ring-1 ring-accent-primary/45'
+                isLast && 'ring-1 ring-accent-primary-text/45'
               )}
             >
               {isBusy ? (
-                <Loader2 className="h-4 w-4 animate-spin text-accent-primary" />
+                <Loader2 className="h-4 w-4 animate-spin text-accent-primary-text" />
               ) : (
                 <OAuthProviderIcon strategy={strategy} />
               )}
               <span>{meta.label}</span>
               {isLast && (
-                <span className="ml-0.5 rounded bg-accent-primary-dim px-1.5 py-0.5 text-[9px] font-medium text-accent-primary leading-none">
+                <span className="ml-0.5 rounded bg-accent-primary-dim px-1.5 py-0.5 text-[9px] font-medium text-accent-primary-text leading-none">
                   Last
                 </span>
               )}
@@ -588,7 +588,7 @@ export function GhostSignIn() {
           New to Ghost AI?{' '}
           <Link
             href="/sign-up"
-            className="font-medium text-accent-primary hover:text-accent-primary transition-colors"
+            className="font-medium text-accent-primary-text hover:text-accent-primary-text transition-colors"
           >
             Create an account
           </Link>
@@ -661,7 +661,7 @@ export function GhostSignIn() {
                   type="button"
                   disabled={busy}
                   onClick={handleStartPasswordReset}
-                  className="text-[11px] font-medium text-accent-primary hover:text-accent-primary cursor-pointer"
+                  className="text-[11px] font-medium text-accent-primary-text hover:text-accent-primary-text cursor-pointer"
                 >
                   Forgot password?
                 </button>
@@ -770,7 +770,7 @@ export function GhostSignIn() {
               type="button"
               disabled={busy || resendingCode}
               onClick={handleResendSignInCode}
-              className="text-accent-primary hover:text-accent-primary cursor-pointer disabled:cursor-not-allowed disabled:opacity-60"
+              className="text-accent-primary-text hover:text-accent-primary-text cursor-pointer disabled:cursor-not-allowed disabled:opacity-60"
             >
               {resendingCode ? 'Sending...' : 'Resend code'}
             </button>
@@ -809,7 +809,7 @@ export function GhostSignIn() {
                 type="button"
                 disabled={busy || resendingCode}
                 onClick={handleResendSecondFactorCode}
-                className="text-accent-primary hover:text-accent-primary cursor-pointer disabled:cursor-not-allowed disabled:opacity-60"
+                className="text-accent-primary-text hover:text-accent-primary-text cursor-pointer disabled:cursor-not-allowed disabled:opacity-60"
               >
                 {resendingCode
                   ? 'Sending...'
@@ -1235,7 +1235,7 @@ export function GhostSignUp() {
           Already have an account?{' '}
           <Link
             href="/sign-in"
-            className="font-medium text-accent-primary hover:text-accent-primary transition-colors"
+            className="font-medium text-accent-primary-text hover:text-accent-primary-text transition-colors"
           >
             Sign in
           </Link>
@@ -1427,7 +1427,7 @@ export function GhostSignUp() {
                       strength.score === 0 && 'text-text-faint',
                       strength.score === 1 && 'text-state-error',
                       strength.score === 2 && 'text-state-warning',
-                      strength.score === 3 && 'text-accent-primary',
+                      strength.score === 3 && 'text-accent-primary-text',
                       strength.score === 4 && 'text-state-success'
                     )}
                   >
@@ -1634,7 +1634,7 @@ export function GhostSignUp() {
               type="button"
               disabled={busy || resendingCode}
               onClick={handleResendSignUpCode}
-              className="text-accent-primary hover:text-accent-primary cursor-pointer disabled:cursor-not-allowed disabled:opacity-60"
+              className="text-accent-primary-text hover:text-accent-primary-text cursor-pointer disabled:cursor-not-allowed disabled:opacity-60"
             >
               {resendingCode ? 'Sending...' : 'Resend code'}
             </button>

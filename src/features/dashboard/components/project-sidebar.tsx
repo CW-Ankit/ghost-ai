@@ -150,7 +150,7 @@ export function ProjectSidebar({
           className="font-medium truncate flex items-center gap-2 min-w-0 flex-1 py-0.5"
         >
           <FileText
-            className={cn('h-3.5 w-3.5 shrink-0', isActive ? 'text-accent-primary' : 'text-text-muted')}
+            className={cn('h-3.5 w-3.5 shrink-0', isActive ? 'text-accent-primary-text' : 'text-text-muted')}
           />
           <span className="truncate">{project.name}</span>
           {(project.activeUsers ?? 0) > 0 && (
@@ -163,7 +163,7 @@ export function ProjectSidebar({
 
         <div className="flex items-center gap-0.5 shrink-0">
           {project.isPinned && (
-            <Pin className="h-3 w-3 text-accent-primary shrink-0 mr-0.5" aria-hidden="true" />
+            <Pin className="h-3 w-3 text-accent-primary-text shrink-0 mr-0.5" aria-hidden="true" />
           )}
 
           <EditorButton
@@ -219,7 +219,7 @@ export function ProjectSidebar({
         {pinnedProjects.length > 0 && (
           <div className="space-y-1.5 shrink-0">
             <div className="px-2 flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-[0.12em] text-text-muted">
-              <Pin className="h-3 w-3 text-accent-primary" />
+              <Pin className="h-3 w-3 text-accent-primary-text" />
               <span>Pinned</span>
             </div>
             <GhostScrollArea
@@ -299,7 +299,7 @@ export function ProjectSidebar({
             )}
           >
             <span className="flex items-center gap-2">
-              <Folder className="h-3.5 w-3.5 text-accent-primary" />
+              <Folder className="h-3.5 w-3.5 text-accent-primary-text" />
               <span>All Projects</span>
             </span>
             <span className="text-[11px] font-mono text-text-muted">
@@ -425,7 +425,7 @@ export function ProjectSidebar({
               }}
               className="w-full flex items-center gap-2.5 rounded-xl px-2.5 py-2 text-left text-xs font-medium text-text-secondary hover:bg-white/[0.07] hover:text-text-primary focus-visible:bg-white/[0.09] focus-visible:text-text-primary focus-visible:outline-none transition-colors cursor-pointer"
             >
-              <Share2 className="h-3.5 w-3.5 text-accent-primary shrink-0" />
+              <Share2 className="h-3.5 w-3.5 text-accent-primary-text shrink-0" />
               <span>Share</span>
             </button>
             <button

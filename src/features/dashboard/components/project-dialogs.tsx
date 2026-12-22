@@ -96,7 +96,7 @@ export function ProjectDialogsComponent({ state }: ProjectDialogsProps) {
       <Dialog open={true} onOpenChange={closeDialog}>
         <DialogContent showCloseButton className="sm:max-w-[540px]">
           <DialogHeader className="flex-row items-center gap-3 pr-8">
-            <FolderPlus className="h-5 w-5 shrink-0 text-accent-primary" />
+            <FolderPlus className="h-5 w-5 shrink-0 text-text-secondary" />
             <div>
               <DialogTitle className="text-base font-semibold">New project</DialogTitle>
               <DialogDescription className="text-xs text-text-muted">
@@ -122,21 +122,21 @@ export function ProjectDialogsComponent({ state }: ProjectDialogsProps) {
                     })
                   }
                 }}
-                className="h-10 rounded-xl bg-bg-base/85 border-white/[0.09] text-text-primary placeholder:text-text-faint focus-visible:border-accent-primary/65"
+                className="h-10 rounded-xl bg-bg-base/85 border-white/[0.09] text-text-primary placeholder:text-text-faint focus-visible:border-accent-primary-text/65"
               />
             </div>
 
             <div className="space-y-1.5">
               <div className="flex items-center justify-between">
                 <label className="text-[11px] font-medium text-text-muted uppercase tracking-wider flex items-center gap-1.5">
-                  <LayoutTemplate className="h-3 w-3 text-accent-primary" />
+                  <LayoutTemplate className="h-3 w-3 text-text-secondary" />
                   <span>Starting Template</span>
                 </label>
                 {selectedTemplate && (
                   <button
                     type="button"
                     onClick={() => setSelectedTemplateSlug('')}
-                    className="text-[11px] text-accent-primary hover:underline cursor-pointer"
+                    className="text-[11px] text-accent-primary-text hover:underline cursor-pointer"
                   >
                     Use blank canvas
                   </button>
@@ -151,7 +151,7 @@ export function ProjectDialogsComponent({ state }: ProjectDialogsProps) {
                     className={cn(
                       'flex flex-col items-start text-left p-2.5 rounded-xl border transition-all cursor-pointer',
                       !selectedTemplateSlug
-                        ? 'bg-accent-primary-dim border-accent-primary/45 text-text-primary'
+                        ? 'bg-accent-primary-dim border-accent-primary-text/45 text-text-primary'
                         : 'bg-white/[0.03] border-transparent text-text-secondary hover:bg-white/[0.06]'
                     )}
                   >
@@ -169,7 +169,7 @@ export function ProjectDialogsComponent({ state }: ProjectDialogsProps) {
                         className={cn(
                           'flex flex-col items-start text-left p-2.5 rounded-xl border transition-all cursor-pointer',
                           isActive
-                            ? 'bg-accent-primary-dim border-accent-primary/45 text-text-primary'
+                            ? 'bg-accent-primary-dim border-accent-primary-text/45 text-text-primary'
                             : 'bg-white/[0.03] border-transparent text-text-secondary hover:bg-white/[0.06]'
                         )}
                       >
@@ -211,7 +211,7 @@ export function ProjectDialogsComponent({ state }: ProjectDialogsProps) {
       <Dialog open={true} onOpenChange={closeDialog}>
         <DialogContent showCloseButton className="sm:max-w-[460px]">
           <DialogHeader className="flex-row items-center gap-3 pr-8">
-            <Pencil className="h-5 w-5 shrink-0 text-accent-primary" />
+            <Pencil className="h-5 w-5 shrink-0 text-text-secondary" />
             <div>
               <DialogTitle className="text-base font-semibold">Rename project</DialogTitle>
               <DialogDescription className="text-xs text-text-muted">
@@ -229,7 +229,7 @@ export function ProjectDialogsComponent({ state }: ProjectDialogsProps) {
                 value={projectName}
                 onChange={(e) => setProjectName(e.target.value)}
                 placeholder="Project name"
-                className="h-10 rounded-xl bg-bg-base/85 border-white/[0.09] text-text-primary placeholder:text-text-faint focus-visible:border-accent-primary/65"
+                className="h-10 rounded-xl bg-bg-base/85 border-white/[0.09] text-text-primary placeholder:text-text-faint focus-visible:border-accent-primary-text/65"
                 onKeyDown={(e) => {
                   if (e.key === 'Enter' && selectedProject?._id && projectName.trim()) {
                     e.preventDefault()
@@ -354,7 +354,7 @@ export function ProjectDialogsComponent({ state }: ProjectDialogsProps) {
       <Dialog open={true} onOpenChange={closeDialog}>
         <DialogContent showCloseButton className="sm:max-w-[480px]">
           <DialogHeader className="flex-row items-center gap-3 pr-8">
-            <Tag className="h-5 w-5 shrink-0 text-accent-primary" />
+            <Tag className="h-5 w-5 shrink-0 text-text-secondary" />
             <div className="min-w-0">
               <DialogTitle className="text-base font-semibold">Manage tags</DialogTitle>
               <DialogDescription className="text-xs text-text-muted truncate">
@@ -376,7 +376,7 @@ export function ProjectDialogsComponent({ state }: ProjectDialogsProps) {
                     addDraftTag(tagInput)
                   }
                 }}
-                className="h-9 rounded-xl bg-bg-base/85 border-border-default text-text-primary placeholder:text-text-faint text-xs focus-visible:border-accent-primary/65"
+                className="h-9 rounded-xl bg-bg-base/85 border-border-default text-text-primary placeholder:text-text-faint text-xs focus-visible:border-accent-primary-text/65"
               />
               <EditorButton
                 tone="surface"
@@ -405,7 +405,7 @@ export function ProjectDialogsComponent({ state }: ProjectDialogsProps) {
                       key={tag}
                       type="button"
                       onClick={() => toggleTag(tag)}
-                      className="inline-flex items-center gap-1.5 rounded-lg bg-accent-primary-dim border border-accent-primary/35 px-2.5 py-1 text-xs font-medium text-accent-primary hover:bg-accent-primary/20 transition-colors cursor-pointer"
+                      className="inline-flex items-center gap-1.5 rounded-lg bg-accent-primary-dim border border-accent-primary-text/35 px-2.5 py-1 text-xs font-medium text-accent-primary-text hover:bg-accent-primary/35 transition-colors cursor-pointer"
                     >
                       <span>#{tag}</span>
                       <X className="h-3 w-3" />
@@ -485,7 +485,7 @@ export function ProjectDialogsComponent({ state }: ProjectDialogsProps) {
       <Dialog open={true} onOpenChange={closeDialog}>
         <DialogContent showCloseButton className="sm:max-w-[480px]">
           <DialogHeader className="flex-row items-center gap-3 pr-8">
-            <Info className="h-5 w-5 shrink-0 text-accent-primary" />
+            <Info className="h-5 w-5 shrink-0 text-text-secondary" />
             <div className="min-w-0">
               <DialogTitle className="text-base font-semibold truncate">
                 {selectedProject.name}

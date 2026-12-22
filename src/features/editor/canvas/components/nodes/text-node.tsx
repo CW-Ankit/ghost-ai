@@ -81,7 +81,7 @@ function TextNodeComponent({ id, data, selected }: NodeProps<CanvasNode>) {
       className={cn(
         'relative w-full min-w-[60px] min-h-[28px] flex items-center justify-center',
         locked ? 'cursor-default' : 'cursor-text',
-        selected && 'ring-1 ring-accent-primary/50 rounded-lg'
+        selected && 'ring-1 ring-accent-primary-text/55 rounded-lg'
       )}
       style={{ opacity: opacity / 100 }}
       onDoubleClick={(e) => {
@@ -94,7 +94,7 @@ function TextNodeComponent({ id, data, selected }: NodeProps<CanvasNode>) {
         isVisible={selected && !isReadOnly && !locked}
         minWidth={60}
         minHeight={28}
-        handleClassName="border-accent-primary bg-accent-primary"
+        handleClassName="border-accent-primary-text bg-accent-primary"
       />
       {isEditing ? (
         <textarea

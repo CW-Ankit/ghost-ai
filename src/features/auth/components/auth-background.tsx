@@ -59,7 +59,7 @@ export function AuthBackground() {
       particles.forEach((p) => {
         ctx.beginPath()
         ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2)
-        ctx.fillStyle = 'rgba(0, 200, 212, 0.3)'
+        ctx.fillStyle = 'rgba(91, 168, 220, 0.32)'
         ctx.fill()
       })
 
@@ -76,7 +76,7 @@ export function AuthBackground() {
             ctx.beginPath()
             ctx.moveTo(p1.x, p1.y)
             ctx.lineTo(p2.x, p2.y)
-            ctx.strokeStyle = `rgba(0, 200, 212, ${0.15 * (1 - dist / 150)})`
+            ctx.strokeStyle = `rgba(91, 168, 220, ${0.18 * (1 - dist / 150)})`
             ctx.stroke()
           }
         }

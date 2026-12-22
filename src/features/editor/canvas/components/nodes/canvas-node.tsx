@@ -119,7 +119,7 @@ function RoughNodeShape({
             key={idx}
             d={p.d}
             fill={p.fill || 'none'}
-            stroke={selected && isOutlineStroke ? '#00c8d4' : p.stroke || 'none'}
+            stroke={selected && isOutlineStroke ? 'var(--accent-primary-text)' : p.stroke || 'none'}
             strokeWidth={
               selected && isOutlineStroke
                 ? Math.max(p.strokeWidth ?? strokeWidth, 2)
@@ -135,7 +135,7 @@ function RoughNodeShape({
 }
 
 const HANDLE_BASE_CLASS =
-  'ghost-node-handle !w-3 !h-3 !bg-[#0d1117] !border-2 !border-accent-primary/80 hover:!border-accent-primary hover:!bg-accent-primary/30 hover:!scale-125 transition-all duration-150'
+  'ghost-node-handle !w-3 !h-3 !bg-bg-surface !border-2 !border-accent-primary-text/80 hover:!border-accent-primary-text hover:!bg-accent-primary/35 hover:!scale-125 transition-all duration-150'
 
 function CanvasNodeComponent({ id, data, selected, width, height }: NodeProps<CanvasNodeType>) {
   const { setNodes } = useReactFlow<CanvasNodeType>()
@@ -225,8 +225,8 @@ function CanvasNodeComponent({ id, data, selected, width, height }: NodeProps<Ca
           className={cn(
             'absolute -top-3 -right-2 px-1.5 py-0.5 rounded-md text-[9px] font-semibold tracking-wider uppercase select-none shadow-md z-30 pointer-events-none transition-all duration-300 animate-in fade-in zoom-in-90',
             data.diff === 'added'
-              ? 'bg-accent-primary-dim text-accent-primary border border-accent-primary/60'
-              : 'bg-accent-ai-dim text-accent-ai-text border border-accent-ai/60'
+              ? 'bg-accent-primary-dim text-accent-primary-text border border-accent-primary-text/60'
+              : 'bg-bg-elevated text-text-primary border border-border-subtle'
           )}
         >
           {data.diff === 'added' ? '+ New' : 'Updated'}
@@ -237,7 +237,7 @@ function CanvasNodeComponent({ id, data, selected, width, height }: NodeProps<Ca
         minWidth={48}
         minHeight={40}
         keepAspectRatio={shiftHeld}
-        handleClassName="border-accent-primary bg-accent-primary"
+        handleClassName="border-accent-primary-text bg-accent-primary"
       />
       {locked && selected && (
         <div className="absolute -top-5 left-1/2 -translate-x-1/2 text-[9px] text-text-muted uppercase tracking-wider select-none">
@@ -305,9 +305,9 @@ function CanvasNodeComponent({ id, data, selected, width, height }: NodeProps<Ca
         className={cn(
           'relative w-full h-full transition-all duration-200 flex items-center justify-center text-center',
           data.diff === 'added' &&
-            'ring-2 ring-accent-primary/60 ring-offset-2 ring-offset-bg-base rounded-xl',
+            'ring-2 ring-accent-primary-text/65 ring-offset-2 ring-offset-bg-base rounded-xl',
           data.diff === 'modified' &&
-            'ring-2 ring-accent-ai/60 ring-offset-2 ring-offset-bg-base rounded-xl'
+            'ring-2 ring-accent-primary-text/60 ring-offset-2 ring-offset-bg-base rounded-xl'
         )}
       >
         <RoughNodeShape

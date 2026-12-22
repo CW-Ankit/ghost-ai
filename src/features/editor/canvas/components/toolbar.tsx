@@ -67,7 +67,7 @@ function ToolButton({
         compact ? 'w-7 h-7' : 'w-8 h-8',
         'disabled:pointer-events-none disabled:opacity-35',
         active
-          ? 'bg-accent-primary/18 text-accent-primary shadow-[inset_0_0_0_1px_rgba(0,200,212,0.55)]'
+          ? 'bg-accent-primary-dim text-accent-primary-text shadow-[inset_0_0_0_1px_rgba(91,168,220,0.48)]'
           : 'text-text-secondary hover:text-text-primary hover:bg-white/[0.06]'
       )}
     >
@@ -75,14 +75,14 @@ function ToolButton({
       <span
         className={cn(
           'pointer-events-none absolute right-0.5 bottom-0.5 text-[8px] font-mono leading-none',
-          active ? 'text-accent-primary' : 'text-text-faint'
+          active ? 'text-accent-primary-text' : 'text-text-faint'
         )}
       >
         {badge}
       </span>
       {showTooltip && (
         <div className="pointer-events-none absolute top-full mt-2 left-1/2 -translate-x-1/2 opacity-0 group-hover:opacity-100 transition-opacity z-50">
-          <div className="flex items-center gap-1.5 px-2 py-1 bg-[#0b1016]/95 backdrop-blur-xl rounded-md shadow-xl whitespace-nowrap">
+          <div className="flex items-center gap-1.5 px-2 py-1 bg-bg-surface/95 backdrop-blur-xl rounded-md shadow-xl whitespace-nowrap">
             <span className="text-[11px] text-text-primary">{label}</span>
             <kbd className="text-[10px] text-text-muted font-mono bg-white/[0.06] px-1 rounded">
               {hotkey}
@@ -133,7 +133,7 @@ export function CanvasToolbar() {
       className="absolute top-3.5 left-1/2 -translate-x-1/2 z-40 max-w-[calc(100%-2rem)]"
     >
       <div className={cn(
-        'flex items-center gap-0.5 bg-[#0d1117]/92 backdrop-blur-xl rounded-xl shadow-[0_8px_32px_rgba(0,0,0,0.55)] overflow-x-auto no-scrollbar',
+        'flex items-center gap-0.5 bg-bg-surface/92 backdrop-blur-xl rounded-xl shadow-[0_8px_32px_rgba(0,0,0,0.55)] overflow-x-auto no-scrollbar',
         compact ? 'px-1 py-0.5' : 'px-1.5 py-1'
       )}>
         {/* Lock active tool toggle */}
@@ -148,7 +148,7 @@ export function CanvasToolbar() {
                 'relative flex items-center justify-center rounded-lg transition-all duration-150 shrink-0',
                 compact ? 'w-7 h-7' : 'w-8 h-8',
                 toolLocked
-                  ? 'bg-accent-primary/18 text-accent-primary shadow-[inset_0_0_0_1px_rgba(0,200,212,0.5)]'
+                  ? 'bg-accent-primary-dim text-accent-primary-text shadow-[inset_0_0_0_1px_rgba(91,168,220,0.48)]'
                   : 'text-text-muted hover:text-text-primary hover:bg-white/[0.06]'
               )}
             >

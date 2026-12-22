@@ -422,7 +422,7 @@ function DiagramSvg({ template, detailed = false, svgIdPrefix }: DiagramSvgProps
                   height={20}
                   rx={6}
                   fill="#0b121b"
-                  stroke="rgba(126, 203, 212, 0.25)"
+                  stroke="rgba(91, 168, 220, 0.25)"
                   strokeWidth="1"
                 />
                 <text
@@ -475,7 +475,7 @@ function TemplateThumbnail({ template }: { template: CanvasTemplate }) {
         className="pointer-events-none absolute inset-0 opacity-75 group-hover:opacity-100 transition-opacity duration-300"
         style={{
           background:
-            'radial-gradient(ellipse 75% 65% at 50% 48%, rgba(0, 200, 212, 0.085), transparent 72%)',
+            'radial-gradient(ellipse 75% 65% at 50% 48%, rgba(1, 73, 124, 0.16), transparent 72%)',
         }}
       />
 
@@ -578,7 +578,7 @@ function InteractiveTemplatePreview({ template }: { template: CanvasTemplate }) 
           className="pointer-events-none absolute inset-0"
           style={{
             background:
-              'radial-gradient(ellipse 70% 60% at 50% 50%, rgba(0, 200, 212, 0.08), transparent 72%)',
+              'radial-gradient(ellipse 70% 60% at 50% 50%, rgba(1, 73, 124, 0.14), transparent 72%)',
           }}
         />
 
@@ -837,7 +837,7 @@ export function StarterTemplatesModal({
                         {COMPLEXITY_LABELS[previewTemplate.complexity] ||
                           previewTemplate.complexity}
                       </span>
-                      <span className="text-[11px] px-2 py-0.5 rounded-md bg-accent-primary-dim text-accent-primary shrink-0">
+                      <span className="text-[11px] px-2 py-0.5 rounded-md bg-accent-primary-dim text-accent-primary-text shrink-0">
                         {previewTemplate.category}
                       </span>
                     </div>
@@ -864,7 +864,7 @@ export function StarterTemplatesModal({
                 <div className="relative flex items-center justify-between gap-3 min-h-[40px]">
                   {!searchExpanded && (
                     <div className="flex items-center gap-2.5 min-w-0">
-                      <LayoutTemplate className="h-5 w-5 shrink-0 text-accent-primary" />
+                      <LayoutTemplate className="h-5 w-5 shrink-0 text-accent-primary-text" />
                       <DialogTitle className="text-lg font-semibold truncate">
                         Starter Blueprints
                       </DialogTitle>
@@ -1008,14 +1008,14 @@ export function StarterTemplatesModal({
                         >
                           <div>
                             <div className="flex items-center justify-between gap-2 mb-1.5">
-                              <h3 className="font-semibold text-text-primary group-hover:text-accent-primary transition-colors text-base truncate">
+                              <h3 className="font-semibold text-text-primary group-hover:text-accent-primary-text transition-colors text-base truncate">
                                 {template.name}
                               </h3>
                               <div className="flex items-center gap-1.5 shrink-0">
                                 <span className="text-[10px] uppercase tracking-wider px-2 py-0.5 rounded-md bg-white/[0.05] text-text-muted">
                                   {COMPLEXITY_LABELS[template.complexity] || template.complexity}
                                 </span>
-                                <span className="text-[11px] px-2 py-0.5 rounded-md bg-accent-primary-dim text-accent-primary">
+                                <span className="text-[11px] px-2 py-0.5 rounded-md bg-accent-primary-dim text-accent-primary-text">
                                   {template.category}
                                 </span>
                               </div>
@@ -1045,7 +1045,7 @@ export function StarterTemplatesModal({
                               onClick={() => setPreviewTemplate(template)}
                               className="px-3.5"
                             >
-                              <Eye className="h-3.5 w-3.5 text-accent-primary" />
+                              <Eye className="h-3.5 w-3.5 text-accent-primary-text" />
                               Preview
                             </EditorButton>
                             <EditorButton

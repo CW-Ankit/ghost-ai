@@ -20,7 +20,7 @@ export function useOrganizationModal() {
         appearance: {
           elements: {
             modalContent: 'bg-transparent! border-0! shadow-none!',
-            cardBox: 'border-0! shadow-2xl! rounded-3xl! bg-[#0e141c]/95! overflow-hidden!',
+            cardBox: 'border-0! shadow-2xl! rounded-3xl! bg-bg-surface/95! overflow-hidden!',
             navbar: 'border-0! mr-0! bg-white/[0.02]!',
             scrollBox: 'border-0! m-0! rounded-none! bg-transparent!',
             membersPageInviteButton: '!hidden',

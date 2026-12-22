@@ -138,7 +138,7 @@ export function CanvasControlBar({
       className="absolute bottom-4 left-4 z-40 flex items-center gap-2"
     >
       {/* Excalidraw-style Zoom Capsule */}
-      <div className="relative flex items-center gap-0.5 p-1 bg-[#0d1117]/92 backdrop-blur-xl rounded-xl shadow-xl">
+      <div className="relative flex items-center gap-0.5 p-1 bg-bg-surface/92 backdrop-blur-xl rounded-xl shadow-xl">
         <EditorButton
           tone="socket"
           size="icon-sm"
@@ -180,7 +180,7 @@ export function CanvasControlBar({
         </EditorButton>
 
         {zoomMenuOpen && (
-          <div className="absolute bottom-full left-0 mb-2 w-44 p-1 bg-[#0e141c]/95 backdrop-blur-2xl rounded-xl shadow-2xl z-50">
+          <div className="absolute bottom-full left-0 mb-2 w-44 p-1 bg-bg-surface/95 backdrop-blur-2xl rounded-xl shadow-2xl z-50">
             {ZOOM_PRESETS.map((level) => (
               <button
                 key={level}
@@ -192,7 +192,7 @@ export function CanvasControlBar({
                 className={cn(
                   'w-full flex items-center justify-between px-2.5 py-1.5 text-xs rounded-lg transition-colors text-left',
                   Math.round(zoom * 100) === level * 100
-                    ? 'bg-accent-primary/15 text-accent-primary'
+                    ? 'bg-accent-primary-dim text-accent-primary-text'
                     : 'text-text-primary hover:bg-white/[0.06]'
                 )}
               >
@@ -226,7 +226,7 @@ export function CanvasControlBar({
 
       {/* Undo / Redo Capsule */}
       {!isReadOnly && (
-        <div className="flex items-center gap-0.5 p-1 bg-[#0d1117]/92 backdrop-blur-xl rounded-xl shadow-xl">
+        <div className="flex items-center gap-0.5 p-1 bg-bg-surface/92 backdrop-blur-xl rounded-xl shadow-xl">
           <EditorButton
             tone="socket"
             size="icon-sm"
@@ -251,7 +251,7 @@ export function CanvasControlBar({
       )}
 
       {/* Quick Canvas Toggles & Export Capsule */}
-      <div className="relative flex items-center gap-0.5 p-1 bg-[#0d1117]/92 backdrop-blur-xl rounded-xl shadow-xl">
+      <div className="relative flex items-center gap-0.5 p-1 bg-bg-surface/92 backdrop-blur-xl rounded-xl shadow-xl">
         {!isReadOnly && onAutoLayout && (
           <EditorButton
             tone="socket"
@@ -272,7 +272,7 @@ export function CanvasControlBar({
             aria-label="Toggle snap to grid"
             title={settings.snapToGrid ? 'Snap to grid: On' : 'Snap to grid: Off'}
           >
-            <Magnet className={cn('h-3.5 w-3.5', settings.snapToGrid && 'text-accent-primary')} />
+            <Magnet className={cn('h-3.5 w-3.5', settings.snapToGrid && 'text-accent-primary-text')} />
           </EditorButton>
         )}
         <EditorButton
@@ -283,7 +283,7 @@ export function CanvasControlBar({
           aria-label="Toggle minimap"
           title={settings.showMinimap ? 'Hide minimap' : 'Show minimap'}
         >
-          <MapIcon className={cn('h-3.5 w-3.5', settings.showMinimap && 'text-accent-primary')} />
+          <MapIcon className={cn('h-3.5 w-3.5', settings.showMinimap && 'text-accent-primary-text')} />
         </EditorButton>
         <div className="h-4 w-px bg-white/[0.08] mx-0.5" />
         <EditorButton
@@ -305,7 +305,7 @@ export function CanvasControlBar({
         </EditorButton>
 
         {exportMenuOpen && (
-          <div className="absolute bottom-full right-0 mb-2 w-48 p-1 bg-[#0e141c]/95 backdrop-blur-2xl rounded-xl shadow-2xl z-50">
+          <div className="absolute bottom-full right-0 mb-2 w-48 p-1 bg-bg-surface/95 backdrop-blur-2xl rounded-xl shadow-2xl z-50">
             <button
               type="button"
               onClick={() => runExport('png')}

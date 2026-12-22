@@ -60,8 +60,8 @@ const TIERS: PricingTier[] = [
     featured: true,
     ctaLabel: 'Upgrade to Pro',
     icon: <Rocket className="h-5 w-5 text-text-primary" />,
-    colors: ['var(--text-primary)', 'var(--accent-primary)', 'var(--accent-ai-text)'],
-    glowColor: 'var(--accent-primary)',
+    colors: ['var(--text-primary)', 'var(--accent-primary-text)', 'var(--accent-primary)'],
+    glowColor: 'var(--accent-primary-text)',
     shape: 'square',
     trigger: 'always',
     gap: 7,
@@ -82,8 +82,8 @@ const TIERS: PricingTier[] = [
     price: PLAN_CONFIGS.team.priceUsdPerMonth,
     ctaLabel: 'Upgrade to Teams',
     icon: <Users className="h-5 w-5 text-text-primary" />,
-    colors: ['var(--text-primary)', 'var(--accent-ai-text)', 'var(--accent-ai)'],
-    glowColor: 'var(--accent-ai)',
+    colors: ['var(--text-primary)', 'var(--text-secondary)', 'var(--border-subtle)'],
+    glowColor: 'var(--text-secondary)',
     shape: 'diamond',
     trigger: 'hover',
     gap: 9,
@@ -115,7 +115,7 @@ export function PricingSection({ isSignedIn: initialSignedIn = false }: PricingS
       className="mx-auto w-full max-w-6xl scroll-mt-8 space-y-10 px-6 pt-12 pb-36 outline-none"
     >
       <div className="max-w-2xl space-y-3">
-        <p className="font-mono text-xs font-medium tracking-[0.14em] text-accent-primary uppercase">
+        <p className="font-mono text-xs font-medium tracking-[0.14em] text-accent-primary-text uppercase">
           Pricing
         </p>
         <h2 className="font-heading text-3xl font-bold tracking-tight text-text-primary sm:text-4xl">
@@ -154,7 +154,7 @@ export function PricingSection({ isSignedIn: initialSignedIn = false }: PricingS
               <div className="space-y-6">
                 <div className="flex items-center justify-between gap-3">
                   <div className="flex items-center gap-3">
-                    <span className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-[linear-gradient(180deg,#2a2a33_0%,#16161c_100%)] shadow-[inset_0_1px_0_rgba(255,255,255,0.16),inset_0_0_0_1px_rgba(255,255,255,0.08),0_6px_14px_-4px_rgba(0,0,0,0.85)]">
+                    <span className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-[linear-gradient(180deg,var(--bg-subtle)_0%,var(--bg-elevated)_100%)] shadow-[inset_0_1px_0_rgba(229,229,229,0.14),inset_0_0_0_1px_rgba(229,229,229,0.08),0_6px_14px_-4px_rgba(0,0,0,0.85)]">
                       {tier.icon}
                     </span>
                     <h3 className="font-heading text-base font-semibold text-text-primary">
@@ -186,7 +186,7 @@ export function PricingSection({ isSignedIn: initialSignedIn = false }: PricingS
                       <Check
                         className={cn(
                           'h-4 w-4 shrink-0',
-                          tier.featured ? 'text-accent-primary' : 'text-text-muted'
+                          tier.featured ? 'text-accent-primary-text' : 'text-text-muted'
                         )}
                       />
                       <span>{feature}</span>
@@ -198,10 +198,10 @@ export function PricingSection({ isSignedIn: initialSignedIn = false }: PricingS
               <Link
                 href={ctaHref}
                 className={cn(
-                  'inline-flex h-11 w-full items-center justify-center rounded-xl text-sm font-medium transition-[transform,filter,background-color] duration-200 active:translate-y-px focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-primary',
+                  'inline-flex h-11 w-full items-center justify-center rounded-xl text-sm font-medium transition-[transform,filter,background-color] duration-200 active:translate-y-px focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-primary-text',
                   tier.featured
-                    ? 'bg-[linear-gradient(180deg,#33dce6_0%,#00c8d4_100%)] font-semibold text-bg-base shadow-[inset_0_1px_0_rgba(255,255,255,0.45),0_10px_24px_-6px_rgba(0,200,212,0.4)] hover:brightness-105'
-                    : 'bg-[linear-gradient(180deg,#2d2c36_0%,#1b1a21_100%)] text-text-primary shadow-[inset_0_1px_0_rgba(255,255,255,0.14),inset_0_0_0_1px_rgba(255,255,255,0.08),0_8px_18px_-6px_rgba(0,0,0,0.85)] hover:bg-[linear-gradient(180deg,#353440_0%,#222129_100%)]'
+                    ? 'bg-[linear-gradient(180deg,color-mix(in_oklab,var(--accent-primary)_88%,white)_0%,var(--accent-primary)_100%)] font-semibold text-primary-foreground shadow-[inset_0_1px_0_rgba(229,229,229,0.22),0_10px_24px_-6px_color-mix(in_srgb,var(--accent-primary)_55%,transparent)] hover:brightness-110'
+                    : 'bg-[linear-gradient(180deg,var(--bg-subtle)_0%,var(--bg-elevated)_100%)] text-text-primary shadow-[inset_0_1px_0_rgba(229,229,229,0.12),inset_0_0_0_1px_rgba(229,229,229,0.08),0_8px_18px_-6px_rgba(0,0,0,0.85)] hover:brightness-110'
                 )}
               >
                 {tier.ctaLabel}

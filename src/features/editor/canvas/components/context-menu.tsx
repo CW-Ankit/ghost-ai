@@ -268,7 +268,7 @@ export function ContextMenu({
     <div
       ref={menuRef}
       data-canvas-chrome="true"
-      className="fixed z-[200] w-[210px] p-1.5 bg-[#0e141c]/95 backdrop-blur-2xl rounded-xl shadow-[0_16px_40px_-8px_rgba(0,0,0,0.88)]"
+      className="fixed z-[200] w-[210px] p-1.5 bg-bg-surface/95 backdrop-blur-2xl rounded-xl shadow-[0_16px_40px_-8px_rgba(0,0,0,0.88)]"
       style={{ left, top }}
     >
       {node && (

@@ -51,7 +51,7 @@ export function CanvasToolProvider({
     const mapped = resolveSettingsColorKey(settings.defaultShapeColor)
     if (prevShapeColorRef.current === null) {
       prevShapeColorRef.current = settings.defaultShapeColor
-      if (settings.defaultShapeColor !== '#7ecbd4' && mapped) {
+      if (settings.defaultShapeColor !== '#5ba8dc' && mapped) {
         queueMicrotask(() => setToolDefaults((prev) => ({ ...prev, color: mapped })))
       }
       return
