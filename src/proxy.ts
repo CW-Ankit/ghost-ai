@@ -4,6 +4,8 @@ import { resolveClerkProxyUrl, resolveClerkRouteUrl } from '@/lib/clerk-proxy'
 
 const PUBLIC_ROUTE_PATTERNS = [
   /^\/$/,
+  /^\/privacy(?:\/.*)?$/,
+  /^\/terms(?:\/.*)?$/,
   /^\/sign-in(?:\/.*)?$/,
   /^\/sign-up(?:\/.*)?$/,
   /^\/invite(?:\/.*)?$/,

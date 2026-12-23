@@ -243,6 +243,10 @@ export function useAiArchitectSession(params: { projectId?: string; isReadOnly?:
     attachments?: string[]
   }) => {
     if (isReadOnly) return
+    if (isSomeoneElseThinking) {
+      toast.info(`${collaboratorThinkingName} is generating right now. Wait a moment and try again.`)
+      return
+    }
     if (!projectId) {
       toast.error('Project not found')
       return
@@ -296,6 +300,10 @@ export function useAiArchitectSession(params: { projectId?: string; isReadOnly?:
 
   const handleSendMessage = async (textToSend: string, detail?: PromptBarSendDetail) => {
     if (isReadOnly) return
+    if (isSomeoneElseThinking) {
+      toast.info(`${collaboratorThinkingName} is generating right now. Wait a moment and try again.`)
+      return
+    }
     const rawContent = textToSend.trim()
     if (!rawContent || isGeneratingDesign) return
 

@@ -205,4 +205,28 @@ export default defineSchema({
     neuronsEstimated: v.number(),
     lastRequestAt: v.number(),
   }).index('by_scopeKey_and_dayKey', ['scopeKey', 'dayKey']),
+
+  waitlist: defineTable({
+    email: v.string(),
+    userId: v.optional(v.string()),
+    planInterest: v.union(v.literal('pro'), v.literal('team'), v.literal('general')),
+    source: v.string(),
+    note: v.optional(v.string()),
+    createdAt: v.number(),
+    updatedAt: v.number(),
+  })
+    .index('by_email', ['email'])
+    .index('by_createdAt', ['createdAt']),
+
+  feedback: defineTable({
+    userId: v.optional(v.string()),
+    email: v.optional(v.string()),
+    category: v.union(v.literal('bug'), v.literal('feature'), v.literal('general')),
+    message: v.string(),
+    pagePath: v.optional(v.string()),
+    userAgent: v.optional(v.string()),
+    createdAt: v.number(),
+  })
+    .index('by_createdAt', ['createdAt'])
+    .index('by_userId', ['userId']),
 })

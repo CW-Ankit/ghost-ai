@@ -23,6 +23,8 @@ Ghost AI is a real-time collaborative system design workspace. It enables engine
 | **Technical Spec Generator & Export** | Compiling the canvas graph into persistent Markdown technical specifications via Cloudflare Workers AI.               | ✅ Live |
 | **Spec PDF & Print Export**           | Direct PDF compilation and formatted multi-page technical document downloads.                                     | ✅ Live |
 | **Visual Architecture Diffs**         | Highlight newly added or modified nodes/edges after AI refinement passes.                                         | ✅ Live |
+| **Public Beta Waitlist & Feedback**   | Convex-backed waitlist modal for Pro/Team interest and in-app beta feedback/bug reporting.                        | ✅ Live |
+| **Legal & Error Reporting**           | Public `/privacy` and `/terms` routes plus optional Sentry DSN envelope reporting for crashes and 5xx errors.     | ✅ Live |
 
 ---
 
@@ -155,10 +157,10 @@ Open [http://localhost:3000](http://localhost:3000) in your browser.
 
 Ghost AI is designed around a reactive, layered architecture:
 
-- **Metadata Layer (Convex)**: Project metadata, membership access, tags, and debounced snapshot states are stored in Convex. All client views subscribe reactively over WebSockets.
+- **Metadata Layer (Convex)**: Project metadata, membership access, org invites, notifications, quotas, waitlist, and feedback are stored in Convex. All client views subscribe reactively over WebSockets.
 - **High-Frequency State (Liveblocks)**: Real-time interactions (node movement, edge connections, cursors) are synchronized with sub-50ms latency using Liveblocks rooms.
-- **Durable AI Layer (Trigger.dev - Roadmap)**: Long-running generation jobs run asynchronously to prevent request timeouts and provide resilient retry loops.
-- **Artifact Layer (Vercel Blob - Roadmap)**: Large technical specifications and raw canvas graph exports are offloaded to object storage with URLs referenced in the database.
+- **Durable AI Layer (Convex Actions + Cloudflare Workers AI)**: Long-running generation jobs run asynchronously inside Convex actions using daily-verified Cloudflare Workers AI models, strict plan quotas, and a global free-tier Neuron circuit breaker.
+- **Artifact Layer (Vercel Blob)**: Large technical specifications and canvas JSON snapshots are offloaded to Vercel Blob (with a data-URL fallback in local development), with URL references stored in Convex.
 
 ---
 
@@ -166,9 +168,9 @@ Ghost AI is designed around a reactive, layered architecture:
 
 The app adheres strictly to a **Dark Technical Workspace** design language:
 
-- **Surface Palette**: Near-black foundations (`#080809`), deep elevated surfaces (`#111113`), and subtle border treatments (`#26262b`).
-- **Accents**: High-contrast vivid cyan (`#00c8d4`) for primary interactions and indigo/purple for AI workflows.
-- **Typography**: Geist Sans for interface typography and Geist Mono for identifiers and code blocks.
+- **Surface Palette**: Deep dark navy-neutral foundations (`#000814` base, `#0b0d11` surface, `#12151a` elevated, `#1a1e24` subtle) and low-contrast borders (`#232830`, `#323842`).
+- **Accents**: Deep blue primary CTA fill (`#01497c`) with accessible tint (`#5ba8dc`) for links, focus rings, and transient canvas selection cues, paired with off-white primary text (`#e5e5e5`).
+- **Typography**: Self-hosted Google Sans Flex for interface typography and JetBrains Mono for identifiers and code blocks.
 
 ---
 

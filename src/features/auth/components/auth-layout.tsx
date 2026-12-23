@@ -29,6 +29,18 @@ export function AuthLayout({ children, title }: AuthLayoutProps) {
         </Link>
 
         <div className="w-full">{children}</div>
+
+        <p className="text-center text-[11px] text-text-faint">
+          By continuing, you agree to our{' '}
+          <Link href="/terms" className="text-text-muted hover:text-text-primary underline underline-offset-4">
+            Terms
+          </Link>{' '}
+          and{' '}
+          <Link href="/privacy" className="text-text-muted hover:text-text-primary underline underline-offset-4">
+            Privacy Policy
+          </Link>
+          .
+        </p>
       </div>
     </div>
   )

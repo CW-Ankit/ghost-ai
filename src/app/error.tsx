@@ -4,6 +4,7 @@ import React, { useEffect } from 'react'
 import { RefreshCw } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { GhostErrorTripped, GhostShieldBlocked } from '@/components/illustrations'
+import { reportError } from '@/lib/error-reporting'
 
 export default function GlobalError({
   error,
@@ -14,6 +15,11 @@ export default function GlobalError({
 }) {
   useEffect(() => {
     console.error('Application runtime error:', error)
+    reportError(error, {
+      source: 'app_error_boundary',
+      path: typeof window !== 'undefined' ? window.location.pathname : undefined,
+      tags: error.digest ? { digest: error.digest } : undefined,
+    })
   }, [error])
 
   const isClerkBlocked =

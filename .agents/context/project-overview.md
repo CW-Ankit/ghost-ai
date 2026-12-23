@@ -38,7 +38,7 @@ Ghost AI is a real-time collaborative system design workspace. Users describe a 
 
 - Shared real-time canvas using Liveblocks and React Flow.
 - Live cursors, presence indicators, and node/edge editing.
-- Canvas snapshots persisted to the filesystem.
+- Canvas snapshots persisted to Vercel Blob (with metadata in Convex).
 
 ### Starter System Designs
 
@@ -51,12 +51,12 @@ Ghost AI is a real-time collaborative system design workspace. Users describe a 
 
 - AI generates a system design from a user-supplied prompt.
 - Output is structured as canvas nodes and edges written into the shared room.
-- Generation runs as a durable background task.
+- Generation runs as a durable Convex background action using Cloudflare Workers AI.
 
 ### Spec Generation
 
 - The current canvas graph is converted into a Markdown technical specification, optionally guided by custom instructions and a spec template.
-- Specs are persisted as files and linked to the project in the database.
+- Specs are persisted to Vercel Blob (with a data-URL fallback in local dev) and linked to the project in Convex.
 - Users can preview (full GFM Markdown), edit in-app, print/export PDF, and download generated specs.
 
 ### Project Lifecycle (Archive, Trash, Pinning, Tags)
@@ -75,15 +75,19 @@ Ghost AI is a real-time collaborative system design workspace. Users describe a 
 - Real-time shared canvas with nodes, edges (connect, detach, reconnect), and presence
 - AI-powered architecture generation from prompts
 - AI-powered Markdown spec generation (with custom instructions & templates) and in-app Markdown editing
-- Persistent storage for project metadata and generated artifacts
-- Spec download
+- Free public beta pricing posture: strict Starter quotas remain active, and Pro/Team CTAs collect early-access waitlist sign-ups in Convex
+- In-app beta feedback submission persisted in Convex
+- Public `/privacy` and `/terms` legal pages and optional Sentry error reporting
+- Persistent storage for project metadata (Convex) and generated artifacts (Vercel Blob)
+- Spec download (Markdown & PDF/print) and canvas export (PNG/SVG/JSON)
 
 ### Out Of Scope
 
-- Live payment gateway / Stripe checkout integration (retention pack upgrades are surfaced as plan tier previews)
-- Enterprise permission tiers beyond owner and collaborator
-- Versioned spec history and review workflows
-- Production object storage migration
+- Live payment gateway / Stripe checkout integration (deferred until post-beta)
+- Enterprise permission tiers beyond owner, org admin/member, and collaborator
+- Persistent AI chat history across reloads (deferred to Pro/Team post-beta)
+- Versioned canvas/spec history and review workflows (deferred to Pro/Team post-beta)
+- Cross-device workspace settings sync (kept in `localStorage` for beta)
 - Mobile-native applications
 
 ## Success Criteria

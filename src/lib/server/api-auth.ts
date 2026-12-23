@@ -5,6 +5,7 @@ import { get as getBlob, put as putBlob } from '@vercel/blob'
 import { ConvexHttpClient } from 'convex/browser'
 import { NextResponse } from 'next/server'
 import { extractClerkOrgContext } from '@/convex/lib/claims'
+import { reportError } from '@/lib/error-reporting'
 
 export interface ClerkClaimsSummary {
   email: string | null
@@ -398,5 +399,6 @@ export function handleApiError(
   }
 
   // Unknown or unclassified error: never echo upstream/internal messages.
+  reportError(error, { source: 'api_route', status: 500 })
   return NextResponse.json({ error: fallbackMessage }, { status: 500 })
 }

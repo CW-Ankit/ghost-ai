@@ -1,15 +1,19 @@
 'use client'
 
-import type { ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import Link from 'next/link'
 import { useAuth } from '@clerk/nextjs'
 import { Check, Rocket, Sparkles, Users } from 'lucide-react'
 import { PLAN_CONFIGS, formatTokenBudget } from '@/convex/lib/plans'
+import {
+  WaitlistDialog,
+  type WaitlistPlanInterest,
+} from '@/components/layouts/waitlist-dialog'
 import PixelCard from './pixel-card'
 import { cn } from '@/lib/utils'
 
 interface PricingTier {
-  id: string
+  id: 'starter' | 'pro' | 'team'
   name: string
   tagline: string
   price: number
@@ -58,7 +62,7 @@ const TIERS: PricingTier[] = [
     price: PLAN_CONFIGS.pro.priceUsdPerMonth,
     popular: true,
     featured: true,
-    ctaLabel: 'Upgrade to Pro',
+    ctaLabel: 'Join Pro waitlist',
     icon: <Rocket className="h-5 w-5 text-text-primary" />,
     colors: ['var(--text-primary)', 'var(--accent-primary-text)', 'var(--accent-primary)'],
     glowColor: 'var(--accent-primary-text)',
@@ -80,7 +84,7 @@ const TIERS: PricingTier[] = [
     name: PLAN_CONFIGS.team.name,
     tagline: PLAN_CONFIGS.team.tagline,
     price: PLAN_CONFIGS.team.priceUsdPerMonth,
-    ctaLabel: 'Upgrade to Teams',
+    ctaLabel: 'Join Team waitlist',
     icon: <Users className="h-5 w-5 text-text-primary" />,
     colors: ['var(--text-primary)', 'var(--text-secondary)', 'var(--border-subtle)'],
     glowColor: 'var(--text-secondary)',
@@ -106,7 +110,14 @@ interface PricingSectionProps {
 export function PricingSection({ isSignedIn: initialSignedIn = false }: PricingSectionProps) {
   const { isLoaded, isSignedIn } = useAuth()
   const showOpenStudio = isLoaded ? Boolean(isSignedIn) : initialSignedIn
-  const ctaHref = showOpenStudio ? '/editor' : '/sign-up'
+  const starterHref = showOpenStudio ? '/editor' : '/sign-up'
+  const [waitlistOpen, setWaitlistOpen] = useState(false)
+  const [waitlistPlan, setWaitlistPlan] = useState<WaitlistPlanInterest>('pro')
+
+  const openWaitlist = (plan: WaitlistPlanInterest) => {
+    setWaitlistPlan(plan)
+    setWaitlistOpen(true)
+  }
 
   return (
     <section
@@ -119,10 +130,10 @@ export function PricingSection({ isSignedIn: initialSignedIn = false }: PricingS
           Pricing
         </p>
         <h2 className="font-heading text-3xl font-bold tracking-tight text-text-primary sm:text-4xl">
-          Plans for every team.
+          Free during public beta.
         </h2>
         <p className="text-sm leading-relaxed text-text-secondary sm:text-base">
-          Start free. Upgrade when your team needs more.
+          Start on Starter today. Join the waitlist for Pro and Team plans.
         </p>
       </div>
 
@@ -195,21 +206,41 @@ export function PricingSection({ isSignedIn: initialSignedIn = false }: PricingS
                 </ul>
               </div>
 
-              <Link
-                href={ctaHref}
-                className={cn(
-                  'inline-flex h-11 w-full items-center justify-center rounded-xl text-sm font-medium transition-[transform,filter,background-color] duration-200 active:translate-y-px focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-primary-text',
-                  tier.featured
-                    ? 'bg-[linear-gradient(180deg,color-mix(in_oklab,var(--accent-primary)_88%,white)_0%,var(--accent-primary)_100%)] font-semibold text-primary-foreground shadow-[inset_0_1px_0_rgba(229,229,229,0.22),0_10px_24px_-6px_color-mix(in_srgb,var(--accent-primary)_55%,transparent)] hover:brightness-110'
-                    : 'bg-[linear-gradient(180deg,var(--bg-subtle)_0%,var(--bg-elevated)_100%)] text-text-primary shadow-[inset_0_1px_0_rgba(229,229,229,0.12),inset_0_0_0_1px_rgba(229,229,229,0.08),0_8px_18px_-6px_rgba(0,0,0,0.85)] hover:brightness-110'
-                )}
-              >
-                {tier.ctaLabel}
-              </Link>
+              {tier.id === 'starter' ? (
+                <Link
+                  href={starterHref}
+                  className={cn(
+                    'inline-flex h-11 w-full items-center justify-center rounded-xl text-sm font-medium transition-[transform,filter,background-color] duration-200 active:translate-y-px focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-primary-text',
+                    'bg-[linear-gradient(180deg,var(--bg-subtle)_0%,var(--bg-elevated)_100%)] text-text-primary shadow-[inset_0_1px_0_rgba(229,229,229,0.12),inset_0_0_0_1px_rgba(229,229,229,0.08),0_8px_18px_-6px_rgba(0,0,0,0.85)] hover:brightness-110'
+                  )}
+                >
+                  {tier.ctaLabel}
+                </Link>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => openWaitlist(tier.id === 'team' ? 'team' : 'pro')}
+                  className={cn(
+                    'inline-flex h-11 w-full cursor-pointer items-center justify-center rounded-xl text-sm font-medium transition-[transform,filter,background-color] duration-200 active:translate-y-px focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-primary-text',
+                    tier.featured
+                      ? 'bg-[linear-gradient(180deg,color-mix(in_oklab,var(--accent-primary)_88%,white)_0%,var(--accent-primary)_100%)] font-semibold text-primary-foreground shadow-[inset_0_1px_0_rgba(229,229,229,0.22),0_10px_24px_-6px_color-mix(in_srgb,var(--accent-primary)_55%,transparent)] hover:brightness-110'
+                      : 'bg-[linear-gradient(180deg,var(--bg-subtle)_0%,var(--bg-elevated)_100%)] text-text-primary shadow-[inset_0_1px_0_rgba(229,229,229,0.12),inset_0_0_0_1px_rgba(229,229,229,0.08),0_8px_18px_-6px_rgba(0,0,0,0.85)] hover:brightness-110'
+                  )}
+                >
+                  {tier.ctaLabel}
+                </button>
+              )}
             </div>
           </PixelCard>
         ))}
       </div>
+
+      <WaitlistDialog
+        open={waitlistOpen}
+        onOpenChange={setWaitlistOpen}
+        defaultPlan={waitlistPlan}
+        source={`pricing_${waitlistPlan}`}
+      />
     </section>
   )
 }

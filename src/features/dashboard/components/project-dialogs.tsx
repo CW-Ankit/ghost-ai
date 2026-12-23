@@ -1,6 +1,5 @@
 'use client'
 
-import Link from 'next/link'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { useQuery } from 'convex/react'
@@ -17,6 +16,7 @@ import { EditorButton } from '@/components/ui/editor-button'
 import { GhostScrollArea } from '@/components/ui/ghost-scroll-area'
 import { Input } from '@/components/ui/input'
 import { ShareDialog } from './share-dialog'
+import { WaitlistDialog } from '@/components/layouts/waitlist-dialog'
 import { useProjectActions } from '@/hooks/use-project-actions'
 import type { CanvasTemplate } from '@/lib/templates'
 import { DEFAULT_TRASH_RETENTION_DAYS } from '@/convex/lib/specTemplates'
@@ -43,6 +43,7 @@ interface ProjectDialogsProps {
 export function ProjectDialogsComponent({ state }: ProjectDialogsProps) {
   const router = useRouter()
   const [copiedRoomId, setCopiedRoomId] = useState(false)
+  const [waitlistOpen, setWaitlistOpen] = useState(false)
   const {
     activeDialog,
     isLoading,
@@ -264,65 +265,83 @@ export function ProjectDialogsComponent({ state }: ProjectDialogsProps) {
   if (activeDialog === 'delete') {
     const isAlreadyTrashed = Boolean(selectedProject?.trashedAt)
     return (
-      <Dialog open={true} onOpenChange={closeDialog}>
-        <DialogContent showCloseButton className="sm:max-w-[460px]">
-          <DialogHeader className="flex-row items-center gap-3 pr-8">
-            <Trash2 className="h-5 w-5 shrink-0 text-state-error" />
-            <div>
-              <DialogTitle className="text-base font-semibold">
-                {isAlreadyTrashed ? 'Delete forever?' : 'Move to Trash?'}
-              </DialogTitle>
-              <DialogDescription className="text-xs text-text-muted mt-0.5">
-                {isAlreadyTrashed ? (
-                  <>
-                    This permanently deletes <strong>{selectedProject?.name}</strong>, its canvas,
-                    and its specs. This cannot be undone.
-                  </>
-                ) : (
-                  <>
-                    <strong>{selectedProject?.name}</strong> stays in Trash for{' '}
-                    {DEFAULT_TRASH_RETENTION_DAYS} days before being permanently deleted, you can{' '}
-                    <Link
-                      href="/#pricing"
-                      onClick={closeDialog}
-                      className="underline underline-offset-4 hover:text-text-primary transition-colors"
-                    >
-                      upgrade
-                    </Link>{' '}
-                    anytime to have it for longer.
-                  </>
-                )}
-              </DialogDescription>
-            </div>
-          </DialogHeader>
-          <DialogFooter>
-            <EditorButton tone="socket" size="md" onClick={closeDialog}>
-              Cancel
-            </EditorButton>
-            <EditorButton
-              tone="destructive"
-              size="md"
-              onClick={() => {
-                if (!selectedProject?._id || !selectedProject?.roomId) return
-                if (isAlreadyTrashed) {
-                  state.handleDeleteProject(selectedProject._id, selectedProject.roomId)
-                } else {
-                  state.handleMoveToTrash(selectedProject._id, selectedProject.roomId)
-                }
-              }}
-              disabled={isLoading || !selectedProject?._id}
-            >
-              {isLoading
-                ? isAlreadyTrashed
-                  ? 'Deleting...'
-                  : 'Moving...'
-                : isAlreadyTrashed
-                  ? 'Delete Forever'
-                  : 'Move to Trash'}
-            </EditorButton>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      <>
+        <Dialog
+          open={!waitlistOpen}
+          onOpenChange={(open) => {
+            if (!open) closeDialog()
+          }}
+        >
+          <DialogContent showCloseButton className="sm:max-w-[460px]">
+            <DialogHeader className="flex-row items-center gap-3 pr-8">
+              <Trash2 className="h-5 w-5 shrink-0 text-state-error" />
+              <div>
+                <DialogTitle className="text-base font-semibold">
+                  {isAlreadyTrashed ? 'Delete forever?' : 'Move to Trash?'}
+                </DialogTitle>
+                <DialogDescription className="text-xs text-text-muted mt-0.5">
+                  {isAlreadyTrashed ? (
+                    <>
+                      This permanently deletes <strong>{selectedProject?.name}</strong>, its canvas,
+                      and its specs. This cannot be undone.
+                    </>
+                  ) : (
+                    <>
+                      <strong>{selectedProject?.name}</strong> stays in Trash for{' '}
+                      {DEFAULT_TRASH_RETENTION_DAYS} days before permanent deletion. Longer
+                      retention is coming on Pro &amp; Team —{' '}
+                      <button
+                        type="button"
+                        onClick={() => setWaitlistOpen(true)}
+                        className="cursor-pointer underline underline-offset-4 hover:text-text-primary transition-colors"
+                      >
+                        join the waitlist
+                      </button>
+                      .
+                    </>
+                  )}
+                </DialogDescription>
+              </div>
+            </DialogHeader>
+            <DialogFooter>
+              <EditorButton tone="socket" size="md" onClick={closeDialog}>
+                Cancel
+              </EditorButton>
+              <EditorButton
+                tone="destructive"
+                size="md"
+                onClick={() => {
+                  if (!selectedProject?._id || !selectedProject?.roomId) return
+                  if (isAlreadyTrashed) {
+                    state.handleDeleteProject(selectedProject._id, selectedProject.roomId)
+                  } else {
+                    state.handleMoveToTrash(selectedProject._id, selectedProject.roomId)
+                  }
+                }}
+                disabled={isLoading || !selectedProject?._id}
+              >
+                {isLoading
+                  ? isAlreadyTrashed
+                    ? 'Deleting...'
+                    : 'Moving...'
+                  : isAlreadyTrashed
+                    ? 'Delete Forever'
+                    : 'Move to Trash'}
+              </EditorButton>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+
+        <WaitlistDialog
+          open={waitlistOpen}
+          onOpenChange={(open) => {
+            setWaitlistOpen(open)
+            if (!open) closeDialog()
+          }}
+          defaultPlan="pro"
+          source="trash_retention_dialog"
+        />
+      </>
     )
   }
 

@@ -9,10 +9,12 @@ import {
   Loader2,
   LogOut,
   type LucideIcon,
+  MessageSquare,
   SlidersHorizontal,
   User as UserIcon,
 } from 'lucide-react'
 import { AnchoredPopup } from '@/components/ui/anchored-popup'
+import { FeedbackDialog } from '@/components/layouts/feedback-dialog'
 import { cn } from '@/lib/utils'
 import { GhostAvatar } from './clerk-shared'
 import { useOrganizationModal } from './org-profile-dialog'
@@ -62,6 +64,7 @@ export function GhostUserButton({ variant = 'header', className }: GhostUserButt
 
   const [open, setOpen] = useState(false)
   const [workspaceOpen, setWorkspaceOpen] = useState(false)
+  const [feedbackOpen, setFeedbackOpen] = useState(false)
   const [signingOut, setSigningOut] = useState(false)
   const { openOrganizationModal, orgModalPortals } = useOrganizationModal()
 
@@ -118,6 +121,11 @@ export function GhostUserButton({ variant = 'header', className }: GhostUserButt
   const openOrganizationSettings = () => {
     setOpen(false)
     openOrganizationModal('default')
+  }
+
+  const openFeedback = () => {
+    setOpen(false)
+    setFeedbackOpen(true)
   }
 
   const handleSignOut = async () => {
@@ -292,6 +300,12 @@ export function GhostUserButton({ variant = 'header', className }: GhostUserButt
                 onClick={openOrganizationSettings}
               />
             )}
+            <MenuActionRow
+              icon={MessageSquare}
+              label="Send feedback"
+              hint="Report a bug or idea"
+              onClick={openFeedback}
+            />
           </div>
 
           <div className="pt-1">
@@ -318,6 +332,7 @@ export function GhostUserButton({ variant = 'header', className }: GhostUserButt
         open={workspaceOpen}
         onOpenChange={setWorkspaceOpen}
       />
+      <FeedbackDialog open={feedbackOpen} onOpenChange={setFeedbackOpen} />
       {orgModalPortals}
     </div>
   )

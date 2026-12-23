@@ -4,15 +4,19 @@ Update this file whenever the current phase, active feature, or implementation s
 
 ## Current Phase
 
-- Phase 1: Design System & Foundation
+- Phase 3: Free Public Beta MVP Hardening (see [030-beta-mvp-roadmap.md](./feature-specs/030-beta-mvp-roadmap.md))
 
 ## Current Goal
 
-- Implement AI prompt-to-graph background workflows and spec generator integration.
+- Milestone 1 — Launch Blockers & Beta Loop: waitlist capture, `/privacy` + `/terms`, in-app Beta Feedback modal, AI concurrency soft guard, Sentry error reporting, and doc alignment.
 
 ## In Progress
 
-- Deploying fixes and running production verification:
+- Milestone 2 — Collaboration & Sharing (ready to start next):
+  - [ ] Transactional invite emails (`sendEmail()` Gmail SMTP adapter via Nodemailer + copyable invite-link fallback).
+  - [ ] Minimal pinned canvas comments (`@liveblocks/react-ui`).
+  - [ ] Standalone shareable `/spec/[specId]` read-only link.
+- Deferred / Previous Tracker Notes:
   - [x] Installed Vercel CLI (`68.5.0`) globally; awaiting user `vercel login` to fix `NEXT_PUBLIC_CLERK_PROXY_URL` directly in Vercel if needed.
   - [x] Switched `SSOCallbackView` to Clerk v7 `<HandleSSOCallback>` (matching `signIn.sso()`/`signUp.sso()`), added `complete_oauth` required-username completion in `GhostSignUp`, rendered AI Architect chat responses with `ReactMarkdown`, fixed dark `MiniMap` + wrapping node labels, and redesigned the canvas UI/cursors to Excalidraw style (top-center dock with tool lock `Q`, Rough.js hand-drawn/clean shapes & hachure/cross-hatch fills, Architecture Frame containers, top-left Excalidraw Inspector with Align/Distribute/Layer actions, bottom-left Zoom capsule, `?` Shortcuts dialog, Spacebar pan + Box selection + Drag-to-connect arrows, and sleek zero-lag 1:1 Excalidraw-precision cursors).
   - [x] Probed Mistral models on the active API key and updated `convex/ai.ts`, `AISidebar`, `use-app-settings.ts`, and `GhostAccountDialog` to `ministral-14b-latest` (tool-calling + specs), `ministral-8b-latest` (fast tool-calling fallback), and `codestral-latest` (spec fallback), plus added `shallow` equality to `useStorage(readCanvasSnapshot, shallow)`.
@@ -21,6 +25,17 @@ Update this file whenever the current phase, active feature, or implementation s
   - [x] Canvas QA & UX Refinements (`feat/canvas-overhaul`): disabled React Flow `zoomOnDoubleClick` so double-clicking empty canvas creates quick nodes cleanly, hid React Flow attribution (`proOptions={{ hideAttribution: true }}`), made `MiniMap` frames translucent and shifted clear of the Liveblocks badge, removed selection drop-shadow glow on shapes, kept basic shapes handle-free unless the Arrow tool (`A`/`9`) is active, fixed `CustomCursor` `getResizeAngle` (`classList` split classes) so all 4 resize arrow orientations render accurately, added scrollable `overflow-y-auto` body to `ShortcutsDialog`, enabled inline double-click renaming on the workspace canvas title, wired `<ReactFlow onEdgeDoubleClick>` + `.react-flow__edge-interaction` CSS pointer-events for full-length edge double-click label editing, and restored explicit `draggable`/`deletable` flags in `interactiveNodes` so unlocking a locked node immediately restores dragging.
 
 ## Completed
+
+- [x] Free Public Beta MVP — Milestone 1 (`feat/beta-mvp-m1-launch-blockers`):
+  - Recorded the full approved 3-milestone roadmap in `.agents/context/feature-specs/030-beta-mvp-roadmap.md`.
+  - Added `waitlist` and `feedback` tables in `convex/schema.ts` and public validated mutations `api.beta.joinWaitlist` / `api.beta.submitFeedback` in `convex/beta.ts` (+ `convex/beta.test.ts`), pushed schema/codegen cleanly.
+  - Built shared `WaitlistDialog` (`src/components/layouts/waitlist-dialog.tsx`) and replaced dead-end Upgrade CTAs in `PricingSection`, `AISidebar` (usage ring + quota banners), and `ProjectDialogsComponent` Trash dialog (keeping the dialog mounted while the waitlist modal is open).
+  - Built shared `FeedbackDialog` (`src/components/layouts/feedback-dialog.tsx`) wired into `GhostUserButton` and a new `LandingFooter` (`src/features/landing/components/landing-footer.tsx`).
+  - Added public `/privacy` and `/terms` routes (`src/app/(marketing)/privacy/page.tsx`, `src/app/(marketing)/terms/page.tsx`), whitelisted them in `src/proxy.ts`, and linked them from `LandingFooter` and `AuthLayout`.
+  - Enforced the AI concurrency soft guard on AI Architect `PromptBar` (`disabled={isSomeoneElseThinking && !isGeneratingDesign}`) and defensively in `useAiArchitectSession` (`handleSendMessage`, `handleGenerateSpec`).
+  - Added zero-dependency Sentry envelope error reporting (`src/lib/error-reporting.ts`, `src/lib/error-reporting.test.ts`) wired into `src/app/error.tsx`, `src/app/global-error.tsx`, and 5xx `handleApiError` in `src/lib/server/api-auth.ts`, plus documented `NEXT_PUBLIC_SENTRY_DSN` / `SENTRY_DSN` in `.env.example`.
+  - Aligned `README.md` and `.agents/context/project-overview.md` with the live Cloudflare Workers AI, Convex, Vercel Blob, and free public beta posture.
+  - Verified: `npx tsc --noEmit` (0 errors), `pnpm lint` (0 errors), `pnpm test` (23 files, 200/200 passing), `pnpm build` (23/23 routes built cleanly).
 
 - [x] Sidebar Account Switcher & Unified Chevron System:
   - Moved `GhostUserButton` from the `EditorShell` top header to the bottom of `ProjectSidebar` (replacing the duplicate `New Project` button) as a full-width card matching `GhostOrgSwitcher` (`variant="sidebar"`, upward `AnchoredPopup`, `matchAnchorWidth`).

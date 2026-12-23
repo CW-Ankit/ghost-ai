@@ -10,6 +10,7 @@
 
 import type * as ai from "../ai.js";
 import type * as aiModels from "../aiModels.js";
+import type * as beta from "../beta.js";
 import type * as crons from "../crons.js";
 import type * as http from "../http.js";
 import type * as lib_access from "../lib/access.js";
@@ -43,6 +44,7 @@ import type {
 declare const fullApi: ApiFromModules<{
   ai: typeof ai;
   aiModels: typeof aiModels;
+  beta: typeof beta;
   crons: typeof crons;
   http: typeof http;
   "lib/access": typeof lib_access;

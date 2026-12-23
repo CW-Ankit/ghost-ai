@@ -1,7 +1,6 @@
 'use client'
 
 import React from 'react'
-import Link from 'next/link'
 import {
   X,
   FileText,
@@ -39,6 +38,7 @@ import { PLAN_CONFIGS, formatTokenBudget, type PlanId } from '@/convex/lib/plans
 import PromptBar from './prompt-bar'
 import StatusMark from './status-mark'
 import ThoughtLine from './thought-line'
+import { WaitlistDialog } from '@/components/layouts/waitlist-dialog'
 import { SpecPreviewDialog } from './spec-preview-dialog'
 
 interface QuotaRingData {
@@ -95,9 +95,11 @@ function UsageMetricRow({
 function UsageRing({
   quota,
   focusKind,
+  onRequestWaitlist,
 }: {
   quota: QuotaRingData
   focusKind: 'design' | 'spec'
+  onRequestWaitlist: (source: string) => void
 }) {
   const [open, setOpen] = React.useState(false)
   const triggerRef = React.useRef<HTMLButtonElement>(null)
@@ -184,13 +186,16 @@ function UsageRing({
             <div className="text-[10px] text-text-faint mt-0.5">Resets 00:00 UTC</div>
           </div>
           {quota.plan === 'starter' && (
-            <Link
-              href="/#pricing"
-              onClick={() => setOpen(false)}
-              className="rounded-lg bg-accent-primary-dim px-2 py-1 text-[10px] font-medium text-accent-primary-text transition-colors hover:bg-accent-primary/35"
+            <button
+              type="button"
+              onClick={() => {
+                setOpen(false)
+                onRequestWaitlist('ai_usage_ring')
+              }}
+              className="cursor-pointer rounded-lg bg-accent-primary-dim px-2 py-1 text-[10px] font-medium text-accent-primary-text transition-colors hover:bg-accent-primary/35"
             >
-              Upgrade
-            </Link>
+              Join waitlist
+            </button>
           )}
         </div>
 
@@ -233,6 +238,14 @@ interface AISidebarProps {
 }
 
 export function AISidebar({ isOpen, onClose, projectId, isReadOnly = false }: AISidebarProps) {
+  const [waitlistOpen, setWaitlistOpen] = React.useState(false)
+  const [waitlistSource, setWaitlistSource] = React.useState('ai_sidebar')
+
+  const openWaitlist = (source: string) => {
+    setWaitlistSource(source)
+    setWaitlistOpen(true)
+  }
+
   const {
     messages,
     setMessages,
@@ -567,12 +580,13 @@ export function AISidebar({ isOpen, onClose, projectId, isReadOnly = false }: AI
                         ? 'Daily free AI capacity reached. Resets at 00:00 UTC.'
                         : 'Daily AI design limit reached. Resets at 00:00 UTC.'}
                     </span>
-                    <Link
-                      href="/#pricing"
-                      className="shrink-0 font-medium text-accent-primary-text hover:underline"
+                    <button
+                      type="button"
+                      onClick={() => openWaitlist('ai_design_quota')}
+                      className="shrink-0 cursor-pointer font-medium text-accent-primary-text hover:underline"
                     >
-                      Upgrade
-                    </Link>
+                      Join waitlist
+                    </button>
                   </div>
                 ) : (
                   <PromptBar
@@ -589,10 +603,17 @@ export function AISidebar({ isOpen, onClose, projectId, isReadOnly = false }: AI
                     commands={ARCHITECT_COMMANDS}
                     models={availableModels}
                     defaultModel={preferredDefaultModel}
+                    disabled={isSomeoneElseThinking && !isGeneratingDesign}
                     efforts={EFFORT_LEVELS}
                     defaultEffort={preferredDefaultEffort}
                     afterEffort={
-                      quota ? <UsageRing quota={quota} focusKind="design" /> : undefined
+                      quota ? (
+                        <UsageRing
+                          quota={quota}
+                          focusKind="design"
+                          onRequestWaitlist={openWaitlist}
+                        />
+                      ) : undefined
                     }
                     busy={isGeneratingDesign}
                     onSend={handleSendMessage}
@@ -781,12 +802,13 @@ export function AISidebar({ isOpen, onClose, projectId, isReadOnly = false }: AI
                         ? 'Daily free AI capacity reached. Resets at 00:00 UTC.'
                         : 'Daily spec limit reached. Resets at 00:00 UTC.'}
                     </span>
-                    <Link
-                      href="/#pricing"
-                      className="shrink-0 font-medium text-accent-primary-text hover:underline"
+                    <button
+                      type="button"
+                      onClick={() => openWaitlist('ai_spec_quota')}
+                      className="shrink-0 cursor-pointer font-medium text-accent-primary-text hover:underline"
                     >
-                      Upgrade
-                    </Link>
+                      Join waitlist
+                    </button>
                   </div>
                 ) : (
                   <PromptBar
@@ -808,7 +830,13 @@ export function AISidebar({ isOpen, onClose, projectId, isReadOnly = false }: AI
                     efforts={EFFORT_LEVELS}
                     defaultEffort={preferredDefaultEffort}
                     afterEffort={
-                      quota ? <UsageRing quota={quota} focusKind="spec" /> : undefined
+                      quota ? (
+                        <UsageRing
+                          quota={quota}
+                          focusKind="spec"
+                          onRequestWaitlist={openWaitlist}
+                        />
+                      ) : undefined
                     }
                     busy={false}
                     onSend={(text, detail) =>
@@ -848,6 +876,13 @@ export function AISidebar({ isOpen, onClose, projectId, isReadOnly = false }: AI
         onPrintSpec={handlePrintSpec}
         onDownloadSpec={handleDownloadSpec}
         onSaveSpec={handleSaveSpecEdit}
+      />
+
+      <WaitlistDialog
+        open={waitlistOpen}
+        onOpenChange={setWaitlistOpen}
+        defaultPlan="pro"
+        source={waitlistSource}
       />
     </>
   )
