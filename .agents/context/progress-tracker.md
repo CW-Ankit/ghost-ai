@@ -12,10 +12,10 @@ Update this file whenever the current phase, active feature, or implementation s
 
 ## In Progress
 
-- Milestone 2 — Collaboration & Sharing (ready to start next):
-  - [ ] Transactional invite emails (`sendEmail()` Gmail SMTP adapter via Nodemailer + copyable invite-link fallback).
-  - [ ] Minimal pinned canvas comments (`@liveblocks/react-ui`).
-  - [ ] Standalone shareable `/spec/[specId]` read-only link.
+- Milestone 3 — Polish & Verification (ready to start next):
+  - [ ] Mermaid diagram export (`.mmd` / copy) alongside PNG/SVG/JSON.
+  - [ ] Starter chat-history teaser in AI Architect (session-only note + waitlist CTA for Pro/Team).
+  - [ ] Interactive multi-user E2E verification.
 - Deferred / Previous Tracker Notes:
   - [x] Installed Vercel CLI (`68.5.0`) globally; awaiting user `vercel login` to fix `NEXT_PUBLIC_CLERK_PROXY_URL` directly in Vercel if needed.
   - [x] Switched `SSOCallbackView` to Clerk v7 `<HandleSSOCallback>` (matching `signIn.sso()`/`signUp.sso()`), added `complete_oauth` required-username completion in `GhostSignUp`, rendered AI Architect chat responses with `ReactMarkdown`, fixed dark `MiniMap` + wrapping node labels, and redesigned the canvas UI/cursors to Excalidraw style (top-center dock with tool lock `Q`, Rough.js hand-drawn/clean shapes & hachure/cross-hatch fills, Architecture Frame containers, top-left Excalidraw Inspector with Align/Distribute/Layer actions, bottom-left Zoom capsule, `?` Shortcuts dialog, Spacebar pan + Box selection + Drag-to-connect arrows, and sleek zero-lag 1:1 Excalidraw-precision cursors).
@@ -25,6 +25,13 @@ Update this file whenever the current phase, active feature, or implementation s
   - [x] Canvas QA & UX Refinements (`feat/canvas-overhaul`): disabled React Flow `zoomOnDoubleClick` so double-clicking empty canvas creates quick nodes cleanly, hid React Flow attribution (`proOptions={{ hideAttribution: true }}`), made `MiniMap` frames translucent and shifted clear of the Liveblocks badge, removed selection drop-shadow glow on shapes, kept basic shapes handle-free unless the Arrow tool (`A`/`9`) is active, fixed `CustomCursor` `getResizeAngle` (`classList` split classes) so all 4 resize arrow orientations render accurately, added scrollable `overflow-y-auto` body to `ShortcutsDialog`, enabled inline double-click renaming on the workspace canvas title, wired `<ReactFlow onEdgeDoubleClick>` + `.react-flow__edge-interaction` CSS pointer-events for full-length edge double-click label editing, and restored explicit `draggable`/`deletable` flags in `interactiveNodes` so unlocking a locked node immediately restores dragging.
 
 ## Completed
+
+- [x] Free Public Beta MVP — Milestone 2 (`feat/beta-mvp-m2-collab-sharing`):
+  - Installed `nodemailer` + `@types/nodemailer` and built the provider-agnostic `sendEmail()` adapter in `src/lib/server/email.ts` (`import 'server-only'`) using Gmail SMTP (graceful skip when env vars are unset), with HTML-escaped project/org invite templates and unit tests in `src/lib/server/email.test.ts`.
+  - Wired `sendEmail()` into `POST /api/projects/[projectId]/collaborators` and `POST /api/organizations/invites`, returning `emailSent` + `inviteUrl` and updating `ShareDialog` and `OrgInvitePage` with clear fallback copy-link messaging; documented SMTP env vars in `.env.example`.
+  - Added typed `ThreadMetadata` (`{ x, y, resolved }`) to `liveblocks.config.ts`, built `CanvasCommentsOverlay` (`src/features/editor/canvas/components/canvas-comments.tsx`) using `@liveblocks/react-ui` (`Composer`, `Thread`), wired toggle/place/resolved controls into `CanvasControlBar` and `CanvasInner`, and added dark `.ghost-lb-popover` theme variables in `src/app/globals.css`.
+  - Added `api.specs.getShareableById` in `convex/specs.ts` (+ `convex/specs.test.ts` verifying `PRIVATE` vs `VIEW_ONLY` access), whitelisted `/spec` in `src/proxy.ts`, extracted `SPEC_MARKDOWN_COMPONENTS` to `src/features/editor/ai/lib/markdown-components.tsx`, built `PublicSpecView` (`src/features/editor/ai/components/public-spec-view.tsx`) and `/spec/[specId]` (`src/app/spec/[specId]/page.tsx`), and added **Copy share link** buttons in `AISidebar` and `SpecPreviewDialog`.
+  - Verified: `npx convex codegen`, `npx tsc --noEmit` (0 errors), `pnpm lint` (0 errors), 25/25 test files (204/204 tests), and `pnpm build` (24/24 routes including `◐ /spec/[specId]`).
 
 - [x] Free Public Beta MVP — Milestone 1 (`feat/beta-mvp-m1-launch-blockers`):
   - Recorded the full approved 3-milestone roadmap in `.agents/context/feature-specs/030-beta-mvp-roadmap.md`.

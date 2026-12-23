@@ -39,6 +39,10 @@ import { CanvasToolbar } from './toolbar'
 import { CanvasControlBar } from './canvas-control-bar'
 import { PresenceAvatars } from './presence-avatars'
 import { CollaboratorSelections, LiveCursors } from './live-cursors'
+import {
+  CanvasCommentsOverlay,
+  useUnresolvedCommentCount,
+} from './canvas-comments'
 import { useEditorRoom } from '@/features/editor/context/editor-room-context'
 import { CanvasToolProvider, useCanvasTool } from '../context/canvas-tool-context'
 import { PropertiesPanel } from './properties-panel'
@@ -387,6 +391,10 @@ function CanvasInner({ projectId }: { projectId: string }) {
 
   // ——— Context menu state ———
   const [contextMenu, setContextMenu] = useState<ContextMenuState | null>(null)
+  const [showComments, setShowComments] = useState(true)
+  const [isPlacingComment, setIsPlacingComment] = useState(false)
+  const [showResolvedComments, setShowResolvedComments] = useState(false)
+  const unresolvedCommentCount = useUnresolvedCommentCount()
 
   // ——— Clipboard state (nodes + internal edges) ———
   const clipboardRef = useRef<{
@@ -1378,6 +1386,13 @@ function CanvasInner({ projectId }: { projectId: string }) {
       <CollaboratorSelections />
       <LiveCursors />
       <PresenceAvatars />
+      <CanvasCommentsOverlay
+        showComments={showComments}
+        isPlacing={isPlacingComment}
+        onStopPlacing={() => setIsPlacingComment(false)}
+        isReadOnly={isReadOnly}
+        showResolved={showResolvedComments}
+      />
 
       {/* Bottom-left canvas tool dock & viewport controls */}
       <div
@@ -1399,6 +1414,16 @@ function CanvasInner({ projectId }: { projectId: string }) {
             isReadOnly={isReadOnly}
             projectName={projectDoc?.name}
             onAutoLayout={handleAutoLayout}
+            showComments={showComments}
+            isPlacingComment={isPlacingComment}
+            commentCount={unresolvedCommentCount}
+            onToggleComments={() => setShowComments((v) => !v)}
+            onStartPlaceComment={() => {
+              setShowComments(true)
+              setIsPlacingComment((v) => !v)
+            }}
+            showResolvedComments={showResolvedComments}
+            onToggleResolvedComments={() => setShowResolvedComments((v) => !v)}
           />
         </div>
       </div>

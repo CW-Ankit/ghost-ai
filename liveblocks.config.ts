@@ -22,10 +22,17 @@ type Storage = {
   edges: Record<string, CanvasEdge>
 }
 
+type ThreadMetadata = {
+  x: number
+  y: number
+  resolved: boolean
+}
+
 declare global {
   interface Liveblocks {
     Presence: Presence
     UserMeta: UserMeta
+    ThreadMetadata: ThreadMetadata
   }
 }
 
@@ -35,4 +42,4 @@ export const liveblocks = createClient({
 
 export { LiveblocksProvider, RoomProvider }
 
-export type { Presence, UserMeta, Storage }
+export type { Presence, UserMeta, Storage, ThreadMetadata }

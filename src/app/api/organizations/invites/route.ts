@@ -8,6 +8,7 @@ import {
   handleApiError,
   parseJsonBody,
 } from '@/lib/server/api-auth'
+import { buildOrgInviteEmail, sendEmail } from '@/lib/server/email'
 
 export async function POST(request: Request) {
   const authResult = await getAuthenticatedConvex()
@@ -99,6 +100,16 @@ export async function POST(request: Request) {
 
     const origin = new URL(request.url).origin
     const inviteUrl = `${origin}/invite/${created.token}`
+    const emailPayload = buildOrgInviteEmail({
+      orgName,
+      inviterName: invitedByName,
+      role: normalizedRole,
+      inviteUrl,
+    })
+    const emailResult = await sendEmail({
+      to: normalizedEmail,
+      ...emailPayload,
+    })
 
     return NextResponse.json(
       {
@@ -107,6 +118,7 @@ export async function POST(request: Request) {
         inviteUrl,
         expiresAt: created.expiresAt,
         recipientFound: Boolean(recipientUserId),
+        emailSent: emailResult.sent,
       },
       { status: 201 }
     )

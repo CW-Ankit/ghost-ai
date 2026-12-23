@@ -121,11 +121,19 @@ export function ShareDialog({
         body: JSON.stringify({ email }),
         headers: { 'Content-Type': 'application/json' },
       })
+      const data = (await res.json().catch(() => ({}))) as {
+        error?: string
+        emailSent?: boolean
+        inviteUrl?: string
+      }
       if (!res.ok) {
-        const data = await res.json()
         throw new Error(data.error || 'Failed to invite collaborator')
       }
-      toast.success('Invitation sent')
+      toast.success(
+        data.emailSent
+          ? `Invitation email sent to ${email}`
+          : 'Collaborator added — share the project link below'
+      )
       setEmail('')
       await fetchCollaborators()
     } catch (error: unknown) {

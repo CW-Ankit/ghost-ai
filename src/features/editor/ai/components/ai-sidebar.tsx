@@ -12,7 +12,9 @@ import {
   Loader2,
   RotateCcw,
   LayoutTemplate,
+  Link2,
 } from 'lucide-react'
+import { toast } from 'sonner'
 import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import { AnchoredPopup } from '@/components/ui/anchored-popup'
@@ -757,6 +759,24 @@ export function AISidebar({ isOpen, onClose, projectId, isReadOnly = false }: AI
                               title="Preview & edit"
                             >
                               <Eye className="h-3.5 w-3.5" />
+                            </EditorButton>
+
+                            <EditorButton
+                              tone="surface"
+                              size="icon-sm"
+                              onClick={async () => {
+                                const url = `${window.location.origin}/spec/${spec._id}`
+                                try {
+                                  await navigator.clipboard.writeText(url)
+                                  toast.success('Spec link copied')
+                                } catch {
+                                  toast.error('Could not copy link')
+                                }
+                              }}
+                              aria-label="Copy shareable spec link"
+                              title="Copy share link"
+                            >
+                              <Link2 className="h-3.5 w-3.5" />
                             </EditorButton>
 
                             <EditorButton

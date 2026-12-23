@@ -9,6 +9,7 @@ import {
   handleApiError,
   parseJsonBody,
 } from '@/lib/server/api-auth'
+import { buildProjectInviteEmail, sendEmail } from '@/lib/server/email'
 
 export async function GET(
   _request: Request,
@@ -118,14 +119,40 @@ export async function POST(
       console.warn('Could not enrich collaborator invitation via Clerk:', clerkErr)
     }
 
-    await authResult.ctx.convex.mutation(api.projects.addCollaborator, {
-      projectId: projectId as Id<'projects'>,
-      email: normalizedEmail,
-      ...(recipientUserId ? { recipientUserId } : {}),
-      ...(inviterName ? { inviterName } : {}),
+    const [project] = await Promise.all([
+      Promise.resolve(
+        authResult.ctx.convex.query(api.projects.getById, {
+          projectId: projectId as Id<'projects'>,
+        })
+      ).catch(() => null),
+      authResult.ctx.convex.mutation(api.projects.addCollaborator, {
+        projectId: projectId as Id<'projects'>,
+        email: normalizedEmail,
+        ...(recipientUserId ? { recipientUserId } : {}),
+        ...(inviterName ? { inviterName } : {}),
+      }),
+    ])
+
+    const origin = new URL(request.url).origin
+    const inviteUrl = project?.roomId ? `${origin}/editor/${project.roomId}` : `${origin}/editor`
+    const emailPayload = buildProjectInviteEmail({
+      projectName: project?.name || 'a Ghost AI project',
+      inviterName,
+      inviteUrl,
+    })
+    const emailResult = await sendEmail({
+      to: normalizedEmail,
+      ...emailPayload,
     })
 
-    return NextResponse.json({ success: true }, { status: 201 })
+    return NextResponse.json(
+      {
+        success: true,
+        emailSent: emailResult.sent,
+        inviteUrl,
+      },
+      { status: 201 }
+    )
   } catch (error) {
     return handleApiError(error, 'Failed to invite collaborator')
   }

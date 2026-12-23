@@ -71,6 +71,7 @@ export function OrgInvitePage() {
         error?: string
         inviteUrl?: string
         recipientFound?: boolean
+        emailSent?: boolean
       }
       if (!res.ok) {
         toast.error(data.error || 'Could not send invitation')
@@ -82,9 +83,11 @@ export function OrgInvitePage() {
         setLatestLink(data.inviteUrl)
       }
       toast.success(
-        data.recipientFound
-          ? `Invitation sent to ${trimmed}`
-          : 'Invite created — share the link below'
+        data.emailSent
+          ? `Invitation email sent to ${trimmed}`
+          : data.recipientFound
+            ? 'In-app notification sent — share the link below too'
+            : 'Invite created — share the link below'
       )
     } catch {
       toast.error('Could not create invitation')

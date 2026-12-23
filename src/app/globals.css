@@ -260,6 +260,16 @@
     outline: none;
   }
 
+  .ghost-lb-popover {
+    --lb-background: var(--bg-surface);
+    --lb-foreground: var(--text-primary);
+    --lb-accent: var(--accent-primary);
+    --lb-accent-foreground: var(--text-primary);
+    --lb-radius: 0.75rem;
+    --lb-font-family: var(--font-sans);
+    --lb-font-size: 0.75rem;
+  }
+
   /* Hide Clerk's built-in Invite button & Invitations tab (replaced by custom Invite tab) */
   .cl-membersPageInviteButton,
   .cl-profilePage__organizationMembers [role='tab']#cl-tab-1,

@@ -14,6 +14,8 @@ import {
   Braces,
   Loader2,
   Workflow,
+  MessageSquare,
+  MessageSquarePlus,
 } from 'lucide-react'
 import { useReactFlow, useViewport } from '@xyflow/react'
 import { toast } from 'sonner'
@@ -39,6 +41,13 @@ interface CanvasControlBarProps {
   isReadOnly?: boolean
   projectName?: string
   onAutoLayout?: () => void
+  showComments?: boolean
+  isPlacingComment?: boolean
+  commentCount?: number
+  onToggleComments?: () => void
+  onStartPlaceComment?: () => void
+  showResolvedComments?: boolean
+  onToggleResolvedComments?: () => void
 }
 
 const ZOOM_PRESETS = [0.5, 1, 1.5, 2] as const
@@ -54,6 +63,13 @@ export function CanvasControlBar({
   isReadOnly = false,
   projectName,
   onAutoLayout,
+  showComments = true,
+  isPlacingComment = false,
+  commentCount = 0,
+  onToggleComments,
+  onStartPlaceComment,
+  showResolvedComments = false,
+  onToggleResolvedComments,
 }: CanvasControlBarProps) {
   const { zoom } = useViewport()
   const { zoomTo, fitView, getNodes, getEdges } = useReactFlow<CanvasNode, CanvasEdge>()
@@ -245,6 +261,60 @@ export function CanvasControlBar({
           >
             <Redo2 className="h-3.5 w-3.5" />
           </EditorButton>
+        </div>
+      )}
+
+      {/* Comments Capsule */}
+      {onToggleComments && (
+        <div className="flex items-center gap-0.5 p-1 bg-bg-surface/92 backdrop-blur-xl rounded-xl shadow-xl">
+          <EditorButton
+            tone="socket"
+            size="icon-sm"
+            onClick={onToggleComments}
+            aria-label={showComments ? 'Hide comments' : 'Show comments'}
+            title={
+              commentCount > 0
+                ? `${showComments ? 'Hide' : 'Show'} comments (${commentCount} open)`
+                : showComments
+                  ? 'Hide comments'
+                  : 'Show comments'
+            }
+            className={cn('relative', showComments && 'bg-white/[0.10] text-text-primary')}
+          >
+            <MessageSquare className="h-3.5 w-3.5" />
+            {commentCount > 0 && (
+              <span className="pointer-events-none absolute -top-0.5 -right-0.5 h-3.5 min-w-3.5 rounded-md bg-accent-primary px-0.5 text-[9px] font-semibold leading-[14px] text-primary-foreground">
+                {commentCount > 9 ? '9+' : commentCount}
+              </span>
+            )}
+          </EditorButton>
+          {!isReadOnly && onStartPlaceComment && (
+            <EditorButton
+              tone="socket"
+              size="icon-sm"
+              onClick={onStartPlaceComment}
+              aria-label="Add pinned comment"
+              title="Add pinned comment"
+              className={cn(isPlacingComment && 'bg-accent-primary text-primary-foreground')}
+            >
+              <MessageSquarePlus className="h-3.5 w-3.5" />
+            </EditorButton>
+          )}
+          {showComments && onToggleResolvedComments && (
+            <button
+              type="button"
+              onClick={onToggleResolvedComments}
+              title={showResolvedComments ? 'Hide resolved comments' : 'Show resolved comments'}
+              className={cn(
+                'h-7 px-1.5 rounded-md text-[10px] font-medium transition-colors cursor-pointer',
+                showResolvedComments
+                  ? 'bg-white/[0.10] text-text-primary'
+                  : 'text-text-faint hover:text-text-secondary hover:bg-white/[0.05]'
+              )}
+            >
+              {showResolvedComments ? 'All' : 'Open'}
+            </button>
+          )}
         </div>
       )}
 

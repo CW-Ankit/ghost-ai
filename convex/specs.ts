@@ -31,6 +31,35 @@ export const getById = query({
   },
 })
 
+export const getShareableById = query({
+  args: { specId: v.id('specs') },
+  handler: async (ctx, args) => {
+    const spec = await ctx.db.get(args.specId)
+    if (!spec) {
+      return null
+    }
+
+    const resolved = await resolveReadableProject(ctx, spec.projectId)
+    if (!resolved) {
+      return null
+    }
+
+    return {
+      _id: spec._id,
+      projectId: spec.projectId,
+      title: spec.title,
+      filePath: spec.filePath,
+      status: spec.status,
+      createdAt: spec.createdAt,
+      updatedAt: spec.updatedAt ?? spec.createdAt,
+      projectName: resolved.project.name,
+      roomId: resolved.project.roomId,
+      publicAccess: resolved.project.publicAccess ?? 'PRIVATE',
+      isReadOnly: resolved.access.isReadOnly,
+    }
+  },
+})
+
 export const update = mutation({
   args: {
     specId: v.id('specs'),
