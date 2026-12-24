@@ -12,28 +12,28 @@ import React, {
   type ReactNode
 } from 'react';
 import { animate, useMotionValue, useMotionValueEvent, useReducedMotion } from 'motion/react';
-import { ChevronDown } from 'lucide-react';
-import { HugeiconsIcon, type IconSvgElement } from '@hugeicons/react';
 import {
-  Attachment01Icon,
-  Calendar03Icon,
-  Cancel01Icon,
-  ChartLineData01Icon,
-  File02Icon,
-  Globe02Icon,
-  HelpCircleIcon,
-  Mail01Icon,
-  Mic01Icon,
-  PlusSignIcon,
-  SparklesIcon,
-  Tick02Icon
-} from '@hugeicons/core-free-icons';
+  BarChart3,
+  Calendar,
+  Check,
+  ChevronDown,
+  FileText,
+  Globe,
+  HelpCircle,
+  type LucideIcon,
+  Mail,
+  Mic,
+  Paperclip,
+  Plus,
+  Sparkles,
+  X,
+} from 'lucide-react';
 
 export interface PromptBarSource {
   key: string;
   name: string;
   description?: string;
-  icon?: ReactNode | IconSvgElement;
+  icon?: ReactNode | LucideIcon;
   attach?: boolean;
 }
 
@@ -94,7 +94,7 @@ type Row = {
   name: string;
   description?: string;
   tag?: string;
-  icon?: ReactNode | IconSvgElement;
+  icon?: ReactNode | LucideIcon;
   attach?: boolean;
 };
 type Token = { kind: 'at' | 'slash'; query: string; start: number };
@@ -128,14 +128,14 @@ const DEFAULT_SOURCES: PromptBarSource[] = [
     key: 'files',
     name: 'Photos & files',
     description: 'Upload from this device',
-    icon: Attachment01Icon,
+    icon: Paperclip,
     attach: true
   },
-  { key: 'web', name: 'Web search', description: 'Live results', icon: Globe02Icon },
-  { key: 'sales', name: 'Sales data', description: 'Revenue and churn', icon: ChartLineData01Icon },
-  { key: 'docs', name: 'Documents', description: 'Specs, notes, briefs', icon: File02Icon },
-  { key: 'mail', name: 'Mail', description: 'Read and draft mail', icon: Mail01Icon },
-  { key: 'calendar', name: 'Calendar', description: 'Events and availability', icon: Calendar03Icon }
+  { key: 'web', name: 'Web search', description: 'Live results', icon: Globe },
+  { key: 'sales', name: 'Sales data', description: 'Revenue and churn', icon: BarChart3 },
+  { key: 'docs', name: 'Documents', description: 'Specs, notes, briefs', icon: FileText },
+  { key: 'mail', name: 'Mail', description: 'Read and draft mail', icon: Mail },
+  { key: 'calendar', name: 'Calendar', description: 'Events and availability', icon: Calendar }
 ];
 const DEFAULT_COMMANDS: PromptBarCommand[] = [
   { key: 'summarize', name: '/summarize', description: 'Digest the thread so far' },
@@ -166,8 +166,11 @@ const parseToken = (draft: string): Token | null => {
   return { kind: m[2] === '@' ? 'at' : 'slash', query: m[3].toLowerCase(), start: m.index + m[1].length };
 };
 
-const renderIcon = (icon: ReactNode | IconSvgElement, size: number) =>
-  isValidElement(icon) ? icon : <HugeiconsIcon icon={icon as IconSvgElement} size={size} strokeWidth={1.8} />;
+const renderIcon = (icon: ReactNode | LucideIcon, size: number) => {
+  if (isValidElement(icon)) return icon;
+  const Icon = icon as LucideIcon;
+  return <Icon size={size} strokeWidth={1.8} />;
+};
 
 function SendGlyph({ busy, morphDuration, squash, tilt }: SendGlyphProps) {
   const reduce = useReducedMotion();
@@ -237,10 +240,10 @@ const PromptBar: React.FC<PromptBarProps> = ({
   onStop,
   onAttach,
   onDictate,
-  background = '#27272a',
-  color = '#f5f5f5',
-  menuBackground = '#323236',
-  sparkColor = '#b39dff',
+  background = 'var(--bg-elevated)',
+  color = 'var(--text-primary)',
+  menuBackground = 'var(--bg-subtle)',
+  sparkColor = 'var(--accent-primary-text)',
   sparkBoost = 1,
   width = 400,
   radius = 16,
@@ -621,7 +624,7 @@ const PromptBar: React.FC<PromptBarProps> = ({
                   className="ml-auto inline-flex [color:color-mix(in_srgb,var(--pb-ink)_55%,transparent)]"
                   title="Higher effort allocates more reasoning tokens and deeper architecture detail"
                 >
-                  <HugeiconsIcon icon={HelpCircleIcon} size={14} strokeWidth={1.8} />
+                  <HelpCircle size={14} strokeWidth={1.8} />
                 </span>
               </div>
               <div className="mt-3 flex justify-between text-[12px] leading-4 [color:color-mix(in_srgb,var(--pb-ink)_55%,transparent)]">
@@ -705,7 +708,7 @@ const PromptBar: React.FC<PromptBarProps> = ({
                         className="inline-flex w-4 flex-none justify-center opacity-0 data-[on]:opacity-100"
                         data-on={row.key === model?.key ? '' : undefined}
                       >
-                        <HugeiconsIcon icon={Tick02Icon} size={13} strokeWidth={2.5} />
+                        <Check size={13} strokeWidth={2.5} />
                       </span>
                     </>
                   ) : null}
@@ -742,7 +745,7 @@ const PromptBar: React.FC<PromptBarProps> = ({
                 key={`${file}-${i}`}
                 className="inline-flex h-[26px] items-center gap-1.5 rounded-lg pr-1 pl-2 text-[12px] [animation:prompt-bar-pop_200ms_cubic-bezier(0.23,1,0.32,1)_both] [background:color-mix(in_srgb,var(--pb-ink)_8%,transparent)] motion-reduce:[animation:none]"
               >
-                <HugeiconsIcon icon={File02Icon} size={12} strokeWidth={2} />
+                <FileText size={12} strokeWidth={2} />
                 <span className="max-w-[144px] truncate">{file}</span>
                 <button
                   type="button"
@@ -750,7 +753,7 @@ const PromptBar: React.FC<PromptBarProps> = ({
                   aria-label={`Remove ${file}`}
                   onClick={() => setAttachments(a => a.filter((_, j) => j !== i))}
                 >
-                  <HugeiconsIcon icon={Cancel01Icon} size={10} strokeWidth={2.5} />
+                  <X size={10} strokeWidth={2.5} />
                 </button>
               </span>
             ))}
@@ -793,7 +796,7 @@ const PromptBar: React.FC<PromptBarProps> = ({
               focusInput();
             }}
           >
-            <HugeiconsIcon icon={PlusSignIcon} size={16} strokeWidth={2} />
+            <Plus size={16} strokeWidth={2} />
           </button>
           {models.length > 0 ? (
             <button
@@ -832,7 +835,7 @@ const PromptBar: React.FC<PromptBarProps> = ({
                 focusInput();
               }}
             >
-              <HugeiconsIcon icon={SparklesIcon} size={13} strokeWidth={2} />
+              <Sparkles size={13} strokeWidth={2} />
               <span>{level}</span>
             </button>
           ) : null}
@@ -858,7 +861,7 @@ const PromptBar: React.FC<PromptBarProps> = ({
                   <i />
                 </span>
               ) : (
-                <HugeiconsIcon icon={Mic01Icon} size={15} strokeWidth={2} />
+                <Mic size={15} strokeWidth={2} />
               )}
             </button>
           ) : null}

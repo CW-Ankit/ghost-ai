@@ -119,7 +119,7 @@ export function EditorShell({
           >
             <Bell className="h-4 w-4" />
             {(notifications?.unreadCount ?? 0) > 0 && (
-              <span className="absolute right-1 top-1 h-2 w-2 rounded-sm bg-accent-primary ring-2 ring-[var(--bg-shell-deep)]" />
+              <span className="absolute right-1 top-1 h-2 w-2 rounded-full bg-accent-primary ring-2 ring-[var(--bg-shell-deep)]" />
             )}
           </EditorButton>
         </div>

@@ -138,7 +138,7 @@ function IdentifierSummaryChip({ value, onEdit }: { value: string; onEdit: () =>
       <button
         type="button"
         onClick={onEdit}
-        className="inline-flex items-center gap-1 text-[11px] font-medium text-accent-primary-text hover:text-accent-primary-text shrink-0 cursor-pointer"
+        className="inline-flex items-center gap-1 text-[11px] font-medium text-accent-primary-text hover:text-text-primary shrink-0 cursor-pointer"
       >
         <Pencil className="h-3 w-3" />
         <span>Edit</span>
@@ -588,7 +588,7 @@ export function GhostSignIn() {
           New to Ghost AI?{' '}
           <Link
             href="/sign-up"
-            className="font-medium text-accent-primary-text hover:text-accent-primary-text transition-colors"
+            className="font-medium text-accent-primary-text hover:text-text-primary transition-colors"
           >
             Create an account
           </Link>
@@ -661,7 +661,7 @@ export function GhostSignIn() {
                   type="button"
                   disabled={busy}
                   onClick={handleStartPasswordReset}
-                  className="text-[11px] font-medium text-accent-primary-text hover:text-accent-primary-text cursor-pointer"
+                  className="text-[11px] font-medium text-accent-primary-text hover:text-text-primary cursor-pointer"
                 >
                   Forgot password?
                 </button>
@@ -770,7 +770,7 @@ export function GhostSignIn() {
               type="button"
               disabled={busy || resendingCode}
               onClick={handleResendSignInCode}
-              className="text-accent-primary-text hover:text-accent-primary-text cursor-pointer disabled:cursor-not-allowed disabled:opacity-60"
+              className="text-accent-primary-text hover:text-text-primary cursor-pointer disabled:cursor-not-allowed disabled:opacity-60"
             >
               {resendingCode ? 'Sending...' : 'Resend code'}
             </button>
@@ -809,7 +809,7 @@ export function GhostSignIn() {
                 type="button"
                 disabled={busy || resendingCode}
                 onClick={handleResendSecondFactorCode}
-                className="text-accent-primary-text hover:text-accent-primary-text cursor-pointer disabled:cursor-not-allowed disabled:opacity-60"
+                className="text-accent-primary-text hover:text-text-primary cursor-pointer disabled:cursor-not-allowed disabled:opacity-60"
               >
                 {resendingCode
                   ? 'Sending...'
@@ -1235,7 +1235,7 @@ export function GhostSignUp() {
           Already have an account?{' '}
           <Link
             href="/sign-in"
-            className="font-medium text-accent-primary-text hover:text-accent-primary-text transition-colors"
+            className="font-medium text-accent-primary-text hover:text-text-primary transition-colors"
           >
             Sign in
           </Link>
@@ -1634,7 +1634,7 @@ export function GhostSignUp() {
               type="button"
               disabled={busy || resendingCode}
               onClick={handleResendSignUpCode}
-              className="text-accent-primary-text hover:text-accent-primary-text cursor-pointer disabled:cursor-not-allowed disabled:opacity-60"
+              className="text-accent-primary-text hover:text-text-primary cursor-pointer disabled:cursor-not-allowed disabled:opacity-60"
             >
               {resendingCode ? 'Sending...' : 'Resend code'}
             </button>

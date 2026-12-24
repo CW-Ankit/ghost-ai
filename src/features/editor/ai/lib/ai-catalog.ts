@@ -1,5 +1,4 @@
-import { Cpu, Layers, Terminal, type LucideIcon } from 'lucide-react'
-import { Attachment01Icon, Cursor01Icon, Layers01Icon } from '@hugeicons/core-free-icons'
+import { Cpu, Layers, MousePointer2, Paperclip, Terminal, type LucideIcon } from 'lucide-react'
 import type { JsonObject } from '@liveblocks/client'
 import type { Id } from '@/convex/_generated/dataModel'
 import type {
@@ -27,7 +26,7 @@ export const SPEC_SOURCES: PromptBarSource[] = [
     key: 'files',
     name: 'Context file',
     description: 'Attach .md, .txt, or .json brief',
-    icon: Attachment01Icon,
+    icon: Paperclip,
     attach: true,
   },
 ]
@@ -109,20 +108,20 @@ export const ARCHITECT_SOURCES: PromptBarSource[] = [
     key: 'files',
     name: 'Context file',
     description: 'Attach .md, .txt, or .json brief',
-    icon: Attachment01Icon,
+    icon: Paperclip,
     attach: true,
   },
   {
     key: 'canvas',
     name: 'Canvas',
     description: 'Reference current diagram topology',
-    icon: Layers01Icon,
+    icon: Layers,
   },
   {
     key: 'selection',
     name: 'Selection',
     description: 'Focus on selected nodes',
-    icon: Cursor01Icon,
+    icon: MousePointer2,
   },
 ]
 

@@ -421,14 +421,14 @@ function DiagramSvg({ template, detailed = false, svgIdPrefix }: DiagramSvgProps
                   width={Math.min(edgeLabel.length * 7.2 + 20, 144)}
                   height={20}
                   rx={6}
-                  fill="#0b121b"
+                  fill="var(--bg-surface)"
                   stroke="rgba(91, 168, 220, 0.25)"
                   strokeWidth="1"
                 />
                 <text
                   x={0}
                   y={3.5}
-                  fill="#c0c8d4"
+                  fill="var(--text-secondary)"
                   fontSize="9.5"
                   fontWeight="500"
                   textAnchor="middle"

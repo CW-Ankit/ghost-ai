@@ -798,7 +798,7 @@ export function PropertiesPanel() {
                           : 'hover:scale-110 border-white/15'
                       )}
                       style={{
-                        backgroundColor: key === 'default' ? '#4b5565' : value.stroke,
+                        backgroundColor: key === 'default' ? 'var(--border-subtle)' : value.stroke,
                         borderColor: 'rgba(255,255,255,0.2)',
                       }}
                     />

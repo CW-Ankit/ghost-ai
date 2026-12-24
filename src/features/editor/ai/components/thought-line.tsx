@@ -2,9 +2,7 @@
 
 import React, { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { animate, useReducedMotion, type AnimationPlaybackControls } from 'motion/react';
-import { ChevronDown } from 'lucide-react';
-import { HugeiconsIcon } from '@hugeicons/react';
-import { SparklesIcon, Tick02Icon } from '@hugeicons/core-free-icons';
+import { Check, ChevronDown, Sparkles } from 'lucide-react';
 
 export type ThoughtLineGlyph = 'sparkle' | 'dot' | 'none' | ReactNode;
 
@@ -210,7 +208,7 @@ const ThoughtLine: React.FC<ThoughtLineProps> = ({
           aria-hidden="true"
         >
           {glyph === 'sparkle' ? (
-            <HugeiconsIcon icon={SparklesIcon} size="100%" strokeWidth={2} />
+            <Sparkles className="h-full w-full" strokeWidth={2} />
           ) : glyph === 'dot' ? (
             <span className="m-auto h-[0.5em] w-[0.5em] rounded-full bg-current" />
           ) : (
@@ -322,7 +320,7 @@ const ThoughtLine: React.FC<ThoughtLineProps> = ({
                       aria-hidden="true"
                     >
                       {done ? (
-                        <HugeiconsIcon icon={Tick02Icon} size="1em" strokeWidth={2.5} />
+                        <Check className="h-[1em] w-[1em]" strokeWidth={2.5} />
                       ) : (
                         <i className="block h-[0.4em] w-[0.4em] rounded-full bg-current [animation:thought-line-pulse_1.6s_cubic-bezier(0.77,0,0.175,1)_infinite] motion-reduce:[animation-duration:2.4s]" />
                       )}

@@ -1282,9 +1282,9 @@ function CanvasInner({ projectId }: { projectId: string }) {
 
   const themeBgClass =
     settings.canvasTheme === 'blueprint'
-      ? 'bg-bg-shell'
+      ? 'bg-[#071526]'
       : settings.canvasTheme === 'midnight'
-        ? 'bg-bg-shell-deep'
+        ? 'bg-[#04060a]'
         : 'bg-base'
 
   const connectionLineType =

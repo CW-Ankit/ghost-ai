@@ -8,6 +8,7 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog'
 import { GhostScrollArea } from '@/components/ui/ghost-scroll-area'
+import { Switch } from '@/components/ui/switch'
 import { cn } from '@/lib/utils'
 
 export interface SettingsNavItem<T extends string = string> {
@@ -155,26 +156,13 @@ export function SettingsToggleRow({
   return (
     <div className="flex items-center justify-between gap-4 px-4 py-3">
       <span className="text-[13px] font-medium text-text-primary">{label}</span>
-      <button
-        type="button"
-        role="switch"
-        aria-checked={checked}
+      <Switch
         aria-label={label}
+        checked={checked}
         disabled={disabled}
-        onClick={() => onCheckedChange(!checked)}
-        className={cn(
-          'relative inline-flex h-5 w-9 shrink-0 items-center rounded-full transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-primary-text/60',
-          disabled ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer',
-          checked ? 'bg-accent-primary' : 'bg-white/[0.12]'
-        )}
-      >
-        <span
-          className={cn(
-            'pointer-events-none block h-3.5 w-3.5 rounded-full bg-white shadow-sm transition-transform',
-            checked ? 'translate-x-[18px]' : 'translate-x-[3px]'
-          )}
-        />
-      </button>
+        onCheckedChange={onCheckedChange}
+        className="origin-right scale-[0.86]"
+      />
     </div>
   )
 }

@@ -6,7 +6,7 @@ import { editorButtonClass } from '@/components/ui/editor-button-styles'
 export default function NotFound() {
   return (
     <div className="min-h-screen bg-bg-base text-text-primary flex items-center justify-center p-6">
-      <div className="max-w-md w-full bg-bg-surface border border-border-default rounded-3xl p-8 shadow-2xl flex flex-col items-center text-center">
+      <div className="max-w-md w-full bg-bg-surface rounded-3xl p-8 shadow-2xl flex flex-col items-center text-center">
         <div className="select-none mb-2">
           <GhostNotFound size={160} theme="dark" />
         </div>

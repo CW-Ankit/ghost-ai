@@ -15,12 +15,19 @@ import {
   AlertCircle,
   Eye,
   Download,
+  Image as ImageIcon,
+  FileCode2,
+  Copy,
+  Braces,
+  Workflow,
 } from 'lucide-react'
+import { AnchoredPopup } from '@/components/ui/anchored-popup'
 import { EditorButton } from '@/components/ui/editor-button'
 import { editorButtonClass } from '@/components/ui/editor-button-styles'
 import { EditorShell } from '@/features/dashboard'
 import { SearchCommandBar } from '@/features/dashboard'
 import { useProjectActions } from '@/hooks/use-project-actions'
+import { useAppSettings } from '@/hooks/use-app-settings'
 import { useMutation } from 'convex/react'
 import { api } from '@/convex/_generated/api'
 import { useReactFlow } from '@xyflow/react'
@@ -32,7 +39,14 @@ import type { CanvasTemplate } from '@/lib/templates'
 import { useEditorRoom } from '../context/editor-room-context'
 import { AccessDenied } from './access-denied'
 import { DEFAULT_TRASH_RETENTION_DAYS } from '@/convex/lib/specTemplates'
-import { exportCanvasToPng } from '@/features/editor/canvas/lib/canvas-export'
+import {
+  copyCanvasMermaidToClipboard,
+  copyCanvasPngToClipboard,
+  exportCanvasToJson,
+  exportCanvasToMermaid,
+  exportCanvasToPng,
+  exportCanvasToSvg,
+} from '@/features/editor/canvas/lib/canvas-export'
 
 const AISidebar = dynamic(
   () => import('../ai/components/ai-sidebar').then((m) => m.AISidebar),
@@ -62,7 +76,7 @@ function SaveStatusIndicator({ isReadOnly }: { isReadOnly?: boolean }) {
         className="gap-1.5 h-8 px-2.5 rounded-lg bg-bg-subtle/60 text-text-muted text-xs font-medium inline-flex items-center select-none"
         title="Project is view-only. Changes cannot be saved."
       >
-        <Eye className="h-3.5 w-3.5 text-accent-primary-text" />
+        <Eye className="h-3.5 w-3.5 text-text-muted" />
         <span className="hidden sm:inline">View Only</span>
       </div>
     )
@@ -155,7 +169,10 @@ function WorkspaceShellInner({ children }: WorkspaceShellProps) {
   }
   const [templatesModalOpen, setTemplatesModalOpen] = useState(false)
   const [initialModalTemplate, setInitialModalTemplate] = useState<CanvasTemplate | null>(null)
+  const [exportMenuOpen, setExportMenuOpen] = useState(false)
   const [exportLoading, setExportLoading] = useState(false)
+  const exportButtonRef = useRef<HTMLButtonElement>(null)
+  const { settings } = useAppSettings()
   const actions = useProjectActions()
 
   const { fitView, getNodes, getEdges, setNodes } = useReactFlow<CanvasNode, CanvasEdge>()
@@ -226,7 +243,7 @@ function WorkspaceShellInner({ children }: WorkspaceShellProps) {
         ? [
             {
               id: 'open-templates',
-              label: 'Browse Starter Blueprints',
+              label: 'Browse starter blueprints',
               description: 'Create a project from a template',
               keywords: ['templates', 'blueprints', 'starter'],
             },
@@ -274,18 +291,54 @@ function WorkspaceShellInner({ children }: WorkspaceShellProps) {
   )
 
   const projectName = project?.name
-  const handleExportPng = useCallback(async () => {
-    setExportLoading(true)
-    try {
-      await exportCanvasToPng(`${projectName || 'canvas'}.png`)
-      toast.success('PNG exported')
-    } catch (err) {
-      console.error(err)
-      toast.error('Export failed')
-    } finally {
-      setExportLoading(false)
-    }
-  }, [projectName])
+  const safeFileBase = (projectName || 'canvas').trim().replace(/[^\w\- ]+/g, '') || 'canvas'
+  const runExport = useCallback(
+    async (action: 'png' | 'svg' | 'copy' | 'json' | 'mermaid' | 'mermaid-copy') => {
+      setExportMenuOpen(false)
+      const nodes = getNodes()
+      const edges = getEdges()
+
+      if (action === 'json') {
+        exportCanvasToJson(nodes, edges, `${safeFileBase}.json`)
+        toast.success('Canvas JSON exported')
+        return
+      }
+      if (action === 'mermaid') {
+        exportCanvasToMermaid(nodes, edges, `${safeFileBase}.mmd`)
+        toast.success('Mermaid diagram exported')
+        return
+      }
+      if (action === 'mermaid-copy') {
+        try {
+          await copyCanvasMermaidToClipboard(nodes, edges)
+          toast.success('Mermaid syntax copied to clipboard')
+        } catch (err) {
+          toast.error(err instanceof Error ? err.message : 'Could not copy Mermaid syntax')
+        }
+        return
+      }
+
+      setExportLoading(true)
+      try {
+        if (action === 'png') {
+          await exportCanvasToPng(`${safeFileBase}.png`, { nodes })
+          toast.success('PNG exported')
+        } else if (action === 'svg') {
+          await exportCanvasToSvg(`${safeFileBase}.svg`, { nodes })
+          toast.success('SVG exported')
+        } else {
+          await copyCanvasPngToClipboard({ nodes })
+          toast.success('PNG copied to clipboard')
+        }
+      } catch (err) {
+        console.error(err)
+        toast.error(err instanceof Error ? err.message : 'Export failed')
+      } finally {
+        setExportLoading(false)
+      }
+    },
+    [getNodes, getEdges, safeFileBase]
+  )
 
   if (!roomId) {
     return (
@@ -343,7 +396,7 @@ function WorkspaceShellInner({ children }: WorkspaceShellProps) {
     return (
       <div className="h-screen w-full flex items-center justify-center bg-base text-text-muted">
         <div className="flex flex-col items-center gap-3">
-          <Loader2 className="h-8 w-8 text-accent-primary-text animate-spin" />
+          <Loader2 className="h-8 w-8 text-text-muted animate-spin" />
           <p className="text-sm font-medium text-text-secondary">
             Loading project...
           </p>
@@ -368,7 +421,7 @@ function WorkspaceShellInner({ children }: WorkspaceShellProps) {
             })}
             title="Back to Projects"
           >
-            <ChevronLeft className="h-3.5 w-3.5 text-text-muted group-hover:text-accent-primary-text transition-colors" />
+            <ChevronLeft className="h-3.5 w-3.5 text-text-muted group-hover:text-text-primary transition-colors" />
             <span>Projects</span>
           </Link>
 
@@ -390,7 +443,7 @@ function WorkspaceShellInner({ children }: WorkspaceShellProps) {
                 }
               }}
               aria-label="Canvas title"
-              className="text-sm font-semibold font-heading text-text-primary bg-white/[0.06] border border-accent-primary-text/50 rounded-lg px-2 py-0.5 outline-none min-w-[120px] max-w-[220px] md:max-w-xs"
+              className="text-sm font-semibold font-heading text-text-primary bg-white/[0.06] border border-white/25 rounded-lg px-2 py-0.5 outline-none min-w-[120px] max-w-[220px] md:max-w-xs"
             />
           ) : (
             <h1
@@ -398,7 +451,7 @@ function WorkspaceShellInner({ children }: WorkspaceShellProps) {
               title={canRenameTitle ? 'Double-click to rename' : project?.name}
               className={cn(
                 'text-sm font-semibold font-heading text-text-primary truncate min-w-0 max-w-[140px] sm:max-w-[220px] md:max-w-xs',
-                canRenameTitle && 'cursor-text hover:text-accent-primary-text transition-colors'
+                canRenameTitle && 'cursor-text hover:text-text-secondary transition-colors'
               )}
             >
               {project?.name || 'Loading...'}
@@ -406,7 +459,7 @@ function WorkspaceShellInner({ children }: WorkspaceShellProps) {
           )}
 
           {isReadOnly && (
-            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-[11px] font-medium bg-white/[0.06] text-accent-primary-text shrink-0">
+            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-[11px] font-medium bg-white/[0.06] text-text-secondary shrink-0">
               <Eye className="h-3 w-3" />
               <span className="hidden md:inline">View Only</span>
             </span>
@@ -444,7 +497,7 @@ function WorkspaceShellInner({ children }: WorkspaceShellProps) {
               tone="surface"
               size="icon-md"
               onClick={() => setTemplatesModalOpen(true)}
-              className="hidden lg:inline-flex hover:text-accent-primary-text"
+              className="hidden lg:inline-flex"
               aria-label="Browse templates"
               title="Browse templates"
             >
@@ -452,13 +505,15 @@ function WorkspaceShellInner({ children }: WorkspaceShellProps) {
             </EditorButton>
           )}
           <EditorButton
-            tone="surface"
+            ref={exportButtonRef}
+            tone={exportMenuOpen ? 'primarySoft' : 'surface'}
             size="icon-md"
-            onClick={handleExportPng}
+            onClick={() => setExportMenuOpen((prev) => !prev)}
             disabled={exportLoading}
-            className="hidden lg:inline-flex"
-            aria-label="Export canvas as PNG"
-            title="Download canvas as PNG"
+            aria-expanded={exportMenuOpen}
+            aria-haspopup="menu"
+            aria-label="Export canvas options"
+            title="Export PNG, SVG, Mermaid, or JSON"
           >
             {exportLoading ? (
               <Loader2 className="h-4 w-4 animate-spin" />
@@ -466,6 +521,75 @@ function WorkspaceShellInner({ children }: WorkspaceShellProps) {
               <Download className="h-4 w-4" />
             )}
           </EditorButton>
+          <AnchoredPopup
+            open={exportMenuOpen}
+            onOpenChange={setExportMenuOpen}
+            anchorRef={exportButtonRef}
+            align="end"
+            minWidth={208}
+            maxWidth={224}
+            role="menu"
+            ariaLabel="Export canvas options"
+            className="p-1.5"
+          >
+            <div className="flex flex-col gap-0.5">
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => void runExport('png')}
+                className="w-full flex items-center gap-2 px-2.5 py-1.5 text-xs rounded-lg text-text-primary hover:bg-white/[0.06] cursor-pointer"
+              >
+                <ImageIcon className="h-3.5 w-3.5 text-text-muted" />
+                <span>Export PNG ({settings.exportScale}x)</span>
+              </button>
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => void runExport('svg')}
+                className="w-full flex items-center gap-2 px-2.5 py-1.5 text-xs rounded-lg text-text-primary hover:bg-white/[0.06] cursor-pointer"
+              >
+                <FileCode2 className="h-3.5 w-3.5 text-text-muted" />
+                <span>Export SVG</span>
+              </button>
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => void runExport('copy')}
+                className="w-full flex items-center gap-2 px-2.5 py-1.5 text-xs rounded-lg text-text-primary hover:bg-white/[0.06] cursor-pointer"
+              >
+                <Copy className="h-3.5 w-3.5 text-text-muted" />
+                <span>Copy PNG to Clipboard</span>
+              </button>
+              <div className="h-px bg-white/[0.08] my-1 mx-1.5" />
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => void runExport('mermaid')}
+                className="w-full flex items-center gap-2 px-2.5 py-1.5 text-xs rounded-lg text-text-primary hover:bg-white/[0.06] cursor-pointer"
+              >
+                <Workflow className="h-3.5 w-3.5 text-text-muted" />
+                <span>Export Mermaid (.mmd)</span>
+              </button>
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => void runExport('mermaid-copy')}
+                className="w-full flex items-center gap-2 px-2.5 py-1.5 text-xs rounded-lg text-text-primary hover:bg-white/[0.06] cursor-pointer"
+              >
+                <Copy className="h-3.5 w-3.5 text-text-muted" />
+                <span>Copy Mermaid Syntax</span>
+              </button>
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => void runExport('json')}
+                className="w-full flex items-center gap-2 px-2.5 py-1.5 text-xs rounded-lg text-text-primary hover:bg-white/[0.06] cursor-pointer"
+              >
+                <Braces className="h-3.5 w-3.5 text-text-muted" />
+                <span>Export JSON Snapshot</span>
+              </button>
+            </div>
+          </AnchoredPopup>
           <EditorButton
             tone="surface"
             size="icon-md"
@@ -485,7 +609,7 @@ function WorkspaceShellInner({ children }: WorkspaceShellProps) {
             title={aiSidebarOpen ? 'Close AI tools' : 'Open AI design and spec tools'}
             className="hidden lg:inline-flex"
           >
-            <Bot className="h-4 w-4 text-accent-primary-text" />
+            <Bot className={cn('h-4 w-4', aiSidebarOpen ? 'text-accent-primary-text' : 'text-text-primary')} />
           </EditorButton>
         </div>
       }

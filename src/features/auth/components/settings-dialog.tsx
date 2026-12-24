@@ -128,12 +128,12 @@ export function GhostWorkspaceSettingsDialog({
                       className={cn(
                         'h-6 w-6 rounded-lg flex items-center justify-center transition-transform cursor-pointer',
                         selected
-                          ? 'ring-2 ring-white/85 ring-offset-2 ring-offset-[#121821] scale-105'
+                          ? 'ring-2 ring-white/85 ring-offset-2 ring-offset-bg-surface scale-105'
                           : 'opacity-80 hover:opacity-100 hover:scale-105'
                       )}
                       style={{ backgroundColor: swatch.value }}
                     >
-                      {selected && <Check className="h-3 w-3 text-[#061015] stroke-[3]" />}
+                      {selected && <Check className="h-3 w-3 text-bg-base stroke-[3]" />}
                     </button>
                   )
                 })}

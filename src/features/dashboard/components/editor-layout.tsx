@@ -59,37 +59,37 @@ export function EditorLayout() {
     () => [
       {
         id: 'new-project',
-        label: 'Start a New Blueprint',
+        label: 'Start a new blueprint',
         description: 'Create a project',
         keywords: ['create', 'new', 'project', 'blueprint'],
       },
       {
         id: 'browse-templates',
-        label: 'Browse Starter Blueprints',
+        label: 'Browse starter blueprints',
         description: 'Create a project from a template',
         keywords: ['templates', 'blueprints', 'starter'],
       },
       {
         id: 'view-archive',
-        label: 'Open Archive',
+        label: 'Open archive',
         description: 'View archived blueprints',
         keywords: ['archive', 'archived', 'restore'],
       },
       {
         id: 'view-trash',
-        label: 'Open Trash',
+        label: 'Open trash',
         description: 'Recover or delete trashed blueprints',
         keywords: ['trash', 'deleted', 'recover'],
       },
       {
         id: 'view-grid',
-        label: 'Switch to Grid View',
+        label: 'Switch to grid view',
         description: 'Show projects as cards',
         keywords: ['grid', 'cards', 'layout'],
       },
       {
         id: 'view-list',
-        label: 'Switch to List View',
+        label: 'Switch to list view',
         description: 'Show projects as a list',
         keywords: ['list', 'table', 'rows'],
       },

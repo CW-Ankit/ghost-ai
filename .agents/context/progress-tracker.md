@@ -24,6 +24,13 @@ Update this file whenever the current phase, active feature, or implementation s
 
 ## Completed
 
+- [x] Consistency Sweep (Colors, Controls, Icons, Borders, Copy):
+  - Replaced remaining legacy teal/cyan and hardcoded hex colors across `clerk-shared.tsx`, `org-dialogs.tsx`, `org-switcher.tsx`, `settings-dialog.tsx`, `templates-modal.tsx`, `properties-panel.tsx`, `status-mark.tsx`, and `prompt-bar.tsx` with theme tokens.
+  - Fixed 7 no-op `text-accent-primary-text hover:text-accent-primary-text` hover states in `auth-forms.tsx`.
+  - Moved the full Export menu (PNG, SVG, Copy PNG, Mermaid `.mmd`, Copy Mermaid, JSON Snapshot) from `CanvasControlBar` to the `WorkspaceShell` header using `AnchoredPopup` (passing live `{ nodes }` / `edges`), eliminating the duplicate header PNG button and keeping `CanvasControlBar` focused on Zoom, Undo/Redo, Comments, and Tidy Layout.
+  - Reused `@/components/ui/switch` in `SettingsToggleRow` (`settings-shell.tsx`), rounded the notification unread dot (`editor-shell.tsx`), differentiated canvas surface themes (`Obsidian`: `bg-base`, `Blueprint`: `#071526`, `Midnight`: `#04060a`), removed outer card borders from `error.tsx` and `not-found.tsx`, neutralized minor leftover blue chrome in `workspace-shell.tsx`, and sentence-cased quick actions in `editor-layout.tsx` / `workspace-shell.tsx`.
+  - Completed the Lucide migration by removing the last `@hugeicons/*` usages in `prompt-bar.tsx`, `thought-line.tsx`, and `ai-catalog.ts`.
+
 - [x] Free Public Beta MVP — Milestone 3 (`feat/beta-mvp-m3-polish-verify`):
   - Added pure Mermaid flowchart exporter `buildMermaidDiagram()`, `exportCanvasToMermaid()`, and `copyCanvasMermaidToClipboard()` in `src/features/editor/canvas/lib/canvas-export.ts` (mapping all shapes, `frame` subgraphs, dashed/dotted/bidirectional/undirected/labeled edges, escaping, ID sanitization, and omitting `freehand` strokes) with unit tests in `src/features/editor/canvas/lib/canvas-export.test.ts`.
   - Wired **Export Mermaid (.mmd)** and **Copy Mermaid Syntax** into `CanvasControlBar`.

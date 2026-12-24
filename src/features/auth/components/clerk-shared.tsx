@@ -127,8 +127,8 @@ export function GhostAvatar({
       className={cn(
         'shrink-0 flex items-center justify-center font-semibold select-none ring-1 ring-white/10',
         isOrg
-          ? 'bg-[linear-gradient(180deg,#15303d_0%,#0c1f28_100%)] text-[#8ee0ea]'
-          : 'bg-[linear-gradient(180deg,#1a2633_0%,#101720_100%)] text-[#9adce6]',
+          ? 'bg-bg-subtle text-text-primary'
+          : 'bg-bg-elevated text-text-secondary',
         AVATAR_SIZE_CLASSES[size],
         radiusClass,
         className
