@@ -3,7 +3,7 @@ import { getStoredSettings } from '@/hooks/use-app-settings'
 import type { CanvasEdge, CanvasNode } from '@/lib/canvas/types'
 import { getNodeDimensions } from './canvas-actions'
 
-export type ExportFormat = 'png' | 'svg' | 'json'
+export type ExportFormat = 'png' | 'svg' | 'json' | 'mermaid'
 
 export interface CanvasExportOptions {
   nodes?: CanvasNode[]
@@ -245,4 +245,159 @@ export function exportCanvasToJson(
   const url = URL.createObjectURL(blob)
   triggerDownload(url, filename)
   setTimeout(() => URL.revokeObjectURL(url), 1000)
+}
+
+function escapeMermaidLabel(raw: string): string {
+  return raw
+    .replace(/\r?\n/g, ' ')
+    .replace(/"/g, '#quot;')
+    .replace(/\[/g, '(')
+    .replace(/\]/g, ')')
+    .replace(/[{}]/g, '')
+    .trim()
+}
+
+function sanitizeMermaidId(raw: string, used: Set<string>, fallbackPrefix: string): string {
+  const cleaned = raw.replace(/[^a-zA-Z0-9_]/g, '_').replace(/^(\d)/, `${fallbackPrefix}_$1`)
+  const base = cleaned || fallbackPrefix
+  let candidate = base
+  let counter = 2
+  while (used.has(candidate)) {
+    candidate = `${base}_${counter}`
+    counter += 1
+  }
+  used.add(candidate)
+  return candidate
+}
+
+function formatMermaidNodeDeclaration(id: string, node: CanvasNode): string {
+  const label = escapeMermaidLabel(node.data.label || node.data.shape || 'Node')
+  switch (node.data.shape) {
+    case 'cylinder':
+      return `${id}[("${label}")]`
+    case 'diamond':
+      return `${id}{"${label}"}`
+    case 'circle':
+      return `${id}(("${label}"))`
+    case 'pill':
+      return `${id}(["${label}"])`
+    case 'hexagon':
+      return `${id}{{"${label}"}}`
+    default:
+      return `${id}["${label}"]`
+  }
+}
+
+function isInsideFrame(node: CanvasNode, frame: CanvasNode): boolean {
+  const nodeDim = getNodeDimensions(node)
+  const frameDim = getNodeDimensions(frame)
+  const cx = node.position.x + nodeDim.width / 2
+  const cy = node.position.y + nodeDim.height / 2
+  return (
+    cx >= frame.position.x &&
+    cx <= frame.position.x + frameDim.width &&
+    cy >= frame.position.y &&
+    cy <= frame.position.y + frameDim.height
+  )
+}
+
+/**
+ * Generates a Mermaid flowchart definition from the current canvas graph.
+ * Frames become subgraphs, freehand strokes are omitted, and labels are escaped.
+ */
+export function buildMermaidDiagram(nodes: CanvasNode[], edges: CanvasEdge[]): string {
+  const lines: string[] = ['flowchart LR']
+  const usedIds = new Set<string>()
+  const nodeIdMap = new Map<string, string>()
+
+  const frames = nodes.filter((n) => n.data.shape === 'frame')
+  const diagramNodes = nodes.filter((n) => {
+    if (n.data.shape === 'frame' || n.data.shape === 'freehand') return false
+    if (n.data.shape === 'text' && !n.data.label?.trim()) return false
+    return true
+  })
+
+  if (diagramNodes.length === 0 && frames.length === 0) {
+    lines.push('  empty["Empty canvas"]')
+    return lines.join('\n')
+  }
+
+  for (const node of diagramNodes) {
+    nodeIdMap.set(node.id, sanitizeMermaidId(node.id, usedIds, 'n'))
+  }
+
+  const assignedToFrame = new Set<string>()
+
+  for (const frame of frames) {
+    const children = diagramNodes.filter((n) => !assignedToFrame.has(n.id) && isInsideFrame(n, frame))
+    if (children.length === 0) continue
+
+    const frameId = sanitizeMermaidId(frame.id, usedIds, 'sg')
+    const frameTitle = escapeMermaidLabel(frame.data.label || 'Frame')
+    lines.push(`  subgraph ${frameId}["${frameTitle}"]`)
+    for (const child of children) {
+      assignedToFrame.add(child.id)
+      lines.push(`    ${formatMermaidNodeDeclaration(nodeIdMap.get(child.id)!, child)}`)
+    }
+    lines.push('  end')
+  }
+
+  for (const node of diagramNodes) {
+    if (assignedToFrame.has(node.id)) continue
+    lines.push(`  ${formatMermaidNodeDeclaration(nodeIdMap.get(node.id)!, node)}`)
+  }
+
+  for (const edge of edges) {
+    const source = nodeIdMap.get(edge.source)
+    const target = nodeIdMap.get(edge.target)
+    if (!source || !target) continue
+
+    const isDashed = edge.data?.lineStyle === 'dashed' || edge.data?.lineStyle === 'dotted'
+    const arrowType = edge.data?.arrowType ?? 'arrow'
+    const connector =
+      arrowType === 'none'
+        ? isDashed
+          ? '-.-'
+          : '---'
+        : arrowType === 'both'
+          ? isDashed
+            ? '<-.->'
+            : '<-->'
+          : isDashed
+            ? '-.->'
+            : '-->'
+
+    const rawLabel = typeof edge.data?.label === 'string' ? edge.data.label.trim() : ''
+    if (rawLabel) {
+      lines.push(`  ${source} ${connector}|"${escapeMermaidLabel(rawLabel)}"| ${target}`)
+    } else {
+      lines.push(`  ${source} ${connector} ${target}`)
+    }
+  }
+
+  return lines.join('\n')
+}
+
+export function exportCanvasToMermaid(
+  nodes: CanvasNode[],
+  edges: CanvasEdge[],
+  filename = 'canvas.mmd'
+): void {
+  const mermaid = buildMermaidDiagram(nodes, edges)
+  const blob = new Blob([mermaid], { type: 'text/plain;charset=utf-8' })
+  const url = URL.createObjectURL(blob)
+  triggerDownload(url, filename)
+  setTimeout(() => URL.revokeObjectURL(url), 1000)
+}
+
+export async function copyCanvasMermaidToClipboard(
+  nodes: CanvasNode[],
+  edges: CanvasEdge[]
+): Promise<string> {
+  if (typeof navigator === 'undefined' || !navigator.clipboard?.writeText) {
+    throw new Error('Clipboard copy is not supported in this browser')
+  }
+  const mermaid = buildMermaidDiagram(nodes, edges)
+  await navigator.clipboard.writeText(mermaid)
+  return mermaid
 }

@@ -24,8 +24,10 @@ import { EditorButton } from '@/components/ui/editor-button'
 import { useAppSettings } from '@/hooks/use-app-settings'
 import type { CanvasEdge, CanvasNode } from '@/lib/canvas/types'
 import {
+  copyCanvasMermaidToClipboard,
   copyCanvasPngToClipboard,
   exportCanvasToJson,
+  exportCanvasToMermaid,
   exportCanvasToPng,
   exportCanvasToSvg,
 } from '../lib/canvas-export'
@@ -114,7 +116,7 @@ export function CanvasControlBar({
     setZoomMenuOpen(false)
   }
 
-  const runExport = async (action: 'png' | 'svg' | 'copy' | 'json') => {
+  const runExport = async (action: 'png' | 'svg' | 'copy' | 'json' | 'mermaid' | 'mermaid-copy') => {
     setExportMenuOpen(false)
     const nodes = getNodes()
     const edges = getEdges()
@@ -122,6 +124,20 @@ export function CanvasControlBar({
     if (action === 'json') {
       exportCanvasToJson(nodes, edges, `${safeFileBase}.json`)
       toast.success('Canvas JSON exported')
+      return
+    }
+    if (action === 'mermaid') {
+      exportCanvasToMermaid(nodes, edges, `${safeFileBase}.mmd`)
+      toast.success('Mermaid diagram exported')
+      return
+    }
+    if (action === 'mermaid-copy') {
+      try {
+        await copyCanvasMermaidToClipboard(nodes, edges)
+        toast.success('Mermaid syntax copied to clipboard')
+      } catch (err) {
+        toast.error(err instanceof Error ? err.message : 'Could not copy Mermaid syntax')
+      }
       return
     }
 
@@ -379,6 +395,22 @@ export function CanvasControlBar({
               <span>Copy PNG to Clipboard</span>
             </button>
             <div className="h-px bg-white/[0.08] my-1 mx-1.5" />
+            <button
+              type="button"
+              onClick={() => runExport('mermaid')}
+              className="w-full flex items-center gap-2 px-2.5 py-1.5 text-xs rounded-lg text-text-primary hover:bg-white/[0.06]"
+            >
+              <Workflow className="h-3.5 w-3.5 text-text-muted" />
+              <span>Export Mermaid (.mmd)</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => runExport('mermaid-copy')}
+              className="w-full flex items-center gap-2 px-2.5 py-1.5 text-xs rounded-lg text-text-primary hover:bg-white/[0.06]"
+            >
+              <Copy className="h-3.5 w-3.5 text-text-muted" />
+              <span>Copy Mermaid Syntax</span>
+            </button>
             <button
               type="button"
               onClick={() => runExport('json')}

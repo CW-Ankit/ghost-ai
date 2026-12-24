@@ -8,14 +8,12 @@ Update this file whenever the current phase, active feature, or implementation s
 
 ## Current Goal
 
-- Milestone 1 — Launch Blockers & Beta Loop: waitlist capture, `/privacy` + `/terms`, in-app Beta Feedback modal, AI concurrency soft guard, Sentry error reporting, and doc alignment.
+- All 3 Free Public Beta MVP milestones implemented on feature branches; ready for interactive multi-user QA ([031-beta-e2e-checklist.md](./feature-specs/031-beta-e2e-checklist.md)), Convex sync (`npx convex dev --once`), push, and merge to `main`.
 
 ## In Progress
 
-- Milestone 3 — Polish & Verification (ready to start next):
-  - [ ] Mermaid diagram export (`.mmd` / copy) alongside PNG/SVG/JSON.
-  - [ ] Starter chat-history teaser in AI Architect (session-only note + waitlist CTA for Pro/Team).
-  - [ ] Interactive multi-user E2E verification.
+- Interactive beta launch QA:
+  - [ ] Run two-account checklist in [031-beta-e2e-checklist.md](./feature-specs/031-beta-e2e-checklist.md) and push Convex schema/functions (`npx convex dev --once`).
 - Deferred / Previous Tracker Notes:
   - [x] Installed Vercel CLI (`68.5.0`) globally; awaiting user `vercel login` to fix `NEXT_PUBLIC_CLERK_PROXY_URL` directly in Vercel if needed.
   - [x] Switched `SSOCallbackView` to Clerk v7 `<HandleSSOCallback>` (matching `signIn.sso()`/`signUp.sso()`), added `complete_oauth` required-username completion in `GhostSignUp`, rendered AI Architect chat responses with `ReactMarkdown`, fixed dark `MiniMap` + wrapping node labels, and redesigned the canvas UI/cursors to Excalidraw style (top-center dock with tool lock `Q`, Rough.js hand-drawn/clean shapes & hachure/cross-hatch fills, Architecture Frame containers, top-left Excalidraw Inspector with Align/Distribute/Layer actions, bottom-left Zoom capsule, `?` Shortcuts dialog, Spacebar pan + Box selection + Drag-to-connect arrows, and sleek zero-lag 1:1 Excalidraw-precision cursors).
@@ -25,6 +23,13 @@ Update this file whenever the current phase, active feature, or implementation s
   - [x] Canvas QA & UX Refinements (`feat/canvas-overhaul`): disabled React Flow `zoomOnDoubleClick` so double-clicking empty canvas creates quick nodes cleanly, hid React Flow attribution (`proOptions={{ hideAttribution: true }}`), made `MiniMap` frames translucent and shifted clear of the Liveblocks badge, removed selection drop-shadow glow on shapes, kept basic shapes handle-free unless the Arrow tool (`A`/`9`) is active, fixed `CustomCursor` `getResizeAngle` (`classList` split classes) so all 4 resize arrow orientations render accurately, added scrollable `overflow-y-auto` body to `ShortcutsDialog`, enabled inline double-click renaming on the workspace canvas title, wired `<ReactFlow onEdgeDoubleClick>` + `.react-flow__edge-interaction` CSS pointer-events for full-length edge double-click label editing, and restored explicit `draggable`/`deletable` flags in `interactiveNodes` so unlocking a locked node immediately restores dragging.
 
 ## Completed
+
+- [x] Free Public Beta MVP — Milestone 3 (`feat/beta-mvp-m3-polish-verify`):
+  - Added pure Mermaid flowchart exporter `buildMermaidDiagram()`, `exportCanvasToMermaid()`, and `copyCanvasMermaidToClipboard()` in `src/features/editor/canvas/lib/canvas-export.ts` (mapping all shapes, `frame` subgraphs, dashed/dotted/bidirectional/undirected/labeled edges, escaping, ID sanitization, and omitting `freehand` strokes) with unit tests in `src/features/editor/canvas/lib/canvas-export.test.ts`.
+  - Wired **Export Mermaid (.mmd)** and **Copy Mermaid Syntax** into `CanvasControlBar`.
+  - Added the subtle Starter chat-history teaser (`Chat history is session-only on Starter. Pro waitlist`) in `AISidebar` opening `WaitlistDialog` (`source="ai_chat_history_teaser"`).
+  - Added the two-account interactive E2E checklist in `.agents/context/feature-specs/031-beta-e2e-checklist.md`.
+  - Verified: `npx tsc --noEmit` (0 errors), `pnpm lint` (0 errors), `pnpm test` (passing), and `pnpm build` (24/24 routes).
 
 - [x] Free Public Beta MVP — Milestone 2 (`feat/beta-mvp-m2-collab-sharing`):
   - Installed `nodemailer` + `@types/nodemailer` and built the provider-agnostic `sendEmail()` adapter in `src/lib/server/email.ts` (`import 'server-only'`) using Gmail SMTP (graceful skip when env vars are unset), with HTML-escaped project/org invite templates and unit tests in `src/lib/server/email.test.ts`.

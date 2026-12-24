@@ -570,7 +570,19 @@ export function AISidebar({ isOpen, onClose, projectId, isReadOnly = false }: AI
               </GhostScrollArea>
 
               {/* PromptBar Dock */}
-              <div className="mt-2 flex-shrink-0">
+              <div className="mt-2 flex-shrink-0 space-y-1.5">
+                {!isReadOnly && quota?.plan === 'starter' && (
+                  <div className="flex items-center justify-between gap-2 px-1 text-[11px] text-text-faint">
+                    <span>Chat history is session-only on Starter.</span>
+                    <button
+                      type="button"
+                      onClick={() => openWaitlist('ai_chat_history_teaser')}
+                      className="shrink-0 cursor-pointer text-text-muted underline underline-offset-2 transition-colors hover:text-text-primary"
+                    >
+                      Pro waitlist
+                    </button>
+                  </div>
+                )}
                 {isReadOnly ? (
                   <div className="rounded-2xl bg-bg-elevated p-3 text-xs text-text-muted">
                     This room is view-only. Ask the owner for edit access to prompt AI Architect.
