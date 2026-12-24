@@ -1,13 +1,11 @@
 import { Suspense } from 'react'
-import { GhostSignUp } from '@/features/auth'
-import { AuthLayout } from '@/features/auth'
+import { Skeleton } from '@/components/layouts/loading-skeleton'
+import { GhostSignUp, AuthLayout } from '@/features/auth'
 
 export default function SignUpPage() {
   return (
     <AuthLayout title="Sign Up">
-      <Suspense
-        fallback={<div className="h-[360px] w-full animate-pulse rounded-2xl bg-bg-surface/60" />}
-      >
+      <Suspense fallback={<Skeleton className="h-[360px] w-full rounded-2xl" />}>
         <GhostSignUp />
       </Suspense>
     </AuthLayout>

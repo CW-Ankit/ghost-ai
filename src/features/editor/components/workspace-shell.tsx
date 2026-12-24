@@ -243,8 +243,8 @@ function WorkspaceShellInner({ children }: WorkspaceShellProps) {
         ? [
             {
               id: 'open-templates',
-              label: 'Browse starter blueprints',
-              description: 'Create a project from a template',
+              label: 'Browse templates',
+              description: 'Start from a prebuilt architecture',
               keywords: ['templates', 'blueprints', 'starter'],
             },
           ]

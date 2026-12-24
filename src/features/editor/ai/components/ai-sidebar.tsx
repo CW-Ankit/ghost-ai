@@ -24,6 +24,7 @@ import { GhostScrollArea } from '@/components/ui/ghost-scroll-area'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { cn } from '@/lib/utils'
 import { EmptyStateIllustration } from '@/components/layouts/empty-state-illustration'
+import { Skeleton } from '@/components/layouts/loading-skeleton'
 import { GhostArchitectIdle, GhostThinking } from '@/components/illustrations'
 import {
   ARCHITECT_COMMANDS,
@@ -488,7 +489,7 @@ export function AISidebar({ isOpen, onClose, projectId, isReadOnly = false }: AI
                             {msg.isError ? (
                               <p className="text-xs leading-relaxed">{msg.content}</p>
                             ) : (
-                              <div className="text-xs text-text-primary leading-relaxed space-y-2 break-words [&>h1]:text-sm [&>h1]:font-semibold [&>h1]:text-text-primary [&>h1]:pt-1 [&>h2]:text-[13px] [&>h2]:font-semibold [&>h2]:text-text-primary [&>h2]:pt-1 [&>h3]:text-xs [&>h3]:font-semibold [&>h3]:text-text-primary [&>h3]:pt-1 [&>p]:leading-relaxed [&>ul]:list-disc [&>ul]:pl-4 [&>ul]:space-y-1 [&>ol]:list-decimal [&>ol]:pl-4 [&>ol]:space-y-1 [&>hr]:border-border-subtle [&>hr]:my-2 [&>blockquote]:border-l-2 [&>blockquote]:border-white/25 [&>blockquote]:pl-2.5 [&>blockquote]:text-text-muted [&>pre]:overflow-x-auto [&>pre]:rounded-lg [&>pre]:bg-bg-base/80 [&>pre]:border [&>pre]:border-border-subtle [&>pre]:p-2.5 [&>pre]:font-mono [&>pre]:text-[11px] [&_code]:rounded [&_code]:bg-bg-subtle/80 [&_code]:px-1 [&_code]:py-0.5 [&_code]:font-mono [&_code]:text-[11px] [&_code]:text-text-primary [&_strong]:font-semibold [&_strong]:text-text-primary">
+                              <div className="text-xs text-text-primary leading-relaxed space-y-2 break-words [&>h1]:text-sm [&>h1]:font-semibold [&>h1]:text-text-primary [&>h1]:pt-1 [&>h2]:text-[13px] [&>h2]:font-semibold [&>h2]:text-text-primary [&>h2]:pt-1 [&>h3]:text-xs [&>h3]:font-semibold [&>h3]:text-text-primary [&>h3]:pt-1 [&>p]:leading-relaxed [&>ul]:list-disc [&>ul]:pl-4 [&>ul]:space-y-1 [&>ol]:list-decimal [&>ol]:pl-4 [&>ol]:space-y-1 [&>hr]:border-border-subtle [&>hr]:my-2 [&>blockquote]:rounded-lg [&>blockquote]:bg-white/[0.04] [&>blockquote]:px-2.5 [&>blockquote]:py-1.5 [&>blockquote]:text-text-muted [&>pre]:overflow-x-auto [&>pre]:rounded-lg [&>pre]:bg-bg-base/80 [&>pre]:border [&>pre]:border-border-subtle [&>pre]:p-2.5 [&>pre]:font-mono [&>pre]:text-[11px] [&_code]:rounded [&_code]:bg-bg-subtle/80 [&_code]:px-1 [&_code]:py-0.5 [&_code]:font-mono [&_code]:text-[11px] [&_code]:text-text-primary [&_strong]:font-semibold [&_strong]:text-text-primary">
                                 <ReactMarkdown remarkPlugins={[remarkGfm]}>
                                   {msg.content}
                                 </ReactMarkdown>
@@ -514,25 +515,20 @@ export function AISidebar({ isOpen, onClose, projectId, isReadOnly = false }: AI
                             )}
 
                             <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5 text-[10px] text-text-faint">
-                              <div className="flex items-center gap-1.5">
-                                {msg.modelName && (
-                                  <span className="px-1.5 py-0.5 rounded-md bg-bg-subtle/70 text-text-muted">
-                                    {msg.modelName}
-                                  </span>
-                                )}
-                                {msg.effort && (
-                                  <span className="px-1.5 py-0.5 rounded-md bg-bg-subtle/70 text-text-muted">
-                                    {msg.effort}
+                              <div className="flex items-center gap-1.5 text-text-muted">
+                                {(msg.modelName || msg.effort) && (
+                                  <span>
+                                    {[msg.modelName, msg.effort].filter(Boolean).join(' · ')}
                                   </span>
                                 )}
                                 {msg.diffStats &&
                                   (msg.diffStats.added > 0 || msg.diffStats.modified > 0) && (
-                                    <span className="px-1.5 py-0.5 rounded-md bg-white/[0.08] text-text-secondary">
+                                    <span className="px-1.5 py-0.5 rounded-md bg-white/[0.08] text-text-secondary tabular-nums">
                                       +{msg.diffStats.added} · ~{msg.diffStats.modified}
                                     </span>
                                   )}
                               </div>
-                              <span className="flex items-center gap-1">
+                              <span className="flex items-center gap-1 tabular-nums">
                                 <Clock className="h-2.5 w-2.5" />
                                 {msg.timestamp}
                               </span>
@@ -667,7 +663,7 @@ export function AISidebar({ isOpen, onClose, projectId, isReadOnly = false }: AI
                   <div className="text-[11px] font-medium text-text-faint uppercase tracking-wider px-1 flex items-center justify-between">
                     <span>Specifications</span>
                     {!isSpecsLoading && (
-                      <span className="text-[10px] font-mono text-text-muted">
+                      <span className="text-[10px] font-mono tabular-nums text-text-muted">
                         {specs.length} · {nodeCount} node{nodeCount === 1 ? '' : 's'}
                       </span>
                     )}
@@ -702,16 +698,16 @@ export function AISidebar({ isOpen, onClose, projectId, isReadOnly = false }: AI
                   )}
 
                   {isSpecsLoading ? (
-                    <div className="flex flex-col gap-2.5">
+                    <div className="flex flex-col gap-2">
                       {[0, 1, 2].map((index) => (
                         <div
                           key={index}
-                          className="rounded-2xl bg-bg-elevated p-3.5 flex items-center gap-2.5 animate-pulse"
+                          className="rounded-2xl bg-bg-elevated p-3 flex items-center gap-2.5"
                         >
-                          <div className="h-8 w-8 rounded-xl bg-bg-subtle flex-shrink-0" />
+                          <Skeleton className="h-8 w-8 rounded-xl shrink-0" />
                           <div className="flex-1 space-y-1.5">
-                            <div className="h-2.5 w-2/3 rounded-md bg-bg-subtle" />
-                            <div className="h-2 w-1/3 rounded-md bg-bg-subtle" />
+                            <Skeleton className="h-3 w-2/3 rounded-md" />
+                            <Skeleton className="h-2.5 w-1/3 rounded-md" />
                           </div>
                         </div>
                       ))}
@@ -723,8 +719,7 @@ export function AISidebar({ isOpen, onClose, projectId, isReadOnly = false }: AI
                         No specifications yet
                       </p>
                       <p className="text-[11px] text-text-muted mt-1 max-w-[260px]">
-                        Pick a template below and add optional instructions to generate one from
-                        your canvas.
+                        Pick a template below to generate a spec.
                       </p>
                     </div>
                   ) : (
@@ -732,22 +727,27 @@ export function AISidebar({ isOpen, onClose, projectId, isReadOnly = false }: AI
                       {specs.map((spec) => (
                         <div
                           key={spec._id}
-                          className="rounded-2xl bg-bg-elevated p-3 flex items-center justify-between gap-2.5 transition-colors hover:bg-bg-subtle/90"
+                          role="button"
+                          tabIndex={0}
+                          onClick={() => handleOpenSpecPreview(spec)}
+                          onKeyDown={(e) => {
+                            if (e.key === 'Enter' || e.key === ' ') {
+                              e.preventDefault()
+                              handleOpenSpecPreview(spec)
+                            }
+                          }}
+                          title={spec.title}
+                          className="rounded-2xl bg-bg-elevated p-3 flex items-center justify-between gap-2.5 transition-colors hover:bg-bg-subtle/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-primary-text/60 cursor-pointer"
                         >
-                          <button
-                            type="button"
-                            onClick={() => handleOpenSpecPreview(spec)}
-                            className="flex items-center gap-2.5 min-w-0 flex-1 text-left cursor-pointer group outline-none"
-                            title={spec.title}
-                          >
+                          <div className="flex items-center gap-2.5 min-w-0 flex-1 text-left">
                             <div className="p-2 rounded-xl bg-bg-subtle text-text-secondary flex-shrink-0">
                               <FileText className="h-4 w-4" />
                             </div>
                             <div className="min-w-0 flex-1">
-                              <h5 className="text-xs font-semibold text-text-primary leading-snug truncate transition-colors">
+                              <h5 className="text-xs font-semibold text-text-primary leading-snug truncate">
                                 {spec.title}
                               </h5>
-                              <span className="text-[10px] text-text-muted flex items-center gap-1 mt-0.5">
+                              <span className="text-[10px] text-text-muted flex items-center gap-1 mt-0.5 tabular-nums">
                                 <Clock className="h-2.5 w-2.5 text-text-faint shrink-0" />
                                 {new Date(spec.updatedAt ?? spec.createdAt).toLocaleDateString(
                                   undefined,
@@ -760,9 +760,12 @@ export function AISidebar({ isOpen, onClose, projectId, isReadOnly = false }: AI
                                 )}
                               </span>
                             </div>
-                          </button>
+                          </div>
 
-                          <div className="flex items-center gap-1 shrink-0">
+                          <div
+                            className="flex items-center gap-1 shrink-0"
+                            onClick={(e) => e.stopPropagation()}
+                          >
                             <EditorButton
                               tone="surface"
                               size="icon-sm"

@@ -7,6 +7,7 @@ import { useQuery } from 'convex/react'
 import { Check, ChevronsUpDown, Loader2, Plus, Settings, UserPlus } from 'lucide-react'
 import { api } from '@/convex/_generated/api'
 import { cn } from '@/lib/utils'
+import { Skeleton } from '@/components/layouts/loading-skeleton'
 import { AnchoredPopup } from '@/components/ui/anchored-popup'
 import { GhostScrollArea } from '@/components/ui/ghost-scroll-area'
 import { extractClerkError, formatOrgRole, GhostAvatar } from './clerk-shared'
@@ -36,7 +37,7 @@ export function GhostOrgSwitcher({ className }: { className?: string }) {
   const triggerId = useId()
 
   if (!isLoaded) {
-    return <div className="h-10 w-full rounded-xl bg-white/[0.04] animate-pulse" />
+    return <Skeleton className="h-10 w-full rounded-xl" />
   }
 
   const personalLabel = user?.fullName || user?.firstName || user?.username || 'Personal workspace'
@@ -356,7 +357,7 @@ export function GhostOrgSwitcher({ className }: { className?: string }) {
                 className="w-full flex items-center gap-2.5 rounded-xl px-2.5 py-2 text-left text-xs font-medium text-text-secondary hover:bg-white/[0.06] hover:text-text-primary transition-colors cursor-pointer"
               >
                 <Settings className="h-4 w-4 text-text-muted shrink-0" />
-                <span>Manage Workspace</span>
+                <span>Manage workspace</span>
               </button>
             )}
 
@@ -369,7 +370,7 @@ export function GhostOrgSwitcher({ className }: { className?: string }) {
               className="w-full flex items-center gap-2.5 rounded-xl px-2.5 py-2 text-left text-xs font-medium text-text-primary hover:bg-white/[0.06] transition-colors cursor-pointer"
             >
               <Plus className="h-4 w-4 shrink-0" />
-              <span>Create Organization</span>
+              <span>Create organization</span>
             </button>
           </div>
         </div>

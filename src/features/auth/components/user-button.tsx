@@ -15,6 +15,7 @@ import {
 } from 'lucide-react'
 import { AnchoredPopup } from '@/components/ui/anchored-popup'
 import { FeedbackDialog } from '@/components/layouts/feedback-dialog'
+import { Skeleton } from '@/components/layouts/loading-skeleton'
 import { cn } from '@/lib/utils'
 import { GhostAvatar } from './clerk-shared'
 import { useOrganizationModal } from './org-profile-dialog'
@@ -74,11 +75,10 @@ export function GhostUserButton({ variant = 'header', className }: GhostUserButt
 
   if (!isLoaded) {
     return (
-      <div
+      <Skeleton
         className={cn(
-          'animate-pulse bg-bg-elevated',
           variant === 'sidebar'
-            ? 'h-10 w-full rounded-xl bg-white/[0.04]'
+            ? 'h-10 w-full rounded-xl'
             : variant === 'compact'
               ? 'h-8 w-8 rounded-full'
               : 'h-9 w-9 rounded-xl sm:w-28',
@@ -283,7 +283,6 @@ export function GhostUserButton({ variant = 'header', className }: GhostUserButt
             <MenuActionRow
               icon={SlidersHorizontal}
               label="Settings"
-              hint="Canvas, AI & exports"
               iconClassName="text-text-secondary"
               onClick={openWorkspaceSettings}
             />
@@ -296,14 +295,12 @@ export function GhostUserButton({ variant = 'header', className }: GhostUserButt
               <MenuActionRow
                 icon={Building2}
                 label={organization.name}
-                hint="Organization settings"
                 onClick={openOrganizationSettings}
               />
             )}
             <MenuActionRow
               icon={MessageSquare}
               label="Send feedback"
-              hint="Report a bug or idea"
               onClick={openFeedback}
             />
           </div>

@@ -102,7 +102,7 @@ export function SearchCommandBar({
   onSelectTemplate,
   quickActions = [],
   onRunQuickAction,
-  placeholder = 'Hunt down a project, node, or blueprint...',
+  placeholder = 'Search projects, nodes, or templates...',
 }: SearchCommandBarProps) {
   const router = useRouter()
   const listboxId = useId()
@@ -606,7 +606,7 @@ export function SearchCommandBar({
                 {templateResults.length > 0 && (
                   <div className="space-y-1">
                     <div className="px-1 text-[10px] font-semibold uppercase tracking-[0.12em] text-text-muted">
-                      Starter Blueprints
+                      Templates
                     </div>
                     {templateResults.map((hit) => {
                       const idx = flatOptions.findIndex((o) => o.id === `tpl-${hit.template.id}`)

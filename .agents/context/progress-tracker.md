@@ -24,6 +24,15 @@ Update this file whenever the current phase, active feature, or implementation s
 
 ## Completed
 
+- [x] UI Deslop Pass — Part 1 (`refactor/deslop-ui-part-1`):
+  - **#1 No colored left borders**: Replaced blockquote left borders in `ai-sidebar.tsx` and `print-spec.ts` with neutral subtle rounded boxes matching `SPEC_MARKDOWN_COMPONENTS`.
+  - **#2 Delete extra text & #4 Plain copy & #5 Critique pass**: Removed redundant modal descriptions (`ShareDialog`, `ProjectDialogsComponent`, `ShortcutsDialog`, `SpecPreviewDialog`), echo empty-state subtitles, landing section eyebrow kickers (`THE STUDIO`, `PRICING`), menu row hints (`GhostUserButton`), and clunky Trash footer copy; unified `"blueprint"` copy onto `"project"` / `"template"` and sentence-cased labels across dashboard, sidebar, modals, and landing cards.
+  - **#3 Never nest modals**: Prevented `StarterTemplatesModal` and its overwrite confirmation dialog from stacking simultaneously (`open={open && !activePending}`).
+  - **#6 Badges are for exceptions**: Hid the default `DRAFT` badge in `ProjectDashboard` (`StatusBadge` only renders for `REVIEW`/`ARCHIVED`), removed the default `Restricted` badge in `ShareDialog`, flattened template card category/complexity badges into plain metadata, and removed pill boxes around AI message `modelName`/`effort`.
+  - **#7 No layout shift**: Added `tabular-nums` to dynamic counts, zoom %, comment count, and Trash countdowns; matched dashboard/templates/specs skeletons to real loaded geometry.
+  - **#8 Full row clickable**: Made full rows clickable in `ProjectSidebar`, `NotificationsPanel` (unread non-link rows mark read on click), `StarterTemplatesModal` cards, and `AISidebar` spec rows.
+  - **#10 Use one skeleton**: Added shared `<Skeleton />` in `src/components/layouts/loading-skeleton.tsx` and replaced all ad-hoc `animate-pulse` loading placeholders across auth pages, `GhostOrgSwitcher`, `OrgInvitePage`, `GhostUserButton`, `ProjectDashboard`, `StarterTemplatesModal`, `NotificationsPanel`, `AISidebar`, and `SpecPreviewDialog`.
+
 - [x] Consistency Sweep (Colors, Controls, Icons, Borders, Copy):
   - Replaced remaining legacy teal/cyan and hardcoded hex colors across `clerk-shared.tsx`, `org-dialogs.tsx`, `org-switcher.tsx`, `settings-dialog.tsx`, `templates-modal.tsx`, `properties-panel.tsx`, `status-mark.tsx`, and `prompt-bar.tsx` with theme tokens.
   - Fixed 7 no-op `text-accent-primary-text hover:text-accent-primary-text` hover states in `auth-forms.tsx`.

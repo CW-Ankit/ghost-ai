@@ -189,8 +189,8 @@ export function ShareDialog({
       <DialogContent showCloseButton className="sm:max-w-[520px] max-h-[85vh] overflow-hidden">
         <DialogHeader className="pr-8">
           <DialogTitle className="text-lg font-semibold">Share project</DialogTitle>
-          <DialogDescription className="text-xs text-text-muted">
-            Invite collaborators or share a view-only link.
+          <DialogDescription className="sr-only">
+            Manage collaborators and link sharing.
           </DialogDescription>
         </DialogHeader>
 
@@ -211,21 +211,17 @@ export function ShareDialog({
                 )}
                 <div className="min-w-0">
                   <div className="flex items-center gap-2">
-                    <h4 className="text-xs font-semibold text-text-primary">Public Link Sharing</h4>
-                    <span
-                      className={`text-[10px] px-2 py-0.5 rounded-md font-medium ${
-                        isPublic
-                          ? 'bg-accent-primary-dim text-accent-primary-text'
-                          : 'bg-white/[0.05] text-text-muted'
-                      }`}
-                    >
-                      {isPublic ? 'View Only' : 'Restricted'}
-                    </span>
+                    <h4 className="text-xs font-semibold text-text-primary">Public link</h4>
+                    {isPublic && (
+                      <span className="text-[10px] px-1.5 py-0.5 rounded-md font-medium bg-accent-primary-dim text-accent-primary-text">
+                        View only
+                      </span>
+                    )}
                   </div>
                   <p className="text-[11px] text-text-muted mt-0.5">
                     {isPublic
-                      ? 'Anyone with the link can view this project.'
-                      : 'Only invited collaborators can access this project.'}
+                      ? 'Anyone with the link can view.'
+                      : 'Only invited collaborators can open.'}
                   </p>
                 </div>
               </div>
@@ -251,7 +247,7 @@ export function ShareDialog({
           {isOwner && (
             <div className="space-y-2">
               <h3 className="text-[11px] font-medium text-text-faint uppercase tracking-wider">
-                Invite by Email
+                Invite by email
               </h3>
               <div className="flex gap-2">
                 <div className="relative flex-1">
@@ -297,10 +293,7 @@ export function ShareDialog({
                 <div className="flex flex-col items-center justify-center text-center py-4 px-4 select-none">
                   <GhostNoCollaborators size={136} theme="dark" className="mb-2" />
                   <p className="text-xs font-medium text-text-secondary">
-                    No collaborators yet.
-                  </p>
-                  <p className="text-[11px] text-text-muted mt-0.5 max-w-[260px]">
-                    Invite teammates by email to co-edit this architecture in real time.
+                    No collaborators yet
                   </p>
                 </div>
               ) : (

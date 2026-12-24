@@ -100,15 +100,15 @@ export function ProjectDialogsComponent({ state }: ProjectDialogsProps) {
             <FolderPlus className="h-5 w-5 shrink-0 text-text-secondary" />
             <div>
               <DialogTitle className="text-base font-semibold">New project</DialogTitle>
-              <DialogDescription className="text-xs text-text-muted">
-                Choose a project name.
+              <DialogDescription className="sr-only">
+                Create a new project from scratch or a template.
               </DialogDescription>
             </div>
           </DialogHeader>
           <div className="space-y-4 py-1">
             <div className="space-y-1.5">
-              <label className="text-[11px] font-medium text-text-muted uppercase tracking-wider">
-                Project Name
+              <label className="text-[11px] font-medium text-text-muted">
+                Name
               </label>
               <Input
                 value={projectName}
@@ -129,9 +129,9 @@ export function ProjectDialogsComponent({ state }: ProjectDialogsProps) {
 
             <div className="space-y-1.5">
               <div className="flex items-center justify-between">
-                <label className="text-[11px] font-medium text-text-muted uppercase tracking-wider flex items-center gap-1.5">
+                <label className="text-[11px] font-medium text-text-muted flex items-center gap-1.5">
                   <LayoutTemplate className="h-3 w-3 text-text-secondary" />
-                  <span>Starting Template</span>
+                  <span>Template</span>
                 </label>
                 {selectedTemplate && (
                   <button
@@ -156,8 +156,8 @@ export function ProjectDialogsComponent({ state }: ProjectDialogsProps) {
                         : 'bg-white/[0.03] border-transparent text-text-secondary hover:bg-white/[0.06]'
                     )}
                   >
-                    <span className="text-xs font-medium">Blank Canvas</span>
-                    <span className="text-[11px] text-text-muted mt-0.5">Start from scratch</span>
+                    <span className="text-xs font-medium">Blank canvas</span>
+                    <span className="text-[11px] text-text-muted mt-0.5">Empty diagram</span>
                   </button>
 
                   {templates.map((tpl) => {
@@ -199,7 +199,7 @@ export function ProjectDialogsComponent({ state }: ProjectDialogsProps) {
               }
               disabled={!resolvedName || isLoading}
             >
-              {isLoading ? 'Creating...' : 'Create Project'}
+              {isLoading ? 'Creating...' : 'Create project'}
             </EditorButton>
           </DialogFooter>
         </DialogContent>
@@ -215,15 +215,15 @@ export function ProjectDialogsComponent({ state }: ProjectDialogsProps) {
             <Pencil className="h-5 w-5 shrink-0 text-text-secondary" />
             <div>
               <DialogTitle className="text-base font-semibold">Rename project</DialogTitle>
-              <DialogDescription className="text-xs text-text-muted">
-                Renaming <strong>{selectedProject?.name}</strong>.
+              <DialogDescription className="sr-only">
+                Rename {selectedProject?.name}.
               </DialogDescription>
             </div>
           </DialogHeader>
           <div className="space-y-4 py-1">
             <div className="space-y-1.5">
-              <label className="text-[11px] font-medium text-text-muted uppercase tracking-wider">
-                New Project Name
+              <label className="text-[11px] font-medium text-text-muted">
+                Name
               </label>
               <Input
                 ref={inputRef}
@@ -254,7 +254,7 @@ export function ProjectDialogsComponent({ state }: ProjectDialogsProps) {
               }}
               disabled={!selectedProject?._id || !projectName.trim() || isLoading}
             >
-              {isLoading ? 'Saving...' : 'Save Changes'}
+              {isLoading ? 'Saving...' : 'Save changes'}
             </EditorButton>
           </DialogFooter>
         </DialogContent>
@@ -288,8 +288,7 @@ export function ProjectDialogsComponent({ state }: ProjectDialogsProps) {
                   ) : (
                     <>
                       <strong>{selectedProject?.name}</strong> stays in Trash for{' '}
-                      {DEFAULT_TRASH_RETENTION_DAYS} days before permanent deletion. Longer
-                      retention is coming on Pro &amp; Team —{' '}
+                      {DEFAULT_TRASH_RETENTION_DAYS} days. Longer retention is on Pro &amp; Team —{' '}
                       <button
                         type="button"
                         onClick={() => setWaitlistOpen(true)}
@@ -325,7 +324,7 @@ export function ProjectDialogsComponent({ state }: ProjectDialogsProps) {
                     ? 'Deleting...'
                     : 'Moving...'
                   : isAlreadyTrashed
-                    ? 'Delete Forever'
+                    ? 'Delete forever'
                     : 'Move to Trash'}
               </EditorButton>
             </DialogFooter>
@@ -377,7 +376,7 @@ export function ProjectDialogsComponent({ state }: ProjectDialogsProps) {
             <div className="min-w-0">
               <DialogTitle className="text-base font-semibold">Manage tags</DialogTitle>
               <DialogDescription className="text-xs text-text-muted truncate">
-                Tagging <strong>{selectedProject.name}</strong>
+                {selectedProject.name}
               </DialogDescription>
             </div>
           </DialogHeader>
@@ -410,13 +409,11 @@ export function ProjectDialogsComponent({ state }: ProjectDialogsProps) {
             </div>
 
             <div className="space-y-2">
-              <div className="text-[11px] font-medium uppercase tracking-wider text-text-muted">
+              <div className="text-[11px] font-medium text-text-muted tabular-nums">
                 Assigned ({draftTags.length})
               </div>
               {draftTags.length === 0 ? (
-                <p className="text-xs text-text-faint py-2">
-                  No tags yet. Type above or pick from existing workspace tags below.
-                </p>
+                <p className="text-xs text-text-faint py-2">No tags yet.</p>
               ) : (
                 <div className="flex flex-wrap gap-1.5">
                   {draftTags.map((tag) => (
@@ -466,7 +463,7 @@ export function ProjectDialogsComponent({ state }: ProjectDialogsProps) {
               disabled={isLoading}
               onClick={() => state.handleUpdateTags(selectedProject._id, draftTags)}
             >
-              {isLoading ? 'Saving...' : 'Save Tags'}
+              {isLoading ? 'Saving...' : 'Save tags'}
             </EditorButton>
           </DialogFooter>
         </DialogContent>
@@ -509,8 +506,8 @@ export function ProjectDialogsComponent({ state }: ProjectDialogsProps) {
               <DialogTitle className="text-base font-semibold truncate">
                 {selectedProject.name}
               </DialogTitle>
-              <DialogDescription className="text-xs text-text-muted">
-                Canvas details and telemetry
+              <DialogDescription className="sr-only">
+                Project details
               </DialogDescription>
             </div>
           </DialogHeader>
@@ -518,16 +515,14 @@ export function ProjectDialogsComponent({ state }: ProjectDialogsProps) {
           <div className="space-y-3 py-1 text-xs">
             <div className="grid grid-cols-2 gap-2.5">
               <div className="rounded-xl bg-white/[0.03] p-3">
-                <div className="text-[10px] uppercase tracking-wider text-text-muted">Nodes</div>
-                <div className="mt-1 text-sm font-semibold text-text-primary">
+                <div className="text-[11px] text-text-muted">Nodes</div>
+                <div className="mt-1 text-sm font-semibold text-text-primary tabular-nums">
                   {selectedProject.nodeCount ?? 0}
                 </div>
               </div>
               <div className="rounded-xl bg-white/[0.03] p-3">
-                <div className="text-[10px] uppercase tracking-wider text-text-muted">
-                  Connections
-                </div>
-                <div className="mt-1 text-sm font-semibold text-text-primary">
+                <div className="text-[11px] text-text-muted">Connections</div>
+                <div className="mt-1 text-sm font-semibold text-text-primary tabular-nums">
                   {selectedProject.edgeCount ?? 0}
                 </div>
               </div>
@@ -616,7 +611,7 @@ export function ProjectDialogsComponent({ state }: ProjectDialogsProps) {
                   router.push(`/editor/${roomId}`)
                 }}
               >
-                Open Canvas
+                Open canvas
               </EditorButton>
             )}
           </DialogFooter>

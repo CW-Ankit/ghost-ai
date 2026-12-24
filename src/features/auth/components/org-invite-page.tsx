@@ -7,6 +7,7 @@ import { Check, Copy, Loader2, Trash2, UserPlus } from 'lucide-react'
 import { toast } from 'sonner'
 import { api } from '@/convex/_generated/api'
 import type { Id } from '@/convex/_generated/dataModel'
+import { Skeleton } from '@/components/layouts/loading-skeleton'
 import { EditorButton } from '@/components/ui/editor-button'
 import { cn } from '@/lib/utils'
 import { ghostAuthInputClass } from './clerk-shared'
@@ -128,8 +129,7 @@ export function OrgInvitePage() {
           Invite members
         </h2>
         <p className="mt-1 text-xs text-text-muted">
-          Existing Ghost AI users receive an instant notification. Anyone can also join via the
-          invite link.
+          Invitees get a notification and a shareable link.
         </p>
       </div>
 
@@ -220,8 +220,8 @@ export function OrgInvitePage() {
 
         {pendingInvites === undefined ? (
           <div className="space-y-2">
-            <div className="h-11 rounded-xl bg-white/[0.03] animate-pulse" />
-            <div className="h-11 rounded-xl bg-white/[0.03] animate-pulse" />
+            <Skeleton className="h-11 rounded-xl" />
+            <Skeleton className="h-11 rounded-xl" />
           </div>
         ) : pendingInvites.length === 0 ? (
           <p className="py-3 text-xs text-text-faint">No pending invitations.</p>

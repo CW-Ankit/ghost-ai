@@ -114,7 +114,7 @@ export function CanvasControlBar({
           type="button"
           onClick={() => setZoomMenuOpen((v) => !v)}
           title="Zoom presets (Ctrl+0 for 100%)"
-          className="min-w-[46px] h-7 px-1.5 text-[11px] font-mono text-text-secondary hover:text-text-primary hover:bg-white/[0.06] rounded-md transition-colors"
+          className="min-w-[46px] h-7 px-1.5 text-[11px] font-mono tabular-nums text-text-secondary hover:text-text-primary hover:bg-white/[0.06] rounded-md transition-colors"
         >
           {zoomPercent}%
         </button>
@@ -228,7 +228,7 @@ export function CanvasControlBar({
           >
             <MessageSquare className="h-3.5 w-3.5" />
             {commentCount > 0 && (
-              <span className="pointer-events-none absolute -top-0.5 -right-0.5 h-3.5 min-w-3.5 rounded-md bg-accent-primary px-0.5 text-[9px] font-semibold leading-[14px] text-primary-foreground">
+              <span className="pointer-events-none absolute -top-0.5 -right-0.5 h-3.5 min-w-3.5 rounded-md bg-accent-primary px-0.5 text-[9px] font-semibold leading-[14px] tabular-nums text-primary-foreground">
                 {commentCount > 9 ? '9+' : commentCount}
               </span>
             )}

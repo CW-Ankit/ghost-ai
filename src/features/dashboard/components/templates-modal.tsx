@@ -12,6 +12,7 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog'
 import { EditorButton } from '@/components/ui/editor-button'
+import { Skeleton } from '@/components/layouts/loading-skeleton'
 import { GhostScrollArea } from '@/components/ui/ghost-scroll-area'
 import { GhostEmptySearch } from '@/components/illustrations'
 import type { CanvasTemplate, TemplateComplexity } from '@/lib/templates'
@@ -804,13 +805,13 @@ export function StarterTemplatesModal({
   }
 
   const actionLabel = (isBusy: boolean) => {
-    if (mode === 'create') return isBusy ? 'Creating...' : 'Create Project'
-    return isBusy ? 'Loading...' : 'Use Template'
+    if (mode === 'create') return isBusy ? 'Creating...' : 'Create project'
+    return isBusy ? 'Loading...' : 'Use template'
   }
 
   return (
     <>
-      <Dialog open={open} onOpenChange={handleDialogOpenChange}>
+      <Dialog open={open && !activePending} onOpenChange={handleDialogOpenChange}>
         <DialogContent
           showCloseButton
           className="sm:max-w-5xl max-w-5xl h-[84vh] max-h-[84vh] overflow-hidden"
@@ -833,12 +834,10 @@ export function StarterTemplatesModal({
                       <DialogTitle className="text-lg font-semibold truncate">
                         {previewTemplate.name}
                       </DialogTitle>
-                      <span className="text-[10px] uppercase tracking-wider px-2 py-0.5 rounded-md bg-white/[0.05] text-text-muted shrink-0">
+                      <span className="text-xs text-text-muted shrink-0">
+                        {previewTemplate.category} ·{' '}
                         {COMPLEXITY_LABELS[previewTemplate.complexity] ||
                           previewTemplate.complexity}
-                      </span>
-                      <span className="text-[11px] px-2 py-0.5 rounded-md bg-accent-primary-dim text-accent-primary-text shrink-0">
-                        {previewTemplate.category}
                       </span>
                     </div>
                   </div>
@@ -864,9 +863,9 @@ export function StarterTemplatesModal({
                 <div className="relative flex items-center justify-between gap-3 min-h-[40px]">
                   {!searchExpanded && (
                     <div className="flex items-center gap-2.5 min-w-0">
-                      <LayoutTemplate className="h-5 w-5 shrink-0 text-accent-primary-text" />
+                      <LayoutTemplate className="h-5 w-5 shrink-0 text-text-secondary" />
                       <DialogTitle className="text-lg font-semibold truncate">
-                        Starter Blueprints
+                        Templates
                       </DialogTitle>
                     </div>
                   )}
@@ -888,7 +887,7 @@ export function StarterTemplatesModal({
                     <input
                       ref={searchInputRef}
                       type="text"
-                      aria-label="Search starter blueprints"
+                      aria-label="Search templates"
                       value={search}
                       onFocus={() => setSearchExpanded(true)}
                       onBlur={() => {
@@ -910,8 +909,8 @@ export function StarterTemplatesModal({
                       }}
                       placeholder={
                         searchExpanded
-                          ? 'Search blueprints, services, or tags...'
-                          : 'Search blueprints...'
+                          ? 'Search templates, services, or tags...'
+                          : 'Search templates...'
                       }
                       title="Search template names, services, and tags"
                       className="flex-1 min-w-0 h-full bg-transparent px-3 text-sm text-text-primary placeholder:text-text-muted outline-none"
@@ -990,11 +989,11 @@ export function StarterTemplatesModal({
                         className="flex flex-col justify-between p-4 rounded-2xl bg-white/[0.03] space-y-3"
                       >
                         <div className="space-y-2">
-                          <div className="h-5 w-1/2 rounded-md bg-white/[0.06] animate-pulse" />
-                          <div className="h-3.5 w-full rounded-md bg-white/[0.04] animate-pulse" />
-                          <div className="h-44 w-full rounded-xl bg-white/[0.04] animate-pulse" />
+                          <Skeleton className="h-5 w-1/2 rounded-md" />
+                          <Skeleton className="h-3.5 w-full rounded-md" />
+                          <Skeleton className="h-44 w-full rounded-xl" />
                         </div>
-                        <div className="h-8 w-full rounded-xl bg-white/[0.04] animate-pulse" />
+                        <Skeleton className="h-8 w-full rounded-xl" />
                       </div>
                     ))}
 
@@ -1004,59 +1003,60 @@ export function StarterTemplatesModal({
                       return (
                         <div
                           key={template.slug}
-                          className="flex flex-col justify-between p-4 rounded-2xl bg-white/[0.03] hover:bg-white/[0.06] transition-all group"
+                          role="button"
+                          tabIndex={0}
+                          onClick={() => setPreviewTemplate(template)}
+                          onKeyDown={(e) => {
+                            if (e.key === 'Enter' || e.key === ' ') {
+                              e.preventDefault()
+                              setPreviewTemplate(template)
+                            }
+                          }}
+                          className="flex flex-col justify-between p-4 rounded-2xl bg-white/[0.03] hover:bg-white/[0.06] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-primary-text/60 transition-colors group cursor-pointer"
                         >
                           <div>
-                            <div className="flex items-center justify-between gap-2 mb-1.5">
-                              <h3 className="font-semibold text-text-primary group-hover:text-accent-primary-text transition-colors text-base truncate">
+                            <div className="flex items-baseline justify-between gap-2 mb-1">
+                              <h3 className="font-semibold text-text-primary text-base truncate">
                                 {template.name}
                               </h3>
-                              <div className="flex items-center gap-1.5 shrink-0">
-                                <span className="text-[10px] uppercase tracking-wider px-2 py-0.5 rounded-md bg-white/[0.05] text-text-muted">
-                                  {COMPLEXITY_LABELS[template.complexity] || template.complexity}
-                                </span>
-                                <span className="text-[11px] px-2 py-0.5 rounded-md bg-accent-primary-dim text-accent-primary-text">
-                                  {template.category}
-                                </span>
-                              </div>
+                              <span className="text-[11px] text-text-muted shrink-0">
+                                {template.category}
+                              </span>
                             </div>
                             <p className="text-xs text-text-secondary mb-3 line-clamp-2">
                               {template.description}
                             </p>
                             <TemplateThumbnail template={template} />
-                            {template.tags && template.tags.length > 0 && (
-                              <div className="mt-2.5 flex flex-wrap gap-1.5">
-                                {template.tags.slice(0, 4).map((tag) => (
-                                  <span
-                                    key={tag}
-                                    className="text-[10px] font-mono px-1.5 py-0.5 rounded-md bg-white/[0.04] text-text-muted"
-                                  >
-                                    #{tag}
-                                  </span>
-                                ))}
-                              </div>
-                            )}
                           </div>
 
-                          <div className="mt-3 pt-2 flex items-center justify-between gap-2">
-                            <EditorButton
-                              tone="socket"
-                              size="sm"
-                              onClick={() => setPreviewTemplate(template)}
-                              className="px-3.5"
-                            >
-                              <Eye className="h-3.5 w-3.5 text-accent-primary-text" />
-                              Preview
-                            </EditorButton>
-                            <EditorButton
-                              tone="primary"
-                              size="sm"
-                              disabled={Boolean(applyingSlug)}
-                              onClick={() => handleApply(template)}
-                              className="px-4"
-                            >
-                              {actionLabel(isBusy)}
-                            </EditorButton>
+                          <div
+                            className="mt-3 pt-2 flex items-center justify-between gap-2"
+                            onClick={(e) => e.stopPropagation()}
+                          >
+                            <span className="text-[11px] text-text-muted">
+                              {COMPLEXITY_LABELS[template.complexity] || template.complexity} ·{' '}
+                              <span className="tabular-nums">{template.nodes.length}</span> nodes
+                            </span>
+                            <div className="flex items-center gap-2">
+                              <EditorButton
+                                tone="socket"
+                                size="sm"
+                                onClick={() => setPreviewTemplate(template)}
+                                className="px-3.5"
+                              >
+                                <Eye className="h-3.5 w-3.5 text-text-secondary" />
+                                Preview
+                              </EditorButton>
+                              <EditorButton
+                                tone="primary"
+                                size="sm"
+                                disabled={Boolean(applyingSlug)}
+                                onClick={() => handleApply(template)}
+                                className="px-4"
+                              >
+                                {actionLabel(isBusy)}
+                              </EditorButton>
+                            </div>
                           </div>
                         </div>
                       )
@@ -1068,7 +1068,7 @@ export function StarterTemplatesModal({
                       <p className="text-sm">
                         {templates.length === 0
                           ? 'No templates available.'
-                          : `No matches for "${search}". Try another search.`}
+                          : `No templates match "${search}".`}
                       </p>
                     </div>
                   )}

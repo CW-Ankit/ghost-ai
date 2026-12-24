@@ -38,7 +38,7 @@ const TIERS: PricingTier[] = [
     name: PLAN_CONFIGS.starter.name,
     tagline: PLAN_CONFIGS.starter.tagline,
     price: PLAN_CONFIGS.starter.priceUsdPerMonth,
-    ctaLabel: 'Open Studio',
+    ctaLabel: 'Open studio',
     icon: <Sparkles className="h-5 w-5 text-text-primary" />,
     colors: ['var(--text-primary)', 'var(--text-secondary)', 'var(--border-subtle)'],
     glowColor: 'var(--text-secondary)',
@@ -126,9 +126,6 @@ export function PricingSection({ isSignedIn: initialSignedIn = false }: PricingS
       className="mx-auto w-full max-w-6xl scroll-mt-8 space-y-10 px-6 pt-12 pb-36 outline-none"
     >
       <div className="max-w-2xl space-y-3">
-        <p className="font-mono text-xs font-medium tracking-[0.14em] text-text-muted uppercase">
-          Pricing
-        </p>
         <h2 className="font-heading text-3xl font-bold tracking-tight text-text-primary sm:text-4xl">
           Free during public beta.
         </h2>

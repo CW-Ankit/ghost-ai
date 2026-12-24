@@ -35,9 +35,6 @@ export function FeaturesBento() {
       {/* Canvas & Workspace Section */}
       <div className="space-y-8">
         <div id="overview" tabIndex={-1} className="max-w-2xl scroll-mt-8 space-y-3 outline-none">
-          <p className="font-mono text-xs font-medium tracking-[0.14em] text-text-muted uppercase">
-            The Studio
-          </p>
           <h2 className="font-heading text-3xl font-bold tracking-tight text-text-primary sm:text-4xl">
             Design systems together.
           </h2>
@@ -71,7 +68,7 @@ export function FeaturesBento() {
 
               <div className="space-y-1.5">
                 <h3 className="font-heading text-lg font-semibold text-text-primary">
-                  Multiplayer Canvas
+                  Multiplayer canvas
                 </h3>
                 <p className="max-w-md text-sm leading-relaxed text-text-secondary">
                   Edit diagrams together in real time.
@@ -100,10 +97,10 @@ export function FeaturesBento() {
 
               <div className="space-y-1.5">
                 <h3 className="font-heading text-lg font-semibold text-text-primary">
-                  Starter Blueprints
+                  Templates
                 </h3>
                 <p className="text-sm leading-relaxed text-text-secondary">
-                  Start with a blueprint for common system patterns.
+                  Start from common system patterns.
                 </p>
               </div>
             </div>
@@ -163,7 +160,7 @@ export function FeaturesBento() {
 
               <div className="space-y-1.5">
                 <h3 className="font-heading text-lg font-semibold text-text-primary">
-                  Instant Specs
+                  Specs
                 </h3>
                 <p className="text-sm leading-relaxed text-text-secondary">
                   Generate a Markdown spec or PDF from your diagram.
@@ -192,7 +189,7 @@ export function FeaturesBento() {
 
               <div className="space-y-1.5">
                 <h3 className="font-heading text-lg font-semibold text-text-primary">
-                  Share &amp; Recover
+                  Share &amp; recover
                 </h3>
                 <p className="text-sm leading-relaxed text-text-secondary">
                   Share a view-only link. Changes save automatically.

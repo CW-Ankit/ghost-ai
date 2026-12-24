@@ -176,11 +176,12 @@ export function printSpecDocument({ title, htmlContent, createdAt }: PrintSpecOp
       padding: 0;
     }
     blockquote {
-      border-left: 3px solid #01497c;
-      padding-left: 12px;
+      background-color: #f8fafc;
+      border: 1px solid #e2e8f0;
+      border-radius: 6px;
+      padding: 10px 14px;
       margin: 12px 0;
       color: #475569;
-      font-style: italic;
     }
     .footer-note {
       margin-top: 36px;

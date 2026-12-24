@@ -134,7 +134,7 @@ export function ProjectSidebar({
       <div
         key={project._id}
         className={cn(
-          'flex items-center justify-between gap-1.5 px-2.5 py-1.5 rounded-xl transition-colors text-xs',
+          'flex items-center justify-between gap-1 pr-1.5 rounded-xl transition-colors text-xs',
           isActive
             ? 'bg-white/[0.09] text-text-primary shadow-[inset_0_1px_0_rgba(255,255,255,0.1)]'
             : 'text-text-secondary hover:text-text-primary hover:bg-white/[0.05]'
@@ -147,7 +147,7 @@ export function ProjectSidebar({
               onCloseMobile()
             }
           }}
-          className="font-medium truncate flex items-center gap-2 min-w-0 flex-1 py-0.5"
+          className="font-medium truncate flex items-center gap-2 min-w-0 flex-1 pl-2.5 py-2 pr-1"
         >
           <FileText
             className={cn('h-3.5 w-3.5 shrink-0', isActive ? 'text-text-primary' : 'text-text-muted')}
@@ -300,9 +300,9 @@ export function ProjectSidebar({
           >
             <span className="flex items-center gap-2">
               <Folder className="h-3.5 w-3.5 text-text-secondary" />
-              <span>All Projects</span>
+              <span>All projects</span>
             </span>
-            <span className="text-[11px] font-mono text-text-muted">
+            <span className="text-[11px] font-mono tabular-nums text-text-muted">
               {allActiveProjects.length}
             </span>
           </button>
@@ -322,7 +322,7 @@ export function ProjectSidebar({
               <span>Archive</span>
             </span>
             {archivedCount > 0 && (
-              <span className="text-[11px] font-mono text-text-muted">{archivedCount}</span>
+              <span className="text-[11px] font-mono tabular-nums text-text-muted">{archivedCount}</span>
             )}
           </button>
 
@@ -341,7 +341,7 @@ export function ProjectSidebar({
               <span>Trash</span>
             </span>
             {trashedCount > 0 && (
-              <span className="text-[11px] font-mono text-text-muted">{trashedCount}</span>
+              <span className="text-[11px] font-mono tabular-nums text-text-muted">{trashedCount}</span>
             )}
           </button>
         </div>

@@ -57,9 +57,9 @@ export function ShortcutsDialog() {
     <Dialog open={showShortcuts} onOpenChange={setShowShortcuts}>
       <DialogContent className="max-w-lg max-h-[85vh] flex flex-col overflow-hidden bg-bg-surface text-text-primary">
         <DialogHeader className="shrink-0">
-          <DialogTitle className="text-base font-heading">Canvas Shortcuts</DialogTitle>
-          <DialogDescription className="text-xs text-text-muted">
-            Excalidraw-compatible shortcuts for fast system diagramming.
+          <DialogTitle className="text-base font-heading">Canvas shortcuts</DialogTitle>
+          <DialogDescription className="sr-only">
+            Keyboard shortcuts for tools, navigation, and editing.
           </DialogDescription>
         </DialogHeader>
         <div className="grid sm:grid-cols-2 gap-4 pt-2 overflow-y-auto pr-1 min-h-0">

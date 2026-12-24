@@ -45,6 +45,7 @@ import {
 } from '@/lib/search/search-engine'
 import { DEFAULT_TRASH_RETENTION_DAYS } from '@/convex/lib/specTemplates'
 import { EmptyStateIllustration } from '@/components/layouts/empty-state-illustration'
+import { Skeleton } from '@/components/layouts/loading-skeleton'
 import type { WorkspaceCollectionView } from './editor-shell'
 
 type ProjectWithMeta = Doc<'projects'> & {
@@ -74,16 +75,16 @@ function formatTrashCountdown(trashExpiresAt?: number): string {
 }
 
 function StatusBadge({ status }: { status: string }) {
+  if (status === 'DRAFT') return null
   return (
     <span
       className={cn(
         'inline-flex items-center rounded-md px-2 py-0.5 text-[10px] font-medium uppercase tracking-wider',
-        status === 'DRAFT' && 'bg-bg-elevated/90 text-text-secondary',
-        status === 'REVIEW' && 'bg-white/[0.08] text-text-primary',
+        status === 'REVIEW' && 'bg-white/[0.10] text-text-primary',
         status === 'ARCHIVED' && 'bg-bg-subtle/90 text-text-muted'
       )}
     >
-      {status === 'REVIEW' ? 'In Review' : status === 'ARCHIVED' ? 'Archived' : 'Draft'}
+      {status === 'REVIEW' ? 'In review' : 'Archived'}
     </span>
   )
 }
@@ -281,7 +282,7 @@ function ProjectMenuContent({
                 className={itemClass}
               >
                 <Check className="h-3.5 w-3.5 text-text-muted shrink-0" />
-                <span>{project.status === 'REVIEW' ? 'Move to Draft' : 'Mark In Review'}</span>
+                <span>{project.status === 'REVIEW' ? 'Move to draft' : 'Mark in review'}</span>
               </button>
               <button
                 type="button"
@@ -307,7 +308,7 @@ function ProjectMenuContent({
               className={itemClass}
             >
               <ArchiveRestore className="h-3.5 w-3.5 text-text-secondary shrink-0" />
-              <span>Restore to Active</span>
+              <span>Restore to active</span>
             </button>
           )}
 
@@ -406,7 +407,7 @@ function ProjectCard({
         {/* Top-left Status & Live Presence */}
         <div className="absolute top-2.5 left-2.5 flex items-center gap-1.5 pointer-events-none">
           {isTrash ? (
-            <span className="inline-flex items-center rounded-md px-2 py-0.5 text-[10px] font-medium bg-state-error/15 text-state-error">
+            <span className="inline-flex items-center rounded-md px-2 py-0.5 text-[10px] font-medium bg-state-error/15 text-state-error tabular-nums">
               {formatTrashCountdown(project.trashExpiresAt)}
             </span>
           ) : (
@@ -638,7 +639,7 @@ function ProjectListView({
               />
             </div>
           )}
-          <span>Blueprint</span>
+          <span>Project</span>
         </div>
         <div className="hidden sm:block sm:col-span-2">{isTrash ? 'Expires' : 'Status'}</div>
         <div className="col-span-4 sm:col-span-2 text-right">Edited</div>
@@ -711,7 +712,7 @@ function ProjectListView({
 
               <div className="hidden sm:block sm:col-span-2">
                 {isTrash ? (
-                  <span className="text-xs text-state-error font-medium">
+                  <span className="text-xs text-state-error font-medium tabular-nums">
                     {formatTrashCountdown(project.trashExpiresAt)}
                   </span>
                 ) : (
@@ -920,26 +921,22 @@ export function ProjectDashboard({
       <GhostScrollArea
         orientation="vertical"
         className="h-full w-full"
-        viewportClassName="p-5 sm:p-8 space-y-6"
+        viewportClassName="flex flex-col px-5 py-6 sm:px-8 sm:py-7"
       >
-        <div className="flex items-center justify-between">
-          <div className="space-y-2">
-            <div className="h-6 w-44 rounded-lg bg-bg-elevated animate-pulse" />
-            <div className="h-3.5 w-32 rounded-md bg-bg-surface animate-pulse" />
+        <div className="flex flex-1 min-h-full flex-col space-y-6">
+          <div className="flex items-center justify-between gap-4">
+            <Skeleton className="h-7 w-40 rounded-lg" />
+            <Skeleton className="h-10 w-48 rounded-2xl" />
           </div>
-          <div className="h-9 w-48 rounded-xl bg-bg-elevated animate-pulse" />
-        </div>
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
-          {Array.from({ length: 4 }).map((_, idx) => (
-            <div
-              key={idx}
-              className="rounded-2xl bg-bg-surface p-3.5 space-y-3"
-            >
-              <div className="h-32 w-full rounded-xl bg-bg-elevated animate-pulse" />
-              <div className="h-4 w-2/3 rounded-md bg-bg-elevated animate-pulse" />
-              <div className="h-3 w-1/2 rounded-md bg-bg-subtle animate-pulse" />
-            </div>
-          ))}
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
+            {Array.from({ length: 4 }).map((_, idx) => (
+              <div key={idx} className="rounded-2xl bg-bg-surface p-3.5 space-y-3">
+                <Skeleton className="h-32 w-full rounded-xl" />
+                <Skeleton className="h-4 w-2/3 rounded-md" />
+                <Skeleton className="h-3 w-1/3 rounded-md" />
+              </div>
+            ))}
+          </div>
         </div>
       </GhostScrollArea>
     )
@@ -1004,9 +1001,9 @@ export function ProjectDashboard({
                       : 'My workspace'}
               </h1>
               {collectionView !== 'active' && (
-                <p className="text-xs text-text-muted mt-0.5">
+                <p className="text-xs text-text-muted mt-0.5 tabular-nums">
                   {collectionView === 'archive'
-                    ? `${archivedProjects.length} archived blueprint${archivedProjects.length === 1 ? '' : 's'}`
+                    ? `${archivedProjects.length} archived project${archivedProjects.length === 1 ? '' : 's'}`
                     : `${trashedProjects.length} item${trashedProjects.length === 1 ? '' : 's'} in Trash`}
                 </p>
               )}
@@ -1110,7 +1107,7 @@ export function ProjectDashboard({
                       )}
                     />
                     <span>{isOrgMode ? 'Team' : 'Mine'}</span>
-                    <span className="ml-0.5 text-[11px] text-text-muted">
+                    <span className="ml-0.5 text-[11px] text-text-muted tabular-nums">
                       {filteredMyProjects.length}
                     </span>
                   </EditorButton>
@@ -1130,7 +1127,7 @@ export function ProjectDashboard({
                       )}
                     />
                     <span>Shared</span>
-                    <span className="ml-0.5 text-[11px] text-text-muted">
+                    <span className="ml-0.5 text-[11px] text-text-muted tabular-nums">
                       {filteredSharedProjects.length}
                     </span>
                   </EditorButton>
@@ -1143,7 +1140,7 @@ export function ProjectDashboard({
                   className="px-3 text-xs"
                 >
                   <Folder className="h-3.5 w-3.5 text-text-secondary" />
-                  <span>Back to Projects</span>
+                  <span>Back to projects</span>
                 </EditorButton>
               )}
             </div>
@@ -1378,50 +1375,27 @@ export function ProjectDashboard({
 
                 {isFiltered ? (
                   <>
-                    <p className="text-sm font-semibold text-text-primary">No projects found.</p>
-                    <p className="text-xs text-text-muted mt-1.5 max-w-sm">
-                      Try another keyword, tag, or clear active filters.
-                    </p>
-                    <EditorButton tone="socket" size="sm" onClick={clearFilters} className="mt-5">
+                    <p className="text-sm font-semibold text-text-primary">No matching projects</p>
+                    <EditorButton tone="socket" size="sm" onClick={clearFilters} className="mt-4">
                       Clear filters
                     </EditorButton>
                   </>
                 ) : collectionView === 'archive' ? (
-                  <>
-                    <p className="text-sm font-semibold text-text-primary">Archive is empty</p>
-                    <p className="text-xs text-text-muted mt-1.5 max-w-sm">
-                      No archived projects right now.
-                    </p>
-                  </>
+                  <p className="text-sm font-semibold text-text-primary">Archive is empty</p>
                 ) : collectionView === 'trash' ? (
-                  <>
-                    <p className="text-sm font-semibold text-text-primary">Trash is empty</p>
-                    <p className="text-xs text-text-muted mt-1.5 max-w-sm">
-                      Nothing in Trash right now.
-                    </p>
-                  </>
+                  <p className="text-sm font-semibold text-text-primary">Trash is empty</p>
                 ) : activeTab === 'shared' ? (
-                  <>
-                    <p className="text-sm font-semibold text-text-primary">
-                      No shared projects yet.
-                    </p>
-                    <p className="text-xs text-text-muted mt-1.5 max-w-sm">
-                      Projects shared with you will appear here.
-                    </p>
-                  </>
+                  <p className="text-sm font-semibold text-text-primary">No shared projects</p>
                 ) : (
                   <>
                     <p className="text-sm font-semibold text-text-primary">No projects yet</p>
-                    <p className="text-xs text-text-muted mt-1.5 max-w-sm">
-                      Create a project or start from a template.
-                    </p>
-                    <div className="mt-5 flex flex-wrap items-center justify-center gap-2.5">
+                    <div className="mt-4 flex flex-wrap items-center justify-center gap-2.5">
                       <EditorButton tone="primary" size="md" onClick={onNewProject}>
                         <span>New project</span>
                       </EditorButton>
                       {onBrowseTemplates && (
                         <EditorButton tone="surface" size="md" onClick={onBrowseTemplates}>
-                          <span>Browse Templates</span>
+                          <span>Browse templates</span>
                         </EditorButton>
                       )}
                     </div>
@@ -1433,20 +1407,13 @@ export function ProjectDashboard({
 
           {collectionView === 'archive' && (
             <p className="mt-auto pt-6 pb-1 text-center text-[11px] text-text-faint/80">
-              Archived items stay hidden from your main workspace until you restore them.
+              Archived projects stay hidden until restored.
             </p>
           )}
 
           {collectionView === 'trash' && (
             <p className="mt-auto pt-6 pb-1 text-center text-[11px] text-text-faint/80">
-              Deleted items stay here for {DEFAULT_TRASH_RETENTION_DAYS} days, you can{' '}
-              <Link
-                href="/#pricing"
-                className="underline underline-offset-4 text-text-muted/80 hover:text-text-secondary transition-colors"
-              >
-                upgrade
-              </Link>{' '}
-              anytime to have it for longer.
+              Deleted items are permanently removed after {DEFAULT_TRASH_RETENTION_DAYS} days.
             </p>
           )}
         </div>

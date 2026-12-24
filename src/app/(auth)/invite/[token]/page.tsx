@@ -1,4 +1,5 @@
 import { Suspense } from 'react'
+import { Skeleton } from '@/components/layouts/loading-skeleton'
 import { AuthLayout, InviteAcceptView } from '@/features/auth'
 
 async function InviteAcceptContent({ params }: { params: Promise<{ token: string }> }) {
@@ -9,9 +10,7 @@ async function InviteAcceptContent({ params }: { params: Promise<{ token: string
 export default function InvitePage({ params }: { params: Promise<{ token: string }> }) {
   return (
     <AuthLayout title="Organization invitation">
-      <Suspense
-        fallback={<div className="h-[240px] w-full animate-pulse rounded-2xl bg-bg-surface/60" />}
-      >
+      <Suspense fallback={<Skeleton className="h-[240px] w-full rounded-2xl" />}>
         <InviteAcceptContent params={params} />
       </Suspense>
     </AuthLayout>

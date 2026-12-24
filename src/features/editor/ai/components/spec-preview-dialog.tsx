@@ -31,6 +31,7 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog'
 import { EditorButton } from '@/components/ui/editor-button'
+import { Skeleton } from '@/components/layouts/loading-skeleton'
 import { GhostScrollArea } from '@/components/ui/ghost-scroll-area'
 import { cn } from '@/lib/utils'
 import type { Id } from '@/convex/_generated/dataModel'
@@ -236,8 +237,8 @@ export function SpecPreviewDialog({
                   <DialogTitle className="text-base font-semibold font-heading truncate">
                     {previewSpec?.title || 'System Architecture Specification'}
                   </DialogTitle>
-                  <DialogDescription className="text-xs text-text-muted mt-0.5">
-                    Markdown technical specification
+                  <DialogDescription className="sr-only">
+                    Technical specification preview and editor
                   </DialogDescription>
                 </>
               )}
@@ -378,9 +379,19 @@ export function SpecPreviewDialog({
         </DialogHeader>
 
         {isLoadingPreview ? (
-          <div className="flex-1 flex flex-col items-center justify-center gap-2 text-text-muted">
-            <Loader2 className="h-6 w-6 animate-spin text-accent-primary-text" />
-            <p className="text-xs">Loading specification...</p>
+          <div className="flex-1 space-y-4 py-4 pr-3">
+            <Skeleton className="h-7 w-1/2 rounded-lg" />
+            <div className="space-y-2">
+              <Skeleton className="h-3.5 w-full rounded-md" />
+              <Skeleton className="h-3.5 w-11/12 rounded-md" />
+              <Skeleton className="h-3.5 w-4/5 rounded-md" />
+            </div>
+            <Skeleton className="h-5 w-1/3 rounded-md mt-4" />
+            <div className="space-y-2">
+              <Skeleton className="h-3.5 w-full rounded-md" />
+              <Skeleton className="h-3.5 w-5/6 rounded-md" />
+            </div>
+            <Skeleton className="h-28 w-full rounded-xl" />
           </div>
         ) : mode === 'preview' ? (
           <GhostScrollArea
