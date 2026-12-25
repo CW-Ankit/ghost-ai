@@ -24,6 +24,16 @@ Update this file whenever the current phase, active feature, or implementation s
 
 ## Completed
 
+- [x] UI Deslop Pass — Part 2 (`refactor/deslop-ui-part-2`):
+  - **#1 No glows or gradients**: Flattened `editor-button-styles.ts`, Clerk `formButtonPrimary` (`layout.tsx`), `invite-accept-view.tsx`, `features-bento.tsx` (removed all 5 `blur-2xl` radial glow orbs), `pricing-section.tsx`, `pixel-card.tsx`, `templates-modal.tsx` (removed blue ambient radial glows and sheen gradient), `presence-avatars.tsx` (removed blue box-shadow halo), and `prompt-bar.tsx` (removed corner radial glow).
+  - **#2 Emoji are not icons & #9 Don't invent numbers**: Verified zero emojis and zero invented metrics/counts across `src/`.
+  - **#3 No fake live dots**: Removed pulsing animations from live presence/unsaved indicator dots in `project-dashboard.tsx`, `project-sidebar.tsx`, and `workspace-shell.tsx`.
+  - **#5 Fix your scrollbar**: Scoped `scrollbar-width`/`scrollbar-color` in `globals.css` under `@supports not selector(::-webkit-scrollbar)` so Chromium 121+ renders custom symmetric `8px × 8px` thumbs with neutral hover states.
+  - **#6 Buttons name the action**: Renamed vague `Done` buttons in `feedback-dialog.tsx` and `waitlist-dialog.tsx` to `Close`.
+  - **#7 Use fewer font sizes**: Eliminated `text-[9px]`, `text-[11.5px]`, `text-[13px]`, and `text-[15px]` across `error.tsx`, `auth-forms.tsx`, `settings-shell.tsx`, `settings-dialog.tsx`, `canvas-control-bar.tsx`, `live-cursors.tsx`, and `canvas-node.tsx`.
+  - **#8 Avoid unusual characters**: Replaced unnecessary em-dashes in UI copy (`org-invite-page.tsx`, `share-dialog.tsx`, `project-dialogs.tsx`, `presence-avatars.tsx`, `toolbar.tsx`).
+  - **#10 Reuse components**: Extracted shared `ProjectMenuContent` into `src/features/dashboard/components/project-menu-content.tsx` for both `project-dashboard.tsx` and `project-sidebar.tsx` (fixing menu drift and cutting ~115 duplicated lines), and reused `editorButtonClass` in `pricing-section.tsx` and `invite-accept-view.tsx`.
+
 - [x] UI Deslop Pass — Part 1 (`refactor/deslop-ui-part-1`):
   - **#1 No colored left borders**: Replaced blockquote left borders in `ai-sidebar.tsx` and `print-spec.ts` with neutral subtle rounded boxes matching `SPEC_MARKDOWN_COMPONENTS`.
   - **#2 Delete extra text & #4 Plain copy & #5 Critique pass**: Removed redundant modal descriptions (`ShareDialog`, `ProjectDialogsComponent`, `ShortcutsDialog`, `SpecPreviewDialog`), echo empty-state subtitles, landing section eyebrow kickers (`THE STUDIO`, `PRICING`), menu row hints (`GhostUserButton`), and clunky Trash footer copy; unified `"blueprint"` copy onto `"project"` / `"template"` and sentence-cased labels across dashboard, sidebar, modals, and landing cards.

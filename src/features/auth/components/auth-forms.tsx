@@ -233,7 +233,7 @@ function OAuthButtonRow({
               )}
               <span>{meta.label}</span>
               {isLast && (
-                <span className="ml-0.5 rounded bg-accent-primary-dim px-1.5 py-0.5 text-[9px] font-medium text-accent-primary-text leading-none">
+                <span className="ml-0.5 rounded bg-accent-primary-dim px-1.5 py-0.5 text-[10px] font-medium text-accent-primary-text leading-none">
                   Last
                 </span>
               )}

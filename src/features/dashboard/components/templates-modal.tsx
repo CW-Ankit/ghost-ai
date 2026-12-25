@@ -455,9 +455,7 @@ function TemplateThumbnail({ template }: { template: CanvasTemplate }) {
     <div
       className={cn(
         'relative w-full h-44 rounded-xl overflow-hidden flex items-center justify-center p-2.5',
-        'bg-[linear-gradient(180deg,var(--bg-shell-deep)_0%,var(--bg-shell)_100%)]',
-        'transition-all duration-300',
-        'shadow-[inset_0_16px_32px_-16px_rgba(0,0,0,0.95),0_10px_24px_-16px_rgba(0,0,0,0.9)]'
+        'bg-bg-shell-deep'
       )}
     >
       {/* Dot-matrix studio floor */}
@@ -470,26 +468,10 @@ function TemplateThumbnail({ template }: { template: CanvasTemplate }) {
         }}
       />
 
-      {/* Ambient radial depth glow */}
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-0 opacity-75 group-hover:opacity-100 transition-opacity duration-300"
-        style={{
-          background:
-            'radial-gradient(ellipse 75% 65% at 50% 48%, rgba(1, 73, 124, 0.16), transparent 72%)',
-        }}
-      />
-
       {/* Elevated miniature blueprint layer */}
       <div className="relative z-10 w-full h-full transition-transform duration-300 ease-out group-hover:scale-[1.035] group-hover:-translate-y-0.5">
         <DiagramSvg template={template} detailed={false} svgIdPrefix={`thumb-${uid}`} />
       </div>
-
-      {/* Top glass sheen & bottom depth vignette */}
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-0 z-20 bg-[linear-gradient(180deg,rgba(255,255,255,0.045)_0%,transparent_28%,rgba(5,8,13,0.42)_100%)]"
-      />
     </div>
   )
 }
@@ -561,8 +543,7 @@ function InteractiveTemplatePreview({ template }: { template: CanvasTemplate }) 
         onWheel={handleWheel}
         className={cn(
           'relative flex-1 min-h-0 rounded-2xl overflow-hidden select-none',
-          'bg-[linear-gradient(180deg,var(--bg-shell-deep)_0%,var(--bg-shell)_100%)]',
-          'shadow-[inset_0_20px_44px_-18px_rgba(0,0,0,0.95)]',
+          'bg-bg-shell-deep',
           isDragging ? 'cursor-grabbing' : 'cursor-grab'
         )}
       >
@@ -572,14 +553,6 @@ function InteractiveTemplatePreview({ template }: { template: CanvasTemplate }) 
           style={{
             backgroundImage: 'radial-gradient(circle, rgba(255,255,255,0.08) 1px, transparent 1px)',
             backgroundSize: '18px 18px',
-          }}
-        />
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-0"
-          style={{
-            background:
-              'radial-gradient(ellipse 70% 60% at 50% 50%, rgba(1, 73, 124, 0.14), transparent 72%)',
           }}
         />
 

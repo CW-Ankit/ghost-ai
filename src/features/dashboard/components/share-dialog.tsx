@@ -132,7 +132,7 @@ export function ShareDialog({
       toast.success(
         data.emailSent
           ? `Invitation email sent to ${email}`
-          : 'Collaborator added — share the project link below'
+          : 'Collaborator added. Share the project link below.'
       )
       setEmail('')
       await fetchCollaborators()

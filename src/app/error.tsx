@@ -53,7 +53,7 @@ export default function GlobalError({
             <div className="font-semibold text-text-primary flex items-center gap-1.5">
               <span>How to fix it</span>
             </div>
-            <ol className="list-decimal pl-4 space-y-1.5 text-[11.5px] leading-relaxed text-text-muted">
+            <ol className="list-decimal pl-4 space-y-1.5 text-xs leading-relaxed text-text-muted">
               <li>
                 Open your browser&apos;s ad blocker.
               </li>

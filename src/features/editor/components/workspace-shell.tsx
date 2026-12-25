@@ -112,7 +112,7 @@ function SaveStatusIndicator({ isReadOnly }: { isReadOnly?: boolean }) {
         </>
       ) : saveStatus === 'unsaved' ? (
         <>
-          <span className="h-2 w-2 rounded-full bg-state-warning animate-pulse" />
+          <span className="h-2 w-2 rounded-full bg-state-warning" />
           <span className="hidden sm:inline">Save</span>
         </>
       ) : saveStatus === 'error' ? (

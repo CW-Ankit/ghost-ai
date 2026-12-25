@@ -228,7 +228,7 @@ export function CanvasControlBar({
           >
             <MessageSquare className="h-3.5 w-3.5" />
             {commentCount > 0 && (
-              <span className="pointer-events-none absolute -top-0.5 -right-0.5 h-3.5 min-w-3.5 rounded-md bg-accent-primary px-0.5 text-[9px] font-semibold leading-[14px] tabular-nums text-primary-foreground">
+              <span className="pointer-events-none absolute -top-0.5 -right-0.5 h-3.5 min-w-3.5 rounded-md bg-accent-primary px-0.5 text-[10px] font-semibold leading-[14px] tabular-nums text-primary-foreground">
                 {commentCount > 9 ? '9+' : commentCount}
               </span>
             )}

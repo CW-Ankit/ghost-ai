@@ -288,7 +288,7 @@ export function ProjectDialogsComponent({ state }: ProjectDialogsProps) {
                   ) : (
                     <>
                       <strong>{selectedProject?.name}</strong> stays in Trash for{' '}
-                      {DEFAULT_TRASH_RETENTION_DAYS} days. Longer retention is on Pro &amp; Team —{' '}
+                      {DEFAULT_TRASH_RETENTION_DAYS} days. Longer retention is on Pro &amp; Team (
                       <button
                         type="button"
                         onClick={() => setWaitlistOpen(true)}
@@ -296,7 +296,7 @@ export function ProjectDialogsComponent({ state }: ProjectDialogsProps) {
                       >
                         join the waitlist
                       </button>
-                      .
+                      ).
                     </>
                   )}
                 </DialogDescription>

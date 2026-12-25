@@ -132,7 +132,7 @@ export function WaitlistDialog({
                 onClick={() => onOpenChange(false)}
                 className="text-xs px-4"
               >
-                Done
+                Close
               </EditorButton>
             </div>
           </div>

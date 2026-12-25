@@ -87,8 +87,8 @@ export function OrgInvitePage() {
         data.emailSent
           ? `Invitation email sent to ${trimmed}`
           : data.recipientFound
-            ? 'In-app notification sent — share the link below too'
-            : 'Invite created — share the link below'
+            ? 'In-app notification sent. Share the link below too.'
+            : 'Invite created. Share the link below.'
       )
     } catch {
       toast.error('Could not create invitation')

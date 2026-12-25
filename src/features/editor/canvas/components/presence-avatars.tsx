@@ -134,7 +134,7 @@ export function PresenceAvatars() {
                 collab.isThinking
                   ? `${collab.name} (thinking...)`
                   : collab.canJump
-                    ? `${collab.name} — Click to jump to location`
+                    ? `${collab.name} (click to jump)`
                     : collab.name
               }
             >
@@ -143,17 +143,13 @@ export function PresenceAvatars() {
                   src={collab.avatar}
                   alt={collab.name}
                   className={`h-8 w-8 rounded-full object-cover ring-2 ring-bg-surface ${
-                    collab.isThinking
-                      ? 'border border-accent-primary-text shadow-[0_0_8px_rgba(91,168,220,0.5)]'
-                      : ''
+                    collab.isThinking ? 'ring-accent-primary-text' : ''
                   }`}
                 />
               ) : (
                 <div
                   className={`h-8 w-8 rounded-full flex items-center justify-center text-xs font-semibold text-bg-base ring-2 ring-bg-surface ${
-                    collab.isThinking
-                      ? 'border border-accent-primary-text shadow-[0_0_8px_rgba(91,168,220,0.5)]'
-                      : ''
+                    collab.isThinking ? 'ring-accent-primary-text' : ''
                   }`}
                   style={{ backgroundColor: collab.color }}
                 >

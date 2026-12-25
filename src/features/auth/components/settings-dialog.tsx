@@ -112,7 +112,7 @@ export function GhostWorkspaceSettingsDialog({
               ]}
             />
             <div className="flex items-center justify-between gap-4 px-4 py-3">
-              <span className="text-[13px] font-medium text-text-primary">
+              <span className="text-xs font-medium text-text-primary">
                 Default shape color
               </span>
               <div className="flex items-center gap-2">
@@ -273,7 +273,7 @@ export function GhostWorkspaceSettingsDialog({
 
           <SettingsSection title="Local data">
             <div className="flex items-center justify-between gap-4 px-4 py-3">
-              <span className="text-[13px] font-medium text-text-primary">
+              <span className="text-xs font-medium text-text-primary">
                 Browser drafts
               </span>
               <button

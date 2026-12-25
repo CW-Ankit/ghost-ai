@@ -87,7 +87,7 @@ export default function RootLayout({
               input:
                 'bg-bg-base/85! dark:bg-bg-base/85! border border-white/[0.09]! text-text-primary placeholder:text-text-faint rounded-xl h-10 focus:border-accent-primary-text focus:ring-1 focus:ring-accent-primary-text',
               formButtonPrimary:
-                'bg-[linear-gradient(180deg,color-mix(in_oklab,var(--accent-primary)_88%,white)_0%,var(--accent-primary)_100%)]! hover:brightness-110 text-primary-foreground font-semibold rounded-xl h-10 shadow-[inset_0_1px_0_rgba(229,229,229,0.25),0_8px_20px_-6px_color-mix(in_srgb,var(--accent-primary)_50%,transparent)] transition-all',
+                'bg-accent-primary! hover:brightness-110 text-primary-foreground font-semibold rounded-xl h-10 shadow-sm transition-all',
               footer: 'bg-white/[0.025] border-0!',
               footerActionText: 'text-text-muted text-xs',
               footerActionLink: 'text-accent-primary-text hover:text-text-primary font-medium',

@@ -223,7 +223,7 @@ function CanvasNodeComponent({ id, data, selected, width, height }: NodeProps<Ca
       {data.diff && (
         <div
           className={cn(
-            'absolute -top-3 -right-2 px-1.5 py-0.5 rounded-md text-[9px] font-semibold tracking-wider uppercase select-none shadow-md z-30 pointer-events-none transition-all duration-300 animate-in fade-in zoom-in-90',
+            'absolute -top-3 -right-2 px-1.5 py-0.5 rounded-md text-[10px] font-semibold tracking-wider uppercase select-none shadow-md z-30 pointer-events-none transition-all duration-300 animate-in fade-in zoom-in-90',
             data.diff === 'added'
               ? 'bg-accent-primary-dim text-accent-primary-text border border-accent-primary-text/60'
               : 'bg-bg-elevated text-text-primary border border-border-subtle'
@@ -240,7 +240,7 @@ function CanvasNodeComponent({ id, data, selected, width, height }: NodeProps<Ca
         handleClassName="border-accent-primary-text bg-accent-primary"
       />
       {locked && selected && (
-        <div className="absolute -top-5 left-1/2 -translate-x-1/2 text-[9px] text-text-muted uppercase tracking-wider select-none">
+        <div className="absolute -top-5 left-1/2 -translate-x-1/2 text-[10px] text-text-muted uppercase tracking-wider select-none">
           Locked
         </div>
       )}

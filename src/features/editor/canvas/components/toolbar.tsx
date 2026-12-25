@@ -267,7 +267,7 @@ export function CanvasToolbar() {
               type="button"
               onClick={toggleToolLocked}
               aria-label="Keep selected tool active after drawing (Q)"
-              title={toolLocked ? 'Tool locked (Q) — stays active after drawing' : 'Lock tool (Q)'}
+              title={toolLocked ? 'Tool locked (Q): stays active after drawing' : 'Lock tool (Q)'}
               className={cn(
                 'relative group flex items-center justify-center rounded-lg transition-all duration-150 shrink-0',
                 compact ? 'w-7 h-7' : 'w-8 h-8',

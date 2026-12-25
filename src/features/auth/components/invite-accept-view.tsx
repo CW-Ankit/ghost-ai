@@ -9,6 +9,7 @@ import { AlertCircle, Building2, Check, Loader2 } from 'lucide-react'
 import { toast } from 'sonner'
 import { api } from '@/convex/_generated/api'
 import { EditorButton } from '@/components/ui/editor-button'
+import { editorButtonClass } from '@/components/ui/editor-button-styles'
 
 export function InviteAcceptView({ token }: { token: string }) {
   const router = useRouter()
@@ -163,7 +164,7 @@ export function InviteAcceptView({ token }: { token: string }) {
                 </Link>
                 <Link
                   href={`/sign-up?redirect_url=${redirectParam}`}
-                  className="inline-flex h-10 items-center justify-center rounded-xl bg-[linear-gradient(180deg,color-mix(in_oklab,var(--accent-primary)_88%,white)_0%,var(--accent-primary)_100%)] text-xs font-semibold text-primary-foreground hover:brightness-110 transition-all"
+                  className={editorButtonClass({ tone: 'primary', size: 'md', className: 'h-10 text-xs' })}
                 >
                   Sign up
                 </Link>

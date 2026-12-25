@@ -23,21 +23,21 @@ export const SPEC_MARKDOWN_COMPONENTS: Components = {
     </h4>
   ),
   p: ({ children }) => (
-    <p className="text-[13px] leading-relaxed text-text-secondary my-2.5">{children}</p>
+    <p className="text-sm leading-relaxed text-text-secondary my-2.5">{children}</p>
   ),
   ul: ({ children }) => (
-    <ul className="list-disc pl-5 space-y-1.5 my-2.5 text-[13px] text-text-secondary">
+    <ul className="list-disc pl-5 space-y-1.5 my-2.5 text-sm text-text-secondary">
       {children}
     </ul>
   ),
   ol: ({ children }) => (
-    <ol className="list-decimal pl-5 space-y-1.5 my-2.5 text-[13px] text-text-secondary">
+    <ol className="list-decimal pl-5 space-y-1.5 my-2.5 text-sm text-text-secondary">
       {children}
     </ol>
   ),
   li: ({ children }) => <li className="leading-relaxed pl-0.5">{children}</li>,
   blockquote: ({ children }) => (
-    <blockquote className="my-3 rounded-xl border border-white/[0.12] bg-white/[0.04] px-4 py-2.5 text-[13px] text-text-secondary [&>p]:my-1">
+    <blockquote className="my-3 rounded-xl border border-white/[0.12] bg-white/[0.04] px-4 py-2.5 text-sm text-text-secondary [&>p]:my-1">
       {children}
     </blockquote>
   ),
@@ -100,7 +100,7 @@ export const SPEC_MARKDOWN_COMPONENTS: Components = {
     }
     return (
       <code
-        className="rounded-md bg-bg-subtle px-1.5 py-0.5 font-mono text-[11.5px] text-text-primary"
+        className="rounded-md bg-bg-subtle px-1.5 py-0.5 font-mono text-xs text-text-primary"
         {...props}
       >
         {children}

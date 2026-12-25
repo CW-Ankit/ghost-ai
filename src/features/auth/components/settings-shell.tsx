@@ -57,7 +57,7 @@ export function SettingsDialogShell<T extends string>({
           <aside className="sm:w-[216px] shrink-0 bg-bg-elevated px-3.5 py-5 flex flex-col justify-between gap-4">
             <div className="space-y-4">
               <div className="px-2.5">
-                <h2 className="font-heading text-[15px] font-semibold text-text-primary tracking-tight">
+                <h2 className="font-heading text-sm font-semibold text-text-primary tracking-tight">
                   {title}
                 </h2>
                 {subtitle && (
@@ -81,7 +81,7 @@ export function SettingsDialogShell<T extends string>({
                       type="button"
                       onClick={() => onTabChange(item.id)}
                       className={cn(
-                        'flex items-center gap-2.5 rounded-xl px-3 py-2 text-left text-[13px] font-medium transition-colors whitespace-nowrap cursor-pointer',
+                        'flex items-center gap-2.5 rounded-xl px-3 py-2 text-left text-xs font-medium transition-colors whitespace-nowrap cursor-pointer',
                         isActive
                           ? 'bg-white/[0.10] text-text-primary'
                           : 'text-text-muted hover:bg-white/[0.04] hover:text-text-primary'
@@ -105,7 +105,7 @@ export function SettingsDialogShell<T extends string>({
 
           <section className="flex-1 min-w-0 flex flex-col bg-bg-surface">
             <header className="px-6 pt-5 pb-3 pr-12 shrink-0">
-              <h3 className="font-heading text-[15px] font-semibold text-text-primary">
+              <h3 className="font-heading text-sm font-semibold text-text-primary">
                 {activeItem?.label ?? title}
               </h3>
             </header>
@@ -155,7 +155,7 @@ export function SettingsToggleRow({
 }: SettingsToggleRowProps) {
   return (
     <div className="flex items-center justify-between gap-4 px-4 py-3">
-      <span className="text-[13px] font-medium text-text-primary">{label}</span>
+      <span className="text-xs font-medium text-text-primary">{label}</span>
       <Switch
         aria-label={label}
         checked={checked}
@@ -196,7 +196,7 @@ export function SettingsOptionRow<T extends string | number>({
 
   return (
     <div className="px-4 py-3.5 space-y-2.5">
-      <div className="text-[13px] font-medium text-text-primary">{label}</div>
+      <div className="text-xs font-medium text-text-primary">{label}</div>
       <div className={cn('grid gap-1.5', gridCols)}>
         {options.map((opt) => {
           const isSelected = opt.value === value

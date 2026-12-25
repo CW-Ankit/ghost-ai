@@ -163,14 +163,18 @@
     font-family: var(--font-mono);
   }
 
-  /* Custom scrollbar matching GhostScrollArea */
-  * {
-    scrollbar-width: thin;
-    scrollbar-color: rgba(255, 255, 255, 0.14) transparent;
+  /* Custom scrollbar matching GhostScrollArea.
+     Scope scrollbar-width/color to browsers without ::-webkit-scrollbar so
+     Chromium 121+ renders the custom rounded thumb instead of native fallback. */
+  @supports not selector(::-webkit-scrollbar) {
+    * {
+      scrollbar-width: thin;
+      scrollbar-color: rgba(229, 229, 229, 0.16) transparent;
+    }
   }
 
   *::-webkit-scrollbar {
-    width: 10px;
+    width: 8px;
     height: 8px;
   }
 
@@ -179,7 +183,7 @@
   }
 
   *::-webkit-scrollbar-thumb {
-    background-color: rgba(255, 255, 255, 0.14);
+    background-color: rgba(229, 229, 229, 0.14);
     border-radius: 9999px;
     border: 2px solid transparent;
     background-clip: content-box;

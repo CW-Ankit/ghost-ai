@@ -79,7 +79,7 @@ function LiveCursorsComponent() {
                       className="h-4 w-4 rounded-full object-cover ring-1 ring-bg-base/40 shrink-0"
                     />
                   ) : (
-                    <div className="h-4 w-4 rounded-full flex items-center justify-center text-[9px] font-bold bg-bg-base/20 text-bg-base ring-1 ring-bg-base/30 shrink-0">
+                    <div className="h-4 w-4 rounded-full flex items-center justify-center text-[10px] font-bold bg-bg-base/20 text-bg-base ring-1 ring-bg-base/30 shrink-0">
                       {getInitials(name)}
                     </div>
                   ))}
@@ -163,7 +163,7 @@ function CollaboratorSelectionBoxes({
               }}
             >
               <span
-                className="absolute -top-4 right-0 px-1.5 py-0.5 rounded text-[9px] font-medium text-bg-base whitespace-nowrap shadow-sm"
+                className="absolute -top-4 right-0 px-1.5 py-0.5 rounded text-[10px] font-medium text-bg-base whitespace-nowrap shadow-sm"
                 style={{ backgroundColor: entry.color }}
               >
                 {entry.name}

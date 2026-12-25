@@ -15,9 +15,9 @@ const CARD =
   'group relative grid place-items-center w-[300px] h-[400px] overflow-hidden rounded-[var(--pixel-card-radius,24px)] isolate outline-none select-none [-webkit-tap-highlight-color:transparent] [&>:not(canvas):not([data-rim])]:relative [&>:not(canvas):not([data-rim])]:z-[1]'
 
 const SURFACE: Record<Tone, string> = {
-  dark: 'bg-[linear-gradient(180deg,color-mix(in_srgb,var(--bg-elevated)_94%,var(--bg-subtle))_0%,var(--bg-surface)_52%,var(--bg-base)_100%)] shadow-[0_28px_56px_-22px_rgba(0,0,0,0.92),0_10px_24px_-12px_rgba(0,0,0,0.75)] transition-transform duration-300 ease-out hover:-translate-y-0.5 focus-visible:shadow-[0_28px_56px_-22px_rgba(0,0,0,0.92),0_10px_24px_-12px_rgba(0,0,0,0.75),0_0_0_3px_color-mix(in_srgb,var(--accent-primary-text)_45%,transparent)]',
+  dark: 'bg-bg-surface shadow-[0_24px_48px_-22px_rgba(0,0,0,0.85)] transition-transform duration-300 ease-out hover:-translate-y-0.5 focus-visible:ring-2 focus-visible:ring-accent-primary-text/60',
   light:
-    'bg-[linear-gradient(180deg,#ffffff_0%,#f6f6f8_100%)] shadow-[0_24px_48px_-26px_rgba(24,24,27,0.32),0_8px_18px_-12px_rgba(24,24,27,0.18)] focus-visible:shadow-[0_24px_48px_-26px_rgba(24,24,27,0.32),0_8px_18px_-12px_rgba(24,24,27,0.18),0_0_0_3px_rgba(127,127,140,0.45)]',
+    'bg-white shadow-[0_24px_48px_-26px_rgba(24,24,27,0.28)] focus-visible:ring-2 focus-visible:ring-slate-400',
 }
 
 const RIM: Record<Tone, string> = {

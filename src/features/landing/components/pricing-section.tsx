@@ -5,6 +5,7 @@ import Link from 'next/link'
 import { useAuth } from '@clerk/nextjs'
 import { Check, Rocket, Sparkles, Users } from 'lucide-react'
 import { PLAN_CONFIGS, formatTokenBudget } from '@/convex/lib/plans'
+import { editorButtonClass } from '@/components/ui/editor-button-styles'
 import {
   WaitlistDialog,
   type WaitlistPlanInterest,
@@ -162,7 +163,7 @@ export function PricingSection({ isSignedIn: initialSignedIn = false }: PricingS
               <div className="space-y-6">
                 <div className="flex items-center justify-between gap-3">
                   <div className="flex items-center gap-3">
-                    <span className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-[linear-gradient(180deg,var(--bg-subtle)_0%,var(--bg-elevated)_100%)] shadow-[inset_0_1px_0_rgba(229,229,229,0.14),inset_0_0_0_1px_rgba(229,229,229,0.08),0_6px_14px_-4px_rgba(0,0,0,0.85)]">
+                    <span className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-bg-elevated">
                       {tier.icon}
                     </span>
                     <h3 className="font-heading text-base font-semibold text-text-primary">
@@ -206,10 +207,7 @@ export function PricingSection({ isSignedIn: initialSignedIn = false }: PricingS
               {tier.id === 'starter' ? (
                 <Link
                   href={starterHref}
-                  className={cn(
-                    'inline-flex h-11 w-full items-center justify-center rounded-xl text-sm font-medium transition-[transform,filter,background-color] duration-200 active:translate-y-px focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-primary-text',
-                    'bg-[linear-gradient(180deg,var(--bg-subtle)_0%,var(--bg-elevated)_100%)] text-text-primary shadow-[inset_0_1px_0_rgba(229,229,229,0.12),inset_0_0_0_1px_rgba(229,229,229,0.08),0_8px_18px_-6px_rgba(0,0,0,0.85)] hover:brightness-110'
-                  )}
+                  className={editorButtonClass({ tone: 'surface', size: 'lg', className: 'w-full' })}
                 >
                   {tier.ctaLabel}
                 </Link>
@@ -217,12 +215,11 @@ export function PricingSection({ isSignedIn: initialSignedIn = false }: PricingS
                 <button
                   type="button"
                   onClick={() => openWaitlist(tier.id === 'team' ? 'team' : 'pro')}
-                  className={cn(
-                    'inline-flex h-11 w-full cursor-pointer items-center justify-center rounded-xl text-sm font-medium transition-[transform,filter,background-color] duration-200 active:translate-y-px focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-primary-text',
-                    tier.featured
-                      ? 'bg-[linear-gradient(180deg,color-mix(in_oklab,var(--accent-primary)_88%,white)_0%,var(--accent-primary)_100%)] font-semibold text-primary-foreground shadow-[inset_0_1px_0_rgba(229,229,229,0.22),0_10px_24px_-6px_color-mix(in_srgb,var(--accent-primary)_55%,transparent)] hover:brightness-110'
-                      : 'bg-[linear-gradient(180deg,var(--bg-subtle)_0%,var(--bg-elevated)_100%)] text-text-primary shadow-[inset_0_1px_0_rgba(229,229,229,0.12),inset_0_0_0_1px_rgba(229,229,229,0.08),0_8px_18px_-6px_rgba(0,0,0,0.85)] hover:brightness-110'
-                  )}
+                  className={editorButtonClass({
+                    tone: tier.featured ? 'primary' : 'surface',
+                    size: 'lg',
+                    className: 'w-full cursor-pointer',
+                  })}
                 >
                   {tier.ctaLabel}
                 </button>

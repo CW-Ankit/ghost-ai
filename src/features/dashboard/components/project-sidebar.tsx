@@ -6,16 +6,10 @@ import { useRouter } from 'next/navigation'
 import { GhostOrgSwitcher, GhostUserButton } from '@/features/auth'
 import {
   Archive,
-  Copy,
   FileText,
   Folder,
-  Info,
   MoreVertical,
-  Pencil,
   Pin,
-  PinOff,
-  Share2,
-  Tag,
   Trash2,
   X,
 } from 'lucide-react'
@@ -23,6 +17,7 @@ import { EditorButton } from '@/components/ui/editor-button'
 import { AnchoredPopup } from '@/components/ui/anchored-popup'
 import { GhostScrollArea } from '@/components/ui/ghost-scroll-area'
 import { ClientOnly } from '@/components/ui/client-only'
+import { ProjectMenuContent } from './project-menu-content'
 import { cn } from '@/lib/utils'
 import {
   selectProjectCollection,
@@ -155,7 +150,7 @@ export function ProjectSidebar({
           <span className="truncate">{project.name}</span>
           {(project.activeUsers ?? 0) > 0 && (
             <span
-              className="flex h-1.5 w-1.5 shrink-0 rounded-full bg-state-success animate-pulse"
+              className="flex h-1.5 w-1.5 shrink-0 rounded-full bg-state-success"
               title={`${project.activeUsers} active`}
             />
           )}
@@ -413,105 +408,27 @@ export function ProjectSidebar({
         className="p-1.5"
       >
         {menuState && (
-          <div className="flex flex-col gap-0.5">
-            <button
-              type="button"
-              onClick={() => {
-                actions.openShareDialog(menuState.project)
-                setMenuState(null)
-              }}
-              className="w-full flex items-center gap-2.5 rounded-xl px-2.5 py-2 text-left text-xs font-medium text-text-secondary hover:bg-white/[0.07] hover:text-text-primary focus-visible:bg-white/[0.09] focus-visible:text-text-primary focus-visible:outline-none transition-colors cursor-pointer"
-            >
-              <Share2 className="h-3.5 w-3.5 text-text-secondary shrink-0" />
-              <span>Share</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                actions.handleTogglePin(menuState.project._id)
-                setMenuState(null)
-              }}
-              className="w-full flex items-center gap-2.5 rounded-xl px-2.5 py-2 text-left text-xs font-medium text-text-secondary hover:bg-white/[0.07] hover:text-text-primary focus-visible:bg-white/[0.09] focus-visible:text-text-primary focus-visible:outline-none transition-colors cursor-pointer"
-            >
-              {menuState.project.isPinned ? (
-                <PinOff className="h-3.5 w-3.5 text-text-muted shrink-0" />
-              ) : (
-                <Pin className="h-3.5 w-3.5 text-text-muted shrink-0" />
-              )}
-              <span>{menuState.project.isPinned ? 'Unpin' : 'Pin to top'}</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                actions.openDetailsDialog(menuState.project)
-                setMenuState(null)
-              }}
-              className="w-full flex items-center gap-2.5 rounded-xl px-2.5 py-2 text-left text-xs font-medium text-text-secondary hover:bg-white/[0.07] hover:text-text-primary focus-visible:bg-white/[0.09] focus-visible:text-text-primary focus-visible:outline-none transition-colors cursor-pointer"
-            >
-              <Info className="h-3.5 w-3.5 text-text-muted shrink-0" />
-              <span>Details</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                void actions.handleDuplicateProject(menuState.project)
-                setMenuState(null)
-              }}
-              className="w-full flex items-center gap-2.5 rounded-xl px-2.5 py-2 text-left text-xs font-medium text-text-secondary hover:bg-white/[0.07] hover:text-text-primary focus-visible:bg-white/[0.09] focus-visible:text-text-primary focus-visible:outline-none transition-colors cursor-pointer"
-            >
-              <Copy className="h-3.5 w-3.5 text-text-muted shrink-0" />
-              <span>Duplicate</span>
-            </button>
-            {menuState.canManage && (
-              <>
-                <button
-                  type="button"
-                  onClick={() => {
-                    actions.openTagsDialog(menuState.project)
-                    setMenuState(null)
-                  }}
-                  className="w-full flex items-center gap-2.5 rounded-xl px-2.5 py-2 text-left text-xs font-medium text-text-secondary hover:bg-white/[0.07] hover:text-text-primary focus-visible:bg-white/[0.09] focus-visible:text-text-primary focus-visible:outline-none transition-colors cursor-pointer"
-                >
-                  <Tag className="h-3.5 w-3.5 text-text-muted shrink-0" />
-                  <span>Edit tags</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    actions.openRenameDialog(menuState.project)
-                    setMenuState(null)
-                  }}
-                  className="w-full flex items-center gap-2.5 rounded-xl px-2.5 py-2 text-left text-xs font-medium text-text-secondary hover:bg-white/[0.07] hover:text-text-primary focus-visible:bg-white/[0.09] focus-visible:text-text-primary focus-visible:outline-none transition-colors cursor-pointer"
-                >
-                  <Pencil className="h-3.5 w-3.5 text-text-muted shrink-0" />
-                  <span>Rename</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    void actions.handleUpdateStatus(menuState.project._id, 'ARCHIVED')
-                    setMenuState(null)
-                  }}
-                  className="w-full flex items-center gap-2.5 rounded-xl px-2.5 py-2 text-left text-xs font-medium text-text-secondary hover:bg-white/[0.07] hover:text-text-primary focus-visible:bg-white/[0.09] focus-visible:text-text-primary focus-visible:outline-none transition-colors cursor-pointer"
-                >
-                  <Archive className="h-3.5 w-3.5 text-text-muted shrink-0" />
-                  <span>Archive</span>
-                </button>
-                <div className="my-1" />
-                <button
-                  type="button"
-                  onClick={() => {
-                    actions.openDeleteDialog(menuState.project)
-                    setMenuState(null)
-                  }}
-                  className="w-full flex items-center gap-2.5 rounded-xl px-2.5 py-2 text-left text-xs font-medium text-state-error/90 hover:bg-state-error/10 hover:text-state-error focus-visible:bg-state-error/10 focus-visible:outline-none transition-colors cursor-pointer"
-                >
-                  <Trash2 className="h-3.5 w-3.5 shrink-0" />
-                  <span>Move to Trash</span>
-                </button>
-              </>
-            )}
-          </div>
+          <ProjectMenuContent
+            project={menuState.project}
+            collectionView="active"
+            isManageable={menuState.canManage}
+            onOpen={(roomId) => {
+              router.push(`/editor/${roomId}`)
+              if (typeof window !== 'undefined' && window.innerWidth < 1024) {
+                onCloseMobile()
+              }
+            }}
+            onTogglePin={(id) => actions.handleTogglePin(id)}
+            onShare={(p) => actions.openShareDialog(p)}
+            onEditTags={(p) => actions.openTagsDialog(p)}
+            onViewDetails={(p) => actions.openDetailsDialog(p)}
+            onDuplicate={(p) => void actions.handleDuplicateProject(p)}
+            onRename={(p) => actions.openRenameDialog(p)}
+            onUpdateStatus={(id, status) => void actions.handleUpdateStatus(id, status)}
+            onRestoreTrash={(id) => void actions.handleRestoreFromTrash(id)}
+            onDelete={(p) => actions.openDeleteDialog(p)}
+            onClose={() => setMenuState(null)}
+          />
         )}
       </AnchoredPopup>
     </>

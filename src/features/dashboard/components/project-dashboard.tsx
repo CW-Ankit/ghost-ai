@@ -5,24 +5,16 @@ import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { Select } from '@base-ui/react/select'
 import {
-  Archive,
-  ArchiveRestore,
   ArrowUpDown,
   Check,
   ChevronDown,
   Clock,
-  Copy,
-  ExternalLink,
   Folder,
   Grid3X3,
-  Info,
   List,
   MoreVertical,
-  Pencil,
   Pin,
-  PinOff,
   RotateCcw,
-  Share2,
   Tag,
   Trash2,
   Users,
@@ -46,6 +38,7 @@ import {
 import { DEFAULT_TRASH_RETENTION_DAYS } from '@/convex/lib/specTemplates'
 import { EmptyStateIllustration } from '@/components/layouts/empty-state-illustration'
 import { Skeleton } from '@/components/layouts/loading-skeleton'
+import { ProjectMenuContent } from './project-menu-content'
 import type { WorkspaceCollectionView } from './editor-shell'
 
 type ProjectWithMeta = Doc<'projects'> & {
@@ -86,248 +79,6 @@ function StatusBadge({ status }: { status: string }) {
     >
       {status === 'REVIEW' ? 'In review' : 'Archived'}
     </span>
-  )
-}
-
-interface ProjectMenuContentProps {
-  project: ProjectWithMeta
-  collectionView: WorkspaceCollectionView
-  isManageable: boolean
-  onOpen: (roomId: string) => void
-  onTogglePin: (id: string) => void
-  onShare: (project: ProjectWithMeta) => void
-  onEditTags: (project: ProjectWithMeta) => void
-  onViewDetails: (project: ProjectWithMeta) => void
-  onDuplicate: (project: ProjectWithMeta) => void
-  onRename: (project: ProjectWithMeta) => void
-  onUpdateStatus: (id: string, status: ProjectStatus) => void
-  onRestoreTrash: (id: string) => void
-  onDelete: (project: ProjectWithMeta) => void
-  onClose: () => void
-}
-
-function ProjectMenuContent({
-  project,
-  collectionView,
-  isManageable,
-  onOpen,
-  onTogglePin,
-  onShare,
-  onEditTags,
-  onViewDetails,
-  onDuplicate,
-  onRename,
-  onUpdateStatus,
-  onRestoreTrash,
-  onDelete,
-  onClose,
-}: ProjectMenuContentProps) {
-  const itemClass =
-    'w-full flex items-center gap-2.5 rounded-xl px-2.5 py-2 text-left text-xs font-medium text-text-secondary hover:bg-white/[0.07] hover:text-text-primary focus-visible:bg-white/[0.09] focus-visible:text-text-primary focus-visible:outline-none transition-colors cursor-pointer'
-
-  if (collectionView === 'trash') {
-    return (
-      <div className="flex flex-col gap-0.5">
-        <button
-          type="button"
-          onClick={(e) => {
-            e.stopPropagation()
-            onRestoreTrash(project._id)
-            onClose()
-          }}
-          className={itemClass}
-        >
-          <RotateCcw className="h-3.5 w-3.5 text-text-secondary shrink-0" />
-          <span>Restore project</span>
-        </button>
-        <button
-          type="button"
-          onClick={(e) => {
-            e.stopPropagation()
-            onViewDetails(project)
-            onClose()
-          }}
-          className={itemClass}
-        >
-          <Info className="h-3.5 w-3.5 text-text-muted shrink-0" />
-          <span>Details</span>
-        </button>
-        <div className="my-1" />
-        <button
-          type="button"
-          onClick={(e) => {
-            e.stopPropagation()
-            onDelete(project)
-            onClose()
-          }}
-          className="w-full flex items-center gap-2.5 rounded-xl px-2.5 py-2 text-left text-xs font-medium text-state-error/90 hover:bg-state-error/10 hover:text-state-error focus-visible:bg-state-error/10 focus-visible:outline-none transition-colors cursor-pointer"
-        >
-          <Trash2 className="h-3.5 w-3.5 shrink-0" />
-          <span>Delete forever</span>
-        </button>
-      </div>
-    )
-  }
-
-  return (
-    <div className="flex flex-col gap-0.5">
-      <button
-        type="button"
-        onClick={(e) => {
-          e.stopPropagation()
-          onOpen(project.roomId)
-          onClose()
-        }}
-        className={itemClass}
-      >
-        <ExternalLink className="h-3.5 w-3.5 text-text-muted shrink-0" />
-        <span>Open canvas</span>
-      </button>
-
-      {collectionView === 'active' && (
-        <button
-          type="button"
-          onClick={(e) => {
-            e.stopPropagation()
-            onTogglePin(project._id)
-            onClose()
-          }}
-          className={itemClass}
-        >
-          {project.isPinned ? (
-            <PinOff className="h-3.5 w-3.5 text-text-muted shrink-0" />
-          ) : (
-            <Pin className="h-3.5 w-3.5 text-text-secondary shrink-0" />
-          )}
-          <span>{project.isPinned ? 'Unpin' : 'Pin to top'}</span>
-        </button>
-      )}
-
-      <button
-        type="button"
-        onClick={(e) => {
-          e.stopPropagation()
-          onShare(project)
-          onClose()
-        }}
-        className={itemClass}
-      >
-        <Share2 className="h-3.5 w-3.5 text-text-secondary shrink-0" />
-        <span>Share &amp; invite</span>
-      </button>
-
-      <button
-        type="button"
-        onClick={(e) => {
-          e.stopPropagation()
-          onViewDetails(project)
-          onClose()
-        }}
-        className={itemClass}
-      >
-        <Info className="h-3.5 w-3.5 text-text-muted shrink-0" />
-        <span>Details</span>
-      </button>
-
-      <button
-        type="button"
-        onClick={(e) => {
-          e.stopPropagation()
-          onDuplicate(project)
-          onClose()
-        }}
-        className={itemClass}
-      >
-        <Copy className="h-3.5 w-3.5 text-text-muted shrink-0" />
-        <span>Duplicate</span>
-      </button>
-
-      {isManageable && (
-        <>
-          <button
-            type="button"
-            onClick={(e) => {
-              e.stopPropagation()
-              onEditTags(project)
-              onClose()
-            }}
-            className={itemClass}
-          >
-            <Tag className="h-3.5 w-3.5 text-text-muted shrink-0" />
-            <span>Edit tags</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={(e) => {
-              e.stopPropagation()
-              onRename(project)
-              onClose()
-            }}
-            className={itemClass}
-          >
-            <Pencil className="h-3.5 w-3.5 text-text-muted shrink-0" />
-            <span>Rename</span>
-          </button>
-
-          {collectionView === 'active' ? (
-            <>
-              <button
-                type="button"
-                onClick={(e) => {
-                  e.stopPropagation()
-                  onUpdateStatus(project._id, project.status === 'REVIEW' ? 'DRAFT' : 'REVIEW')
-                  onClose()
-                }}
-                className={itemClass}
-              >
-                <Check className="h-3.5 w-3.5 text-text-muted shrink-0" />
-                <span>{project.status === 'REVIEW' ? 'Move to draft' : 'Mark in review'}</span>
-              </button>
-              <button
-                type="button"
-                onClick={(e) => {
-                  e.stopPropagation()
-                  onUpdateStatus(project._id, 'ARCHIVED')
-                  onClose()
-                }}
-                className={itemClass}
-              >
-                <Archive className="h-3.5 w-3.5 text-text-muted shrink-0" />
-                <span>Archive</span>
-              </button>
-            </>
-          ) : (
-            <button
-              type="button"
-              onClick={(e) => {
-                e.stopPropagation()
-                onUpdateStatus(project._id, 'DRAFT')
-                onClose()
-              }}
-              className={itemClass}
-            >
-              <ArchiveRestore className="h-3.5 w-3.5 text-text-secondary shrink-0" />
-              <span>Restore to active</span>
-            </button>
-          )}
-
-          <div className="my-1" />
-          <button
-            type="button"
-            onClick={(e) => {
-              e.stopPropagation()
-              onDelete(project)
-              onClose()
-            }}
-            className="w-full flex items-center gap-2.5 rounded-xl px-2.5 py-2 text-left text-xs font-medium text-state-error/90 hover:bg-state-error/10 hover:text-state-error focus-visible:bg-state-error/10 focus-visible:outline-none transition-colors cursor-pointer"
-          >
-            <Trash2 className="h-3.5 w-3.5 shrink-0" />
-            <span>Move to Trash</span>
-          </button>
-        </>
-      )}
-    </div>
   )
 }
 
@@ -415,7 +166,7 @@ function ProjectCard({
           )}
           {!isTrash && (project.activeUsers ?? 0) > 0 && (
             <span className="inline-flex items-center gap-1 rounded-md bg-bg-base/90 px-1.5 py-0.5 text-[10px] font-medium text-state-success">
-              <span className="h-1.5 w-1.5 rounded-sm bg-state-success animate-pulse" />
+              <span className="h-1.5 w-1.5 rounded-full bg-state-success" />
               {project.activeUsers} live
             </span>
           )}

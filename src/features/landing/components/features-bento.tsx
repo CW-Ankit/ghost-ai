@@ -24,10 +24,10 @@ const SHARED_PIXEL_PROPS = {
 }
 
 const ICON_SOCKET_CLASS =
-  'inline-flex h-11 w-11 items-center justify-center rounded-xl bg-[linear-gradient(180deg,var(--bg-subtle)_0%,var(--bg-elevated)_100%)] text-text-primary shadow-[inset_0_1px_0_rgba(229,229,229,0.14),inset_0_0_0_1px_rgba(229,229,229,0.08),0_8px_18px_-6px_rgba(0,0,0,0.85)] transition-transform duration-300 group-hover:-translate-y-0.5'
+  'inline-flex h-11 w-11 items-center justify-center rounded-xl bg-bg-elevated text-text-primary transition-transform duration-300 group-hover:-translate-y-0.5'
 
 const ASSET_WELL_CLASS =
-  'pointer-events-none relative my-5 flex-1 overflow-hidden rounded-2xl bg-[linear-gradient(180deg,color-mix(in_srgb,var(--bg-base)_58%,transparent)_0%,color-mix(in_srgb,var(--bg-surface)_32%,transparent)_100%)] shadow-[inset_0_2px_10px_rgba(0,0,0,0.68),inset_0_0_0_1px_rgba(229,229,229,0.04)]'
+  'pointer-events-none relative my-5 flex-1 overflow-hidden rounded-2xl bg-bg-base/70'
 
 export function FeaturesBento() {
   return (
@@ -62,9 +62,7 @@ export function FeaturesBento() {
                 <MousePointerClick className="h-5 w-5" />
               </div>
 
-              <div aria-hidden="true" className={ASSET_WELL_CLASS}>
-                <div className="absolute inset-0 bg-[radial-gradient(60%_70%_at_50%_50%,color-mix(in_srgb,var(--accent-primary)_16%,transparent)_0%,transparent_75%)] blur-2xl" />
-              </div>
+              <div aria-hidden="true" className={ASSET_WELL_CLASS} />
 
               <div className="space-y-1.5">
                 <h3 className="font-heading text-lg font-semibold text-text-primary">
@@ -91,9 +89,7 @@ export function FeaturesBento() {
                 <Layers className="h-5 w-5" />
               </div>
 
-              <div aria-hidden="true" className={ASSET_WELL_CLASS}>
-                <div className="absolute inset-0 bg-[radial-gradient(65%_70%_at_50%_50%,color-mix(in_srgb,var(--text-primary)_8%,transparent)_0%,transparent_75%)] blur-2xl" />
-              </div>
+              <div aria-hidden="true" className={ASSET_WELL_CLASS} />
 
               <div className="space-y-1.5">
                 <h3 className="font-heading text-lg font-semibold text-text-primary">
@@ -125,9 +121,7 @@ export function FeaturesBento() {
                 <WandSparkles className="h-5 w-5" />
               </div>
 
-              <div aria-hidden="true" className={ASSET_WELL_CLASS}>
-                <div className="absolute inset-0 bg-[radial-gradient(65%_70%_at_50%_50%,color-mix(in_srgb,var(--accent-primary)_16%,transparent)_0%,transparent_75%)] blur-2xl" />
-              </div>
+              <div aria-hidden="true" className={ASSET_WELL_CLASS} />
 
               <div className="space-y-1.5">
                 <h3 className="font-heading text-lg font-semibold text-text-primary">
@@ -154,9 +148,7 @@ export function FeaturesBento() {
                 <FileText className="h-5 w-5" />
               </div>
 
-              <div aria-hidden="true" className={ASSET_WELL_CLASS}>
-                <div className="absolute inset-0 bg-[radial-gradient(65%_70%_at_50%_50%,color-mix(in_srgb,var(--text-primary)_8%,transparent)_0%,transparent_75%)] blur-2xl" />
-              </div>
+              <div aria-hidden="true" className={ASSET_WELL_CLASS} />
 
               <div className="space-y-1.5">
                 <h3 className="font-heading text-lg font-semibold text-text-primary">
@@ -183,9 +175,7 @@ export function FeaturesBento() {
                 <Share2 className="h-5 w-5" />
               </div>
 
-              <div aria-hidden="true" className={ASSET_WELL_CLASS}>
-                <div className="absolute inset-0 bg-[radial-gradient(65%_70%_at_50%_50%,color-mix(in_srgb,var(--text-primary)_8%,transparent)_0%,transparent_75%)] blur-2xl" />
-              </div>
+              <div aria-hidden="true" className={ASSET_WELL_CLASS} />
 
               <div className="space-y-1.5">
                 <h3 className="font-heading text-lg font-semibold text-text-primary">

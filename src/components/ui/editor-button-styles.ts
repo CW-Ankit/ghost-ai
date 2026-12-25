@@ -9,24 +9,22 @@ export const editorButtonVariants = cva(
   {
     variants: {
       tone: {
-        // Gradients derive their stops from theme tokens via color-mix() so
-        // no raw hex values are needed. Primary and AI actions share the
-        // monochromatic #01497c / #5ba8dc brand ramp.
+        // Flat theme-token surfaces with no decorative gradients or colored halos.
         primary:
-          'bg-[linear-gradient(180deg,color-mix(in_oklab,var(--accent-primary)_88%,white)_0%,var(--accent-primary)_100%)] font-semibold text-primary-foreground shadow-[inset_0_1px_0_rgba(229,229,229,0.22),0_8px_20px_-6px_color-mix(in_srgb,var(--accent-primary)_50%,transparent)] hover:brightness-110',
+          'bg-accent-primary font-semibold text-primary-foreground shadow-sm hover:brightness-110',
         primarySoft:
-          'bg-[linear-gradient(180deg,color-mix(in_srgb,var(--accent-primary)_34%,transparent)_0%,color-mix(in_srgb,var(--accent-primary)_22%,transparent)_100%)] text-accent-primary-text shadow-[inset_0_1px_0_rgba(229,229,229,0.12),0_6px_14px_-6px_rgba(0,0,0,0.7)] hover:brightness-115',
+          'bg-accent-primary-dim text-accent-primary-text shadow-none hover:bg-accent-primary/35',
         surface:
-          'bg-[linear-gradient(180deg,color-mix(in_oklab,var(--bg-subtle)_88%,white)_0%,var(--bg-elevated)_100%)] text-text-primary shadow-[inset_0_1px_0_rgba(229,229,229,0.12),0_8px_18px_-6px_rgba(0,0,0,0.85)] hover:bg-[linear-gradient(180deg,color-mix(in_oklab,var(--bg-subtle)_83%,white)_0%,var(--bg-subtle)_100%)]',
+          'bg-bg-elevated text-text-primary shadow-none hover:bg-bg-subtle',
         socket:
-          'bg-[linear-gradient(180deg,color-mix(in_oklab,var(--bg-subtle)_87%,white)_0%,var(--bg-elevated)_100%)] text-text-secondary shadow-[inset_0_1px_0_rgba(229,229,229,0.12),0_6px_14px_-4px_rgba(0,0,0,0.85)] hover:bg-[linear-gradient(180deg,color-mix(in_oklab,var(--bg-subtle)_84%,white)_0%,var(--bg-subtle)_100%)] hover:text-text-primary',
-        ai: 'bg-[linear-gradient(180deg,color-mix(in_oklab,var(--accent-primary)_88%,white)_0%,var(--accent-primary)_100%)] font-semibold text-primary-foreground shadow-[inset_0_1px_0_rgba(229,229,229,0.22),0_8px_20px_-6px_color-mix(in_srgb,var(--accent-primary)_50%,transparent)] hover:brightness-110',
+          'bg-bg-elevated text-text-secondary shadow-none hover:bg-bg-subtle hover:text-text-primary',
+        ai: 'bg-accent-primary font-semibold text-primary-foreground shadow-sm hover:brightness-110',
         aiSoft:
-          'bg-[linear-gradient(180deg,color-mix(in_srgb,var(--accent-primary)_34%,transparent)_0%,color-mix(in_srgb,var(--accent-primary)_22%,transparent)_100%)] text-accent-primary-text shadow-[inset_0_1px_0_color-mix(in_srgb,var(--accent-primary-text)_30%,transparent),0_6px_16px_-6px_color-mix(in_srgb,var(--accent-primary)_40%,transparent)] hover:brightness-115',
+          'bg-accent-primary-dim text-accent-primary-text shadow-none hover:bg-accent-primary/35',
         destructive:
-          'bg-[linear-gradient(180deg,color-mix(in_oklab,var(--state-error)_88%,white)_0%,color-mix(in_oklab,var(--state-error)_88%,black)_100%)] font-semibold text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.32),0_8px_20px_-6px_color-mix(in_srgb,var(--state-error)_40%,transparent)] hover:brightness-105',
+          'bg-state-error font-semibold text-white shadow-sm hover:brightness-105',
         ghost3d:
-          'bg-transparent text-text-secondary shadow-none hover:bg-[linear-gradient(180deg,color-mix(in_oklab,var(--bg-subtle)_88%,white)_0%,var(--bg-elevated)_100%)] hover:text-text-primary hover:shadow-[inset_0_1px_0_rgba(255,255,255,0.12),0_4px_12px_-4px_rgba(0,0,0,0.75)]',
+          'bg-transparent text-text-secondary shadow-none hover:bg-bg-elevated hover:text-text-primary',
       },
       size: {
         xs: 'h-7 gap-1.5 px-2.5 text-xs',
