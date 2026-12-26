@@ -24,6 +24,15 @@ Update this file whenever the current phase, active feature, or implementation s
 
 ## Completed
 
+- [x] Dashboard Redesign & Project Details Cleanup (`refactor/consolidate-org-invite-acceptance`):
+  - Removed the duplicate `Close` footer button from the Project Details dialog in `src/features/dashboard/components/project-dialogs.tsx` (omitting `<DialogFooter>` for trashed items).
+  - Updated `CanvasPreview` (`src/features/dashboard/components/canvas-preview.tsx`) to use neutral theme-aligned edge strokes (`rgba(229, 229, 229, 0.22)`), recessed `bg-bg-shell-deep` well, centered single-node rendering, and quiet `Blank canvas` empty copy.
+  - Replaced the 4-card `Recent projects` strip in `src/features/dashboard/components/project-dashboard.tsx` with a split `ContinueHero` banner (`Open canvas`, `Share`, `Details`, relative time, status/live presence, description, tags — no node/edge counts), keeping the sidebar clean with `Recent` handled via the shared dashboard sort order.
+  - Redesigned `ProjectCard` into a full-bleed `aspect-[16/10]` hairline card with hover-revealed Pin/menu actions (moving `Add tag` into the `...` menu) and updated `ProjectListView`, tag filter bar, and loading skeletons to match.
+  - Added conditional `StarterTemplatesRow` (`api.templates.list({ limit: 4 })`, gated via `'skip'`) when the user has 0–2 active projects, wired `onSelectTemplate` from `src/features/dashboard/components/editor-layout.tsx`.
+  - Standardized dialog close button alignment across `src/components/ui/dialog.tsx` (`size="icon"`, `top-5 right-4`, `leading-6` title, `closeButtonClassName` prop) and calibrated custom-header dialogs (`settings-shell.tsx`, `templates-modal.tsx`, `spec-preview-dialog.tsx`, `share-dialog.tsx`, `feedback-dialog.tsx`, `waitlist-dialog.tsx`, `org-dialogs.tsx`, `project-dialogs.tsx`), plus aligned multi-line header icons with `items-start` + `mt-0.5` and widened right clearance to `pr-10`.
+  - Standardized dismiss controls across all dialogs to `×`-only on standard/info/form/success dialogs (adding `showCloseButton` to `shortcuts-dialog.tsx`, removing redundant `Cancel`/`Close` buttons from `feedback-dialog.tsx`, `waitlist-dialog.tsx`, `org-dialogs.tsx`, and `project-dialogs.tsx` `create`/`rename`/`tags`/`details`, and switching `feedback-dialog.tsx` / `waitlist-dialog.tsx` actions into `<DialogFooter>`), keeping `Cancel` strictly on destructive confirmations (`Move to Trash?`, `Delete forever?`, `Replace canvas?`).
+
 - [x] Architecture Candidate 1 — Consolidated Org Invite Acceptance (`refactor/consolidate-org-invite-acceptance`):
   - Added pure adapter-injected module `src/lib/org-invites.ts` (`reconcilePendingOrgInvites`, `resolveInviteTargetForOrg`, `findPendingInviteForOrg`, `acceptConvexInviteViaApi`, `acceptOrgInvite`) with unit tests in `src/lib/org-invites.test.ts` (6 tests covering dedupe, Clerk/Convex precedence, acceptance sequencing, non-fatal `markRead`, API error/network paths, and stale-invite membership fallback).
   - Added shared React adapter hook `src/hooks/use-org-invite-acceptance.ts` crossing the `shared -> features` seam cleanly.
