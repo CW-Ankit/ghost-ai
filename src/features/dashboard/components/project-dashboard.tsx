@@ -5,17 +5,19 @@ import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { Select } from '@base-ui/react/select'
 import {
+  ArrowRight,
   ArrowUpDown,
   Check,
   ChevronDown,
-  Clock,
   Folder,
   Grid3X3,
+  Info,
+  LayoutTemplate,
   List,
   MoreVertical,
   Pin,
   RotateCcw,
-  Tag,
+  Share2,
   Trash2,
   Users,
 } from 'lucide-react'
@@ -36,6 +38,8 @@ import {
   type SearchableProject,
 } from '@/lib/search/search-engine'
 import { DEFAULT_TRASH_RETENTION_DAYS } from '@/convex/lib/specTemplates'
+import { toCanvasSnapshot } from '@/convex/lib/canvasSnapshot'
+import type { CanvasTemplate } from '@/lib/templates'
 import { EmptyStateIllustration } from '@/components/layouts/empty-state-illustration'
 import { Skeleton } from '@/components/layouts/loading-skeleton'
 import { ProjectMenuContent } from './project-menu-content'
@@ -145,27 +149,26 @@ function ProjectCard({
       }
       onMouseEnter={isTrash ? undefined : () => router.prefetch(`/editor/${project.roomId}`)}
       className={cn(
-        'group relative flex flex-col rounded-2xl p-3.5 transition-colors duration-150 outline-none',
-        'bg-bg-surface',
+        'group relative flex flex-col overflow-hidden rounded-2xl border border-white/[0.06] bg-bg-surface transition-[border-color,background-color] duration-150 outline-none',
         !isTrash &&
-          'cursor-pointer hover:bg-bg-elevated focus-visible:ring-2 focus-visible:ring-accent-primary-text/60'
+          'cursor-pointer hover:border-white/[0.14] hover:bg-bg-elevated focus-visible:ring-2 focus-visible:ring-accent-primary-text/60'
       )}
     >
-      {/* Visual Preview Banner */}
-      <div className="relative h-32 w-full mb-3">
-        <CanvasPreview snapshot={project.canvasSnapshot} />
+      {/* Full-bleed Visual Preview */}
+      <div className="relative aspect-[16/10] w-full overflow-hidden border-b border-white/[0.05] bg-bg-shell-deep">
+        <CanvasPreview snapshot={project.canvasSnapshot} className="rounded-none" />
 
-        {/* Top-left Status & Live Presence */}
+        {/* Top-left Status & Live Presence (exceptions only) */}
         <div className="absolute top-2.5 left-2.5 flex items-center gap-1.5 pointer-events-none">
           {isTrash ? (
-            <span className="inline-flex items-center rounded-md px-2 py-0.5 text-[10px] font-medium bg-state-error/15 text-state-error tabular-nums">
+            <span className="inline-flex items-center rounded-md px-2 py-0.5 text-[10px] font-medium bg-state-error/15 text-state-error tabular-nums backdrop-blur-sm">
               {formatTrashCountdown(project.trashExpiresAt)}
             </span>
           ) : (
             <StatusBadge status={project.status} />
           )}
           {!isTrash && (project.activeUsers ?? 0) > 0 && (
-            <span className="inline-flex items-center gap-1 rounded-md bg-bg-base/90 px-1.5 py-0.5 text-[10px] font-medium text-state-success">
+            <span className="inline-flex items-center gap-1 rounded-md bg-bg-base/85 backdrop-blur-sm px-1.5 py-0.5 text-[10px] font-medium text-state-success tabular-nums">
               <span className="h-1.5 w-1.5 rounded-full bg-state-success" />
               {project.activeUsers} live
             </span>
@@ -187,17 +190,18 @@ function ProjectCard({
               size="icon-sm"
               aria-label={project.isPinned ? `Unpin ${project.name}` : `Pin ${project.name}`}
               title={project.isPinned ? 'Unpin' : 'Pin to top'}
-              className="h-7 w-7"
+              className="h-7 w-7 bg-bg-base/80 backdrop-blur-md hover:bg-bg-elevated"
               onClick={(e) => {
                 e.stopPropagation()
                 onTogglePin(project._id)
               }}
             >
-              {project.isPinned ? (
-                <Pin className="h-3.5 w-3.5 text-text-secondary" />
-              ) : (
-                <Pin className="h-3.5 w-3.5 text-text-muted" />
-              )}
+              <Pin
+                className={cn(
+                  'h-3.5 w-3.5',
+                  project.isPinned ? 'text-text-primary' : 'text-text-muted'
+                )}
+              />
             </EditorButton>
           )}
 
@@ -207,7 +211,7 @@ function ProjectCard({
             size="icon-sm"
             aria-label={`Project options for ${project.name}`}
             aria-expanded={showMenu}
-            className="h-7 w-7"
+            className="h-7 w-7 bg-bg-base/80 backdrop-blur-md hover:bg-bg-elevated"
             onClick={(e) => {
               e.stopPropagation()
               setShowMenu((prev) => !prev)
@@ -246,77 +250,81 @@ function ProjectCard({
         </div>
       </div>
 
-      {/* Title */}
-      <div className="min-w-0">
-        <h3 className="text-sm font-semibold text-text-primary truncate">{project.name}</h3>
-      </div>
-
-      {/* Tags Row */}
-      {collectionView !== 'trash' && (tags.length > 0 || isManageable) && (
-        <div
-          className="mt-2.5 flex flex-wrap items-center gap-1.5 min-h-[22px]"
-          onClick={(e) => e.stopPropagation()}
-        >
-          {tags.slice(0, 3).map((tag) => {
-            const selected = activeTag?.toLowerCase() === tag.toLowerCase()
-            return (
-              <button
-                key={tag}
-                type="button"
-                onClick={() => onSelectTag(tag)}
-                className={cn(
-                  'inline-flex items-center rounded-md px-1.5 py-0.5 text-[10px] font-medium transition-colors cursor-pointer',
-                  selected
-                    ? 'bg-white/[0.12] text-text-primary'
-                    : 'bg-bg-elevated text-text-secondary hover:bg-bg-subtle hover:text-text-primary'
-                )}
-              >
-                #{tag}
-              </button>
-            )
-          })}
-          {tags.length > 3 && (
-            <span className="text-[10px] text-text-muted font-mono">+{tags.length - 3}</span>
-          )}
-          {isManageable && (
-            <button
-              type="button"
-              onClick={() => onEditTags(project)}
-              className="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[10px] font-medium text-text-muted hover:bg-bg-elevated hover:text-text-primary transition-colors cursor-pointer"
-              title="Edit tags"
-            >
-              <Tag className="h-2.5 w-2.5" />
-              {tags.length === 0 && <span>Add tag</span>}
-            </button>
-          )}
-        </div>
-      )}
-
-      {/* Footer Meta or Trash Quick Actions */}
+      {/* Compact Footer */}
       {isTrash ? (
-        <div className="mt-3 pt-2.5 flex items-center justify-between gap-2">
-          <EditorButton
-            tone="surface"
-            size="xs"
-            onClick={() => onRestoreTrash(project._id)}
-            className="flex-1 text-xs"
-          >
-            <RotateCcw className="h-3 w-3" />
-            <span>Restore</span>
-          </EditorButton>
-          <EditorButton
-            tone="destructive"
-            size="xs"
-            onClick={() => onDelete(project)}
-            className="flex-1 text-xs"
-          >
-            <Trash2 className="h-3 w-3" />
-            <span>Delete</span>
-          </EditorButton>
+        <div className="px-3.5 py-3 flex flex-col gap-2.5 min-w-0">
+          <div className="min-w-0">
+            <h3 className="text-sm font-medium text-text-primary truncate">{project.name}</h3>
+            <p className="mt-0.5 text-[11px] text-text-muted tabular-nums">
+              Edited {formatRelativeTime(project.updatedAt)}
+            </p>
+          </div>
+          <div className="flex items-center gap-2">
+            <EditorButton
+              tone="surface"
+              size="xs"
+              onClick={() => onRestoreTrash(project._id)}
+              className="flex-1 text-xs"
+            >
+              <RotateCcw className="h-3 w-3" />
+              <span>Restore</span>
+            </EditorButton>
+            <EditorButton
+              tone="destructive"
+              size="xs"
+              onClick={() => onDelete(project)}
+              className="flex-1 text-xs"
+            >
+              <Trash2 className="h-3 w-3" />
+              <span>Delete</span>
+            </EditorButton>
+          </div>
         </div>
       ) : (
-        <div className="mt-3 pt-1.5 flex items-center text-[11px] text-text-faint">
-          <span>Edited {formatRelativeTime(project.updatedAt)}</span>
+        <div className="px-3.5 py-3 flex flex-col gap-1 min-w-0">
+          <div className="flex items-center justify-between gap-2 min-w-0">
+            <h3 className="text-sm font-medium text-text-primary truncate">{project.name}</h3>
+            {project.isPinned && (
+              <Pin
+                className="h-3 w-3 shrink-0 text-text-muted"
+                aria-label="Pinned"
+              />
+            )}
+          </div>
+          <p className="text-xs text-text-muted tabular-nums truncate">
+            Edited {formatRelativeTime(project.updatedAt)}
+          </p>
+
+          {tags.length > 0 && (
+            <div
+              className="mt-1.5 flex flex-wrap items-center gap-1"
+              onClick={(e) => e.stopPropagation()}
+            >
+              {tags.slice(0, 3).map((tag) => {
+                const selected = activeTag?.toLowerCase() === tag.toLowerCase()
+                return (
+                  <button
+                    key={tag}
+                    type="button"
+                    onClick={() => onSelectTag(tag)}
+                    className={cn(
+                      'inline-flex items-center rounded-md px-1.5 py-0.5 text-[10px] font-medium transition-colors cursor-pointer',
+                      selected
+                        ? 'bg-white/[0.12] text-text-primary'
+                        : 'bg-white/[0.04] text-text-muted hover:bg-white/[0.08] hover:text-text-primary'
+                    )}
+                  >
+                    #{tag}
+                  </button>
+                )
+              })}
+              {tags.length > 3 && (
+                <span className="text-[10px] text-text-faint font-mono tabular-nums">
+                  +{tags.length - 3}
+                </span>
+              )}
+            </div>
+          )}
         </div>
       )}
     </div>
@@ -443,8 +451,8 @@ function ProjectListView({
                   </div>
                 )}
 
-                <div className="h-9 w-9 shrink-0 rounded-lg overflow-hidden">
-                  <CanvasPreview snapshot={project.canvasSnapshot} compact />
+                <div className="h-9 w-14 shrink-0 rounded-lg overflow-hidden border border-white/[0.06] bg-bg-shell-deep">
+                  <CanvasPreview snapshot={project.canvasSnapshot} compact className="rounded-none" />
                 </div>
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center gap-2">
@@ -453,11 +461,25 @@ function ProjectListView({
                     </span>
                     {(project.activeUsers ?? 0) > 0 && !isTrash && (
                       <span
-                        className="h-1.5 w-1.5 rounded-sm bg-state-success shrink-0"
+                        className="h-1.5 w-1.5 rounded-full bg-state-success shrink-0"
                         title={`${project.activeUsers} live`}
                       />
                     )}
                   </div>
+                  {(project.tags?.length ?? 0) > 0 && !isTrash && (
+                    <div className="hidden md:flex items-center gap-1.5 mt-0.5 truncate">
+                      {project.tags!.slice(0, 2).map((tag) => (
+                        <span key={tag} className="text-[10px] text-text-faint">
+                          #{tag}
+                        </span>
+                      ))}
+                      {project.tags!.length > 2 && (
+                        <span className="text-[10px] text-text-faint font-mono tabular-nums">
+                          +{project.tags!.length - 2}
+                        </span>
+                      )}
+                    </div>
+                  )}
                 </div>
               </div>
 
@@ -565,9 +587,212 @@ function ProjectListView({
   )
 }
 
+function ContinueHero({
+  project,
+  activeTag,
+  onSelectTag,
+  onOpen,
+  onShare,
+  onViewDetails,
+}: {
+  project: ProjectWithMeta
+  activeTag: string | null
+  onSelectTag: (tag: string) => void
+  onOpen: (roomId: string) => void
+  onShare: (project: ProjectWithMeta) => void
+  onViewDetails: (project: ProjectWithMeta) => void
+}) {
+  const tags = project.tags ?? []
+  const liveCount = project.activeUsers ?? 0
+
+  return (
+    <section aria-label="Continue where you left off">
+      <div className="group grid grid-cols-1 md:grid-cols-[minmax(240px,340px)_1fr] overflow-hidden rounded-2xl border border-white/[0.06] bg-bg-surface transition-colors duration-150 hover:border-white/[0.12]">
+        <Link
+          href={`/editor/${project.roomId}`}
+          prefetch={true}
+          className="relative aspect-[16/9] md:aspect-auto md:min-h-[168px] w-full overflow-hidden border-b md:border-b-0 md:border-r border-white/[0.06] bg-bg-shell-deep block outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent-primary-text/60"
+          aria-label={`Open ${project.name}`}
+        >
+          <CanvasPreview snapshot={project.canvasSnapshot} className="rounded-none" />
+          {(project.status !== 'DRAFT' || liveCount > 0) && (
+            <div className="absolute top-3 left-3 flex items-center gap-1.5 pointer-events-none">
+              <StatusBadge status={project.status} />
+              {liveCount > 0 && (
+                <span className="inline-flex items-center gap-1 rounded-md bg-bg-base/85 backdrop-blur-sm px-2 py-0.5 text-[10px] font-medium text-state-success tabular-nums">
+                  <span className="h-1.5 w-1.5 rounded-full bg-state-success" />
+                  {liveCount} live
+                </span>
+              )}
+            </div>
+          )}
+        </Link>
+
+        <div className="flex flex-col justify-between gap-4 p-5 sm:p-6 min-w-0">
+          <div className="space-y-2 min-w-0">
+            <div className="flex items-center gap-2 text-[11px] font-medium text-text-muted">
+              <span>Continue where you left off</span>
+              {project.isPinned && (
+                <Pin className="h-3 w-3 text-text-muted shrink-0" aria-label="Pinned" />
+              )}
+            </div>
+
+            <div className="space-y-1 min-w-0">
+              <h2 className="font-heading text-base sm:text-lg font-semibold tracking-tight text-text-primary truncate">
+                {project.name}
+              </h2>
+              {project.description?.trim() && (
+                <p className="text-xs text-text-secondary line-clamp-2 max-w-2xl">
+                  {project.description.trim()}
+                </p>
+              )}
+            </div>
+
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-text-muted tabular-nums">
+              <span>Edited {formatRelativeTime(project.updatedAt)}</span>
+              {project.status === 'REVIEW' && (
+                <>
+                  <span aria-hidden="true" className="text-text-faint">
+                    ·
+                  </span>
+                  <span className="text-text-secondary">In review</span>
+                </>
+              )}
+              {liveCount > 0 && (
+                <>
+                  <span aria-hidden="true" className="text-text-faint">
+                    ·
+                  </span>
+                  <span className="text-state-success">
+                    {liveCount} active collaborator{liveCount === 1 ? '' : 's'}
+                  </span>
+                </>
+              )}
+            </div>
+
+            {tags.length > 0 && (
+              <div className="flex flex-wrap items-center gap-1.5 pt-1">
+                {tags.slice(0, 5).map((tag) => {
+                  const selected = activeTag?.toLowerCase() === tag.toLowerCase()
+                  return (
+                    <button
+                      key={tag}
+                      type="button"
+                      onClick={() => onSelectTag(tag)}
+                      className={cn(
+                        'inline-flex items-center rounded-md px-2 py-0.5 text-[11px] font-medium transition-colors cursor-pointer',
+                        selected
+                          ? 'bg-white/[0.12] text-text-primary'
+                          : 'bg-white/[0.04] text-text-secondary hover:bg-white/[0.08] hover:text-text-primary'
+                      )}
+                    >
+                      #{tag}
+                    </button>
+                  )
+                })}
+                {tags.length > 5 && (
+                  <span className="text-[11px] text-text-faint font-mono tabular-nums">
+                    +{tags.length - 5}
+                  </span>
+                )}
+              </div>
+            )}
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2 pt-1">
+            <EditorButton
+              tone="primary"
+              size="sm"
+              onClick={() => onOpen(project.roomId)}
+            >
+              <span>Open canvas</span>
+              <ArrowRight className="h-3.5 w-3.5" />
+            </EditorButton>
+            <EditorButton
+              tone="surface"
+              size="sm"
+              onClick={() => onShare(project)}
+            >
+              <Share2 className="h-3.5 w-3.5 text-text-secondary" />
+              <span>Share</span>
+            </EditorButton>
+            <EditorButton
+              tone="ghost3d"
+              size="sm"
+              onClick={() => onViewDetails(project)}
+            >
+              <Info className="h-3.5 w-3.5 text-text-muted" />
+              <span>Details</span>
+            </EditorButton>
+          </div>
+        </div>
+      </div>
+    </section>
+  )
+}
+
+function StarterTemplatesRow({
+  templates,
+  onSelectTemplate,
+  onBrowseTemplates,
+}: {
+  templates: CanvasTemplate[]
+  onSelectTemplate: (template: CanvasTemplate) => void
+  onBrowseTemplates?: () => void
+}) {
+  if (templates.length === 0) return null
+
+  return (
+    <section className="space-y-3 pt-2">
+      <div className="flex items-center justify-between gap-3">
+        <div className="flex items-center gap-2">
+          <LayoutTemplate className="h-3.5 w-3.5 text-text-muted" />
+          <h2 className="text-xs font-medium text-text-secondary">Start from a template</h2>
+        </div>
+        {onBrowseTemplates && (
+          <EditorButton
+            tone="ghost3d"
+            size="xs"
+            onClick={onBrowseTemplates}
+            className="text-xs text-text-muted hover:text-text-primary"
+          >
+            <span>Browse all</span>
+            <ArrowRight className="h-3 w-3" />
+          </EditorButton>
+        )}
+      </div>
+
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
+        {templates.map((tpl) => {
+          const snapshot = toCanvasSnapshot(tpl.nodes ?? [], tpl.edges ?? [])
+          return (
+            <button
+              key={tpl.slug}
+              type="button"
+              onClick={() => onSelectTemplate(tpl)}
+              className="group flex flex-col overflow-hidden rounded-2xl border border-white/[0.06] bg-bg-surface text-left transition-[border-color,background-color] duration-150 hover:border-white/[0.14] hover:bg-bg-elevated focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-primary-text/60 cursor-pointer"
+            >
+              <div className="aspect-[16/10] w-full overflow-hidden border-b border-white/[0.05] bg-bg-shell-deep">
+                <CanvasPreview snapshot={snapshot} className="rounded-none" />
+              </div>
+              <div className="px-3.5 py-2.5 min-w-0">
+                <p className="text-xs sm:text-sm font-medium text-text-primary truncate">
+                  {tpl.name}
+                </p>
+                <p className="mt-0.5 text-[11px] text-text-muted truncate">{tpl.category}</p>
+              </div>
+            </button>
+          )
+        })}
+      </div>
+    </section>
+  )
+}
+
 export function ProjectDashboard({
   onNewProject,
   onBrowseTemplates,
+  onSelectTemplate,
   searchQuery,
   setSearchQuery,
   sortBy,
@@ -580,6 +805,7 @@ export function ProjectDashboard({
 }: {
   onNewProject: () => void
   onBrowseTemplates?: () => void
+  onSelectTemplate?: (template: CanvasTemplate) => void
   searchQuery: string
   setSearchQuery: (val: string) => void
   sortBy: SortOption
@@ -595,6 +821,8 @@ export function ProjectDashboard({
   const [selectedProjects, setSelectedProjects] = useState<string[]>([])
   const [activeTag, setActiveTag] = useState<string | null>(null)
   const [activeTab, setActiveTab] = useState<'my-projects' | 'shared'>('my-projects')
+
+  const isFiltered = Boolean(searchQuery.trim() || activeTag)
 
   const filterKey = `${collectionView}|${activeTab}|${searchQuery}`
   const [lastFilterKey, setLastFilterKey] = useState(filterKey)
@@ -627,12 +855,14 @@ export function ProjectDashboard({
         pinFirst,
       }) as ProjectWithMeta[]
 
-    const recentProjects =
-      collectionView === 'active'
-        ? [...filterList(activeAll, false)]
-            .sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0))
-            .slice(0, 4)
-        : []
+    const featuredProject =
+      collectionView === 'active' && activeAll.length > 0
+        ? [...activeAll].sort(
+            (a, b) =>
+              Math.max(b.lastAccessedAt ?? 0, b.updatedAt ?? 0) -
+              Math.max(a.lastAccessedAt ?? 0, a.updatedAt ?? 0)
+          )[0] ?? null
+        : null
 
     const filteredMyProjects =
       collectionView === 'active' && activeTab === 'my-projects'
@@ -656,9 +886,10 @@ export function ProjectDashboard({
     const allTags = Array.from(new Set(visiblePoolForTags.flatMap((p) => p.tags || []))).sort()
 
     return {
+      activeAllCount: activeAll.length,
       archivedProjects: archived,
       trashedProjects: trashed,
-      recentProjects,
+      featuredProject,
       filteredMyProjects,
       filteredSharedProjects,
       filteredArchivedProjects,
@@ -666,6 +897,18 @@ export function ProjectDashboard({
       allTags,
     }
   }, [projects, collectionView, activeTab, searchQuery, sortBy, activeTag])
+
+  const shouldShowStarterTemplates =
+    projects !== undefined &&
+    collectionView === 'active' &&
+    !isFiltered &&
+    dashboardLists.activeAllCount <= 2
+
+  const starterTemplatesQuery = useQuery(
+    api.templates.list,
+    shouldShowStarterTemplates ? { limit: 4 } : 'skip'
+  )
+  const starterTemplates = (starterTemplatesQuery ?? []) as CanvasTemplate[]
 
   if (projects === undefined) {
     return (
@@ -679,12 +922,33 @@ export function ProjectDashboard({
             <Skeleton className="h-7 w-40 rounded-lg" />
             <Skeleton className="h-10 w-48 rounded-2xl" />
           </div>
+          {collectionView === 'active' && (
+            <div className="grid grid-cols-1 md:grid-cols-[minmax(240px,340px)_1fr] overflow-hidden rounded-2xl border border-white/[0.06] bg-bg-surface">
+              <Skeleton className="aspect-[16/9] md:aspect-auto md:min-h-[168px] w-full rounded-none" />
+              <div className="p-5 sm:p-6 flex flex-col justify-between gap-4">
+                <div className="space-y-2.5">
+                  <Skeleton className="h-3 w-36 rounded-md" />
+                  <Skeleton className="h-5 w-1/2 rounded-md" />
+                  <Skeleton className="h-3 w-28 rounded-md" />
+                </div>
+                <div className="flex items-center gap-2">
+                  <Skeleton className="h-8 w-28 rounded-xl" />
+                  <Skeleton className="h-8 w-20 rounded-xl" />
+                </div>
+              </div>
+            </div>
+          )}
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
             {Array.from({ length: 4 }).map((_, idx) => (
-              <div key={idx} className="rounded-2xl bg-bg-surface p-3.5 space-y-3">
-                <Skeleton className="h-32 w-full rounded-xl" />
-                <Skeleton className="h-4 w-2/3 rounded-md" />
-                <Skeleton className="h-3 w-1/3 rounded-md" />
+              <div
+                key={idx}
+                className="overflow-hidden rounded-2xl border border-white/[0.06] bg-bg-surface"
+              >
+                <Skeleton className="aspect-[16/10] w-full rounded-none" />
+                <div className="px-3.5 py-3 space-y-2">
+                  <Skeleton className="h-4 w-2/3 rounded-md" />
+                  <Skeleton className="h-3 w-1/3 rounded-md" />
+                </div>
               </div>
             ))}
           </div>
@@ -696,7 +960,7 @@ export function ProjectDashboard({
   const {
     archivedProjects,
     trashedProjects,
-    recentProjects,
+    featuredProject,
     filteredMyProjects,
     filteredSharedProjects,
     filteredArchivedProjects,
@@ -704,7 +968,6 @@ export function ProjectDashboard({
     allTags,
   } = dashboardLists
 
-  const isFiltered = Boolean(searchQuery.trim() || activeTag)
   const isSearchActive = Boolean(searchQuery.trim())
   const isOrgMode = Boolean(projects?.activeOrgId)
 
@@ -897,75 +1160,58 @@ export function ProjectDashboard({
             </div>
           </div>
 
-          {/* Recent Quick-Jump Strip (Active view only) */}
-          {collectionView === 'active' && recentProjects.length > 0 && !isFiltered && (
-            <section className="space-y-2.5">
-              <h2 className="text-[11px] font-semibold text-text-muted uppercase tracking-[0.12em] flex items-center gap-2">
-                <Clock className="h-3.5 w-3.5 text-text-secondary" />
-                <span>Recent projects</span>
-              </h2>
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
-                {recentProjects.map((project) => (
-                  <Link
-                    key={project._id}
-                    href={`/editor/${project.roomId}`}
-                    prefetch={true}
-                    className="p-3 rounded-2xl bg-bg-surface hover:bg-bg-elevated flex items-center gap-3 transition-colors"
-                  >
-                    <div className="h-11 w-11 shrink-0 rounded-xl overflow-hidden">
-                      <CanvasPreview snapshot={project.canvasSnapshot} compact />
-                    </div>
-                    <div className="flex-1 min-w-0">
-                      <div className="flex items-center gap-1.5">
-                        <p className="text-xs sm:text-sm font-medium text-text-primary truncate">
-                          {project.name}
-                        </p>
-                        {project.isPinned && (
-                          <Pin className="h-3 w-3 text-text-muted shrink-0" />
-                        )}
-                      </div>
-                      <p className="text-[11px] text-text-muted truncate mt-0.5">
-                        Edited {formatRelativeTime(project.updatedAt)}
-                      </p>
-                    </div>
-                  </Link>
-                ))}
-              </div>
-            </section>
+          {/* Continue Where You Left Off Hero (Active view only) */}
+          {collectionView === 'active' && featuredProject && !isFiltered && (
+            <ContinueHero
+              project={featuredProject}
+              activeTag={activeTag}
+              onSelectTag={toggleTagFilter}
+              onOpen={handleProjectClick}
+              onShare={(p) => actions.openShareDialog(p)}
+              onViewDetails={(p) => actions.openDetailsDialog(p)}
+            />
           )}
 
           {/* Tag Filters */}
           {allTags.length > 0 && collectionView !== 'trash' && (
-            <div className="flex items-center gap-2.5 min-w-0">
-              <span className="text-[11px] uppercase tracking-wider text-text-muted font-medium shrink-0">
-                Tags
-              </span>
+            <div aria-label="Filter by tag" className="flex items-center min-w-0">
               <GhostScrollArea
                 orientation="horizontal"
                 hideScrollbar
                 edgeFade
                 className="flex-1 min-w-0"
               >
-                <div className="flex items-center gap-2 w-max py-0.5">
-                  <EditorButton
-                    tone={activeTag === null ? 'primarySoft' : 'socket'}
-                    size="xs"
+                <div className="flex items-center gap-1.5 w-max py-0.5">
+                  <button
+                    type="button"
                     onClick={() => setActiveTag(null)}
+                    className={cn(
+                      'inline-flex h-7 items-center rounded-lg px-2.5 text-xs font-medium transition-colors cursor-pointer',
+                      activeTag === null
+                        ? 'bg-white/[0.10] text-text-primary'
+                        : 'text-text-muted hover:bg-white/[0.05] hover:text-text-primary'
+                    )}
                   >
                     All
-                  </EditorButton>
-                  {allTags.map((tag) => (
-                    <EditorButton
-                      key={tag}
-                      tone={
-                        activeTag?.toLowerCase() === tag.toLowerCase() ? 'primarySoft' : 'socket'
-                      }
-                      size="xs"
-                      onClick={() => toggleTagFilter(tag)}
-                    >
-                      #{tag}
-                    </EditorButton>
-                  ))}
+                  </button>
+                  {allTags.map((tag) => {
+                    const selected = activeTag?.toLowerCase() === tag.toLowerCase()
+                    return (
+                      <button
+                        key={tag}
+                        type="button"
+                        onClick={() => toggleTagFilter(tag)}
+                        className={cn(
+                          'inline-flex h-7 items-center rounded-lg px-2.5 text-xs font-medium transition-colors cursor-pointer',
+                          selected
+                            ? 'bg-white/[0.10] text-text-primary'
+                            : 'text-text-muted hover:bg-white/[0.05] hover:text-text-primary'
+                        )}
+                      >
+                        #{tag}
+                      </button>
+                    )
+                  })}
                 </div>
               </GhostScrollArea>
             </div>
@@ -1155,6 +1401,20 @@ export function ProjectDashboard({
               </div>
             )}
           </section>
+
+          {shouldShowStarterTemplates && starterTemplates.length > 0 && (
+            <StarterTemplatesRow
+              templates={starterTemplates}
+              onSelectTemplate={(tpl) => {
+                if (onSelectTemplate) {
+                  onSelectTemplate(tpl)
+                } else {
+                  actions.openCreateDialog(tpl.slug)
+                }
+              }}
+              onBrowseTemplates={onBrowseTemplates}
+            />
+          )}
 
           {collectionView === 'archive' && (
             <p className="mt-auto pt-6 pb-1 text-center text-[11px] text-text-faint/80">

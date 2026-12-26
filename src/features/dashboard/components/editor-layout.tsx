@@ -174,6 +174,7 @@ export function EditorLayout() {
       <ProjectDashboard
         onNewProject={() => projectActions.openCreateDialog()}
         onBrowseTemplates={() => setTemplatesOpen(true)}
+        onSelectTemplate={(template) => projectActions.openCreateDialog(template.slug)}
         searchQuery={searchQuery}
         setSearchQuery={setSearchQuery}
         sortBy={sortBy}

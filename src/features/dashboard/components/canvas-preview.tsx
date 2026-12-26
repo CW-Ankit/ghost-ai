@@ -11,8 +11,8 @@ interface CanvasPreviewProps {
 
 function CanvasPreviewComponent({ snapshot, compact = false, className }: CanvasPreviewProps) {
   const gridStyle: React.CSSProperties = {
-    backgroundImage: 'radial-gradient(circle, rgba(255, 255, 255, 0.08) 1px, transparent 1px)',
-    backgroundSize: compact ? '10px 10px' : '14px 14px',
+    backgroundImage: 'radial-gradient(circle, rgba(229, 229, 229, 0.06) 1px, transparent 1px)',
+    backgroundSize: compact ? '10px 10px' : '16px 16px',
   }
 
   const layout = useMemo(() => {
@@ -32,11 +32,15 @@ function CanvasPreviewComponent({ snapshot, compact = false, className }: Canvas
       if (node.y > maxY) maxY = node.y
     }
 
-    const width = maxX - minX || 120
-    const height = maxY - minY || 120
+    const spanX = maxX - minX
+    const spanY = maxY - minY
+    const width = spanX || 120
+    const height = spanY || 120
     return {
       minX,
       minY,
+      centerX: spanX === 0,
+      centerY: spanY === 0,
       scaleX: 100 / width,
       scaleY: 100 / height,
       nodeById,
@@ -48,26 +52,28 @@ function CanvasPreviewComponent({ snapshot, compact = false, className }: Canvas
       <div
         style={gridStyle}
         className={cn(
-          'w-full h-full flex items-center justify-center bg-bg-base rounded-xl text-text-faint',
+          'w-full h-full flex items-center justify-center bg-bg-shell-deep rounded-xl text-text-faint',
           className
         )}
       >
         {!compact && (
-          <span className="text-[10px] font-mono tracking-wider uppercase opacity-55">
-            Empty Canvas
+          <span className="text-[11px] font-medium text-text-faint/70">
+            Blank canvas
           </span>
         )}
       </div>
     )
   }
 
-  const { minX, minY, scaleX, scaleY, nodeById } = layout
+  const { minX, minY, centerX, centerY, scaleX, scaleY, nodeById } = layout
+  const toX = (x: number) => (centerX ? 50 : (x - minX) * scaleX)
+  const toY = (y: number) => (centerY ? 50 : (y - minY) * scaleY)
 
   return (
     <div
       style={gridStyle}
       className={cn(
-        'w-full h-full bg-bg-base rounded-xl overflow-hidden relative',
+        'w-full h-full bg-bg-shell-deep rounded-xl overflow-hidden relative',
         className
       )}
     >
@@ -84,23 +90,23 @@ function CanvasPreviewComponent({ snapshot, compact = false, className }: Canvas
           return (
             <line
               key={i}
-              x1={(start.x - minX) * scaleX}
-              y1={(start.y - minY) * scaleY}
-              x2={(end.x - minX) * scaleX}
-              y2={(end.y - minY) * scaleY}
-              stroke="rgba(142, 224, 234, 0.32)"
-              strokeWidth={compact ? '1.6' : '1.2'}
+              x1={toX(start.x)}
+              y1={toY(start.y)}
+              x2={toX(end.x)}
+              y2={toY(end.y)}
+              stroke="rgba(229, 229, 229, 0.22)"
+              strokeWidth={compact ? '1.6' : '1.15'}
               strokeLinecap="round"
             />
           )
         })}
 
         {snapshot.nodes.map((node, i) => {
-          const cx = (node.x - minX) * scaleX
-          const cy = (node.y - minY) * scaleY
+          const cx = toX(node.x)
+          const cy = toY(node.y)
           const palette = NODE_COLORS[node.color as keyof typeof NODE_COLORS] || NODE_COLORS.default
-          const w = compact ? 10 : 12
-          const h = compact ? 6.5 : 7.5
+          const w = compact ? 11 : 13
+          const h = compact ? 7 : 8
 
           if (node.shape === 'circle') {
             return (
@@ -111,7 +117,7 @@ function CanvasPreviewComponent({ snapshot, compact = false, className }: Canvas
                 r={compact ? '4.5' : '5'}
                 fill={palette.fill}
                 stroke={palette.text}
-                strokeOpacity={0.7}
+                strokeOpacity={0.78}
                 strokeWidth="1"
               />
             )
@@ -127,8 +133,8 @@ function CanvasPreviewComponent({ snapshot, compact = false, className }: Canvas
               rx={node.shape === 'pill' ? h / 2 : 2}
               fill={palette.fill}
               stroke={palette.text}
-              strokeOpacity={0.7}
-              strokeWidth="0.9"
+              strokeOpacity={0.78}
+              strokeWidth="0.95"
             />
           )
         })}
