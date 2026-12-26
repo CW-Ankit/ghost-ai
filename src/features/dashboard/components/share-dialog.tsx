@@ -186,8 +186,12 @@ export function ShareDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent showCloseButton className="sm:max-w-[520px] max-h-[85vh] overflow-hidden">
-        <DialogHeader className="pr-8">
+      <DialogContent
+        showCloseButton
+        closeButtonClassName="top-[22px] right-4"
+        className="sm:max-w-[520px] max-h-[85vh] overflow-hidden"
+      >
+        <DialogHeader className="pr-10">
           <DialogTitle className="text-lg font-semibold">Share project</DialogTitle>
           <DialogDescription className="sr-only">
             Manage collaborators and link sharing.

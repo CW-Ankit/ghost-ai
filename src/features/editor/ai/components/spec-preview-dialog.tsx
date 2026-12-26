@@ -214,6 +214,7 @@ export function SpecPreviewDialog({
     <Dialog open={Boolean(previewSpec)} onOpenChange={(open) => !open && onClose()}>
       <DialogContent
         showCloseButton
+        closeButtonClassName="top-6 right-4"
         className={cn(
           'h-[84vh] max-h-[84vh] overflow-hidden transition-[max-width] duration-200',
           mode === 'split'
@@ -221,7 +222,7 @@ export function SpecPreviewDialog({
             : 'sm:max-w-3xl max-w-3xl'
         )}
       >
-        <DialogHeader className="pb-2 pr-8 shrink-0">
+        <DialogHeader className="pb-2 pr-10 shrink-0">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="min-w-0 flex-1">
               {mode === 'edit' || mode === 'split' ? (

@@ -55,8 +55,11 @@ export function ShortcutsDialog() {
 
   return (
     <Dialog open={showShortcuts} onOpenChange={setShowShortcuts}>
-      <DialogContent className="max-w-lg max-h-[85vh] flex flex-col overflow-hidden bg-bg-surface text-text-primary">
-        <DialogHeader className="shrink-0">
+      <DialogContent
+        showCloseButton
+        className="max-w-lg max-h-[85vh] flex flex-col overflow-hidden bg-bg-surface text-text-primary"
+      >
+        <DialogHeader className="shrink-0 pr-10">
           <DialogTitle className="text-base font-heading">Canvas shortcuts</DialogTitle>
           <DialogDescription className="sr-only">
             Keyboard shortcuts for tools, navigation, and editing.

@@ -96,7 +96,7 @@ export function ProjectDialogsComponent({ state }: ProjectDialogsProps) {
     return (
       <Dialog open={true} onOpenChange={closeDialog}>
         <DialogContent showCloseButton className="sm:max-w-[540px]">
-          <DialogHeader className="flex-row items-center gap-3 pr-8">
+          <DialogHeader className="flex-row items-center gap-3 pr-10">
             <FolderPlus className="h-5 w-5 shrink-0 text-text-secondary" />
             <div>
               <DialogTitle className="text-base font-semibold">New project</DialogTitle>
@@ -186,9 +186,6 @@ export function ProjectDialogsComponent({ state }: ProjectDialogsProps) {
             </div>
           </div>
           <DialogFooter>
-            <EditorButton tone="socket" size="md" onClick={closeDialog}>
-              Cancel
-            </EditorButton>
             <EditorButton
               tone="primary"
               size="md"
@@ -211,7 +208,7 @@ export function ProjectDialogsComponent({ state }: ProjectDialogsProps) {
     return (
       <Dialog open={true} onOpenChange={closeDialog}>
         <DialogContent showCloseButton className="sm:max-w-[460px]">
-          <DialogHeader className="flex-row items-center gap-3 pr-8">
+          <DialogHeader className="flex-row items-center gap-3 pr-10">
             <Pencil className="h-5 w-5 shrink-0 text-text-secondary" />
             <div>
               <DialogTitle className="text-base font-semibold">Rename project</DialogTitle>
@@ -241,9 +238,6 @@ export function ProjectDialogsComponent({ state }: ProjectDialogsProps) {
             </div>
           </div>
           <DialogFooter>
-            <EditorButton tone="socket" size="md" onClick={closeDialog}>
-              Cancel
-            </EditorButton>
             <EditorButton
               tone="primary"
               size="md"
@@ -273,8 +267,8 @@ export function ProjectDialogsComponent({ state }: ProjectDialogsProps) {
           }}
         >
           <DialogContent showCloseButton className="sm:max-w-[460px]">
-            <DialogHeader className="flex-row items-center gap-3 pr-8">
-              <Trash2 className="h-5 w-5 shrink-0 text-state-error" />
+            <DialogHeader className="flex-row items-start gap-3 pr-10">
+              <Trash2 className="h-5 w-5 mt-0.5 shrink-0 text-state-error" />
               <div>
                 <DialogTitle className="text-base font-semibold">
                   {isAlreadyTrashed ? 'Delete forever?' : 'Move to Trash?'}
@@ -371,8 +365,8 @@ export function ProjectDialogsComponent({ state }: ProjectDialogsProps) {
     return (
       <Dialog open={true} onOpenChange={closeDialog}>
         <DialogContent showCloseButton className="sm:max-w-[480px]">
-          <DialogHeader className="flex-row items-center gap-3 pr-8">
-            <Tag className="h-5 w-5 shrink-0 text-text-secondary" />
+          <DialogHeader className="flex-row items-start gap-3 pr-10">
+            <Tag className="h-5 w-5 mt-0.5 shrink-0 text-text-secondary" />
             <div className="min-w-0">
               <DialogTitle className="text-base font-semibold">Manage tags</DialogTitle>
               <DialogDescription className="text-xs text-text-muted truncate">
@@ -454,9 +448,6 @@ export function ProjectDialogsComponent({ state }: ProjectDialogsProps) {
           </div>
 
           <DialogFooter>
-            <EditorButton tone="socket" size="md" onClick={closeDialog}>
-              Cancel
-            </EditorButton>
             <EditorButton
               tone="primary"
               size="md"
@@ -500,7 +491,7 @@ export function ProjectDialogsComponent({ state }: ProjectDialogsProps) {
     return (
       <Dialog open={true} onOpenChange={closeDialog}>
         <DialogContent showCloseButton className="sm:max-w-[480px]">
-          <DialogHeader className="flex-row items-center gap-3 pr-8">
+          <DialogHeader className="flex-row items-center gap-3 pr-10">
             <Info className="h-5 w-5 shrink-0 text-text-secondary" />
             <div className="min-w-0">
               <DialogTitle className="text-base font-semibold truncate">
@@ -597,11 +588,8 @@ export function ProjectDialogsComponent({ state }: ProjectDialogsProps) {
             )}
           </div>
 
-          <DialogFooter>
-            <EditorButton tone="socket" size="md" onClick={closeDialog}>
-              Close
-            </EditorButton>
-            {!isTrashed && (
+          {!isTrashed && (
+            <DialogFooter>
               <EditorButton
                 tone="primary"
                 size="md"
@@ -613,8 +601,8 @@ export function ProjectDialogsComponent({ state }: ProjectDialogsProps) {
               >
                 Open canvas
               </EditorButton>
-            )}
-          </DialogFooter>
+            </DialogFooter>
+          )}
         </DialogContent>
       </Dialog>
     )

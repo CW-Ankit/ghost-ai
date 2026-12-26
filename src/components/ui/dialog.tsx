@@ -40,9 +40,11 @@ function DialogContent({
   className,
   children,
   showCloseButton = false,
+  closeButtonClassName,
   ...props
 }: DialogPrimitive.Popup.Props & {
   showCloseButton?: boolean
+  closeButtonClassName?: string
 }) {
   return (
     <DialogPortal>
@@ -62,8 +64,11 @@ function DialogContent({
             render={
               <Button
                 variant="ghost"
-                className="absolute top-4 right-4 h-8 w-8 rounded-xl text-text-muted hover:text-text-primary hover:bg-white/[0.08]"
-                size="icon-sm"
+                size="icon"
+                className={cn(
+                  'absolute top-5 right-4 rounded-xl text-text-muted hover:text-text-primary hover:bg-white/[0.08]',
+                  closeButtonClassName
+                )}
               />
             }
           >
@@ -115,7 +120,7 @@ function DialogTitle({ className, ...props }: DialogPrimitive.Title.Props) {
   return (
     <DialogPrimitive.Title
       data-slot="dialog-title"
-      className={cn('font-heading text-base leading-none font-medium', className)}
+      className={cn('font-heading text-base leading-6 font-medium', className)}
       {...props}
     />
   )

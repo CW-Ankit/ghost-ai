@@ -86,8 +86,8 @@ export function GhostCreateOrgDialog({ open, onOpenChange, onCreated }: GhostCre
         showCloseButton
         className="sm:max-w-[440px] rounded-3xl border-0 bg-bg-surface p-6 shadow-[0_28px_80px_-16px_rgba(0,0,0,0.9)]"
       >
-        <DialogHeader className="flex-row items-center gap-3 pr-6">
-          <Building2 className="h-5 w-5 shrink-0 text-text-secondary" />
+        <DialogHeader className="flex-row items-start gap-3 pr-10">
+          <Building2 className="h-5 w-5 mt-0.5 shrink-0 text-text-secondary" />
           <div>
             <DialogTitle className="font-heading text-base font-semibold text-text-primary">
               Create Team Workspace
@@ -138,14 +138,11 @@ export function GhostCreateOrgDialog({ open, onOpenChange, onCreated }: GhostCre
             />
           </div>
 
-          <DialogFooter className="mx-0 mb-0 mt-2 border-0 bg-transparent p-0 pt-2">
-            <EditorButton type="button" tone="socket" size="sm" onClick={() => onOpenChange(false)}>
-              Cancel
-            </EditorButton>
+          <DialogFooter>
             <EditorButton
               type="submit"
               tone="primary"
-              size="sm"
+              size="md"
               disabled={submitting || !name.trim()}
             >
               {submitting && <Loader2 className="h-3.5 w-3.5 animate-spin" />}

@@ -10,6 +10,7 @@ import {
   Dialog,
   DialogContent,
   DialogDescription,
+  DialogFooter,
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
@@ -96,8 +97,12 @@ export function WaitlistDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent showCloseButton className="sm:max-w-[440px]">
-        <DialogHeader className="pr-8">
+      <DialogContent
+        showCloseButton
+        closeButtonClassName="top-[22px] right-4"
+        className="sm:max-w-[440px]"
+      >
+        <DialogHeader className="pr-10">
           <div className="flex items-center gap-2 text-text-primary">
             <Sparkles className="h-5 w-5 text-accent-primary-text shrink-0" />
             <DialogTitle className="text-lg font-semibold">
@@ -124,16 +129,6 @@ export function WaitlistDialog({
                   updates. We will email you before paid plans open.
                 </p>
               </div>
-            </div>
-            <div className="flex justify-end">
-              <EditorButton
-                tone="surface"
-                size="md"
-                onClick={() => onOpenChange(false)}
-                className="text-xs px-4"
-              >
-                Close
-              </EditorButton>
             </div>
           </div>
         ) : (
@@ -197,16 +192,7 @@ export function WaitlistDialog({
               />
             </div>
 
-            <div className="flex items-center justify-end gap-2 pt-1">
-              <EditorButton
-                type="button"
-                tone="ghost3d"
-                size="md"
-                onClick={() => onOpenChange(false)}
-                className="text-xs px-3"
-              >
-                Cancel
-              </EditorButton>
+            <DialogFooter>
               <EditorButton
                 type="submit"
                 tone="primary"
@@ -217,7 +203,7 @@ export function WaitlistDialog({
                 {isSubmitting && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
                 <span>Join waitlist</span>
               </EditorButton>
-            </div>
+            </DialogFooter>
           </form>
         )}
       </DialogContent>

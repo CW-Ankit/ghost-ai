@@ -787,12 +787,13 @@ export function StarterTemplatesModal({
       <Dialog open={open && !activePending} onOpenChange={handleDialogOpenChange}>
         <DialogContent
           showCloseButton
+          closeButtonClassName="top-7 right-4"
           className="sm:max-w-5xl max-w-5xl h-[84vh] max-h-[84vh] overflow-hidden"
         >
           {previewTemplate ? (
             <>
               <DialogHeader className="pb-2 pr-10">
-                <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="flex flex-wrap items-center justify-between gap-3 min-h-[40px]">
                   <div className="flex items-center gap-3 min-w-0">
                     <EditorButton
                       tone="socket"
@@ -1055,8 +1056,8 @@ export function StarterTemplatesModal({
       {/* Confirmation Dialog for Overwriting */}
       <Dialog open={Boolean(activePending)} onOpenChange={(isOpen) => !isOpen && dismissPending()}>
         <DialogContent showCloseButton className="sm:max-w-[440px]">
-          <DialogHeader className="flex-row items-center gap-3 pr-8">
-            <AlertTriangle className="h-5 w-5 shrink-0 text-state-warning" />
+          <DialogHeader className="flex-row items-start gap-3 pr-10">
+            <AlertTriangle className="h-5 w-5 mt-0.5 shrink-0 text-state-warning" />
             <div>
               <DialogTitle className="text-base font-semibold">
                 Replace canvas?

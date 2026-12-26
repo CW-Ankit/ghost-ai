@@ -46,6 +46,7 @@ export function SettingsDialogShell<T extends string>({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
         showCloseButton
+        closeButtonClassName="top-3.5 right-4"
         className="sm:max-w-[740px] gap-0 overflow-hidden rounded-3xl border-0 bg-bg-surface p-0 shadow-[0_32px_90px_-16px_rgba(0,0,0,0.92)]"
       >
         <DialogTitle className="sr-only">{title}</DialogTitle>
@@ -104,7 +105,7 @@ export function SettingsDialogShell<T extends string>({
           </aside>
 
           <section className="flex-1 min-w-0 flex flex-col bg-bg-surface">
-            <header className="px-6 pt-5 pb-3 pr-12 shrink-0">
+            <header className="px-6 pt-5 pb-3 pr-14 shrink-0">
               <h3 className="font-heading text-sm font-semibold text-text-primary">
                 {activeItem?.label ?? title}
               </h3>
