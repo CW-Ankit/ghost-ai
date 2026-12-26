@@ -2,10 +2,9 @@
 
 import React, { useId, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { useOrganization, useOrganizationList, useUser } from '@clerk/nextjs'
-import { useQuery } from 'convex/react'
+import { useOrganization, useUser } from '@clerk/nextjs'
 import { Check, ChevronsUpDown, Loader2, Plus, Settings, UserPlus } from 'lucide-react'
-import { api } from '@/convex/_generated/api'
+import { useOrgInviteAcceptance } from '@/hooks/use-org-invite-acceptance'
 import { cn } from '@/lib/utils'
 import { Skeleton } from '@/components/layouts/loading-skeleton'
 import { AnchoredPopup } from '@/components/ui/anchored-popup'
@@ -20,17 +19,20 @@ export function GhostOrgSwitcher({ className }: { className?: string }) {
   const router = useRouter()
   const { user } = useUser()
   const { organization, membership } = useOrganization()
-  const { isLoaded, setActive, userMemberships, userInvitations } = useOrganizationList({
-    userMemberships: { infinite: true },
-    userInvitations: { infinite: true },
-  })
-  const convexInvites = useQuery(api.orgInvites.listMinePending)
-
   const [open, setOpen] = useState(false)
   const [switchingId, setSwitchingId] = useState<string | null>(null)
-  const [acceptingInviteId, setAcceptingInviteId] = useState<string | null>(null)
   const [createOpen, setCreateOpen] = useState(false)
   const { openOrganizationModal, orgModalPortals } = useOrganizationModal()
+  const {
+    isLoaded,
+    pendingInvites,
+    acceptingKey,
+    acceptPendingInvite,
+    userMemberships,
+    setActive,
+  } = useOrgInviteAcceptance({
+    onAccepted: () => setOpen(false),
+  })
 
   const triggerRef = useRef<HTMLButtonElement>(null)
   const panelId = useId()
@@ -44,13 +46,6 @@ export function GhostOrgSwitcher({ className }: { className?: string }) {
   const activeName = organization ? organization.name : personalLabel
   const activeSubtitle = organization ? formatOrgRole(membership?.role) : 'Personal workspace'
   const orgMemberships = userMemberships.data || []
-  const clerkPendingInvites = (userInvitations.data || []).filter((inv) => inv.status === 'pending')
-  const convexPendingInvites = (convexInvites || []).filter(
-    (inv) =>
-      !clerkPendingInvites.some((c) => c.publicOrganizationData?.id === inv.orgId) &&
-      !orgMemberships.some((m) => m.organization.id === inv.orgId)
-  )
-  const hasAnyPendingInvites = clerkPendingInvites.length > 0 || convexPendingInvites.length > 0
   const isOrgAdmin = membership?.role === 'org:admin'
 
   const handleSelectWorkspace = async (orgId: string | null) => {
@@ -65,60 +60,6 @@ export function GhostOrgSwitcher({ className }: { className?: string }) {
       toast.error(extractClerkError(err, 'Could not switch workspace'))
     } finally {
       setSwitchingId(null)
-    }
-  }
-
-  const handleAcceptInvite = async (inviteId: string) => {
-    const clerkTarget = clerkPendingInvites.find((inv) => inv.id === inviteId)
-    if (clerkTarget) {
-      setAcceptingInviteId(inviteId)
-      try {
-        await clerkTarget.accept()
-        await userMemberships.revalidate?.()
-        await userInvitations.revalidate?.()
-        if (setActive && clerkTarget.publicOrganizationData?.id) {
-          await setActive({ organization: clerkTarget.publicOrganizationData.id })
-        }
-        toast.success(`Joined ${clerkTarget.publicOrganizationData?.name || 'workspace'}`)
-        setOpen(false)
-        router.push('/editor')
-      } catch (err) {
-        toast.error(extractClerkError(err, 'Could not accept invitation'))
-      } finally {
-        setAcceptingInviteId(null)
-      }
-      return
-    }
-
-    const convexTarget = convexPendingInvites.find((inv) => inv._id === inviteId)
-    if (!convexTarget) return
-    setAcceptingInviteId(inviteId)
-    try {
-      const res = await fetch('/api/organizations/invites/accept', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ inviteId: convexTarget._id }),
-      })
-      const data = (await res.json().catch(() => ({}))) as {
-        error?: string
-        orgId?: string
-        orgName?: string
-      }
-      if (!res.ok) {
-        toast.error(data.error || 'Could not accept invitation')
-        return
-      }
-      await userMemberships.revalidate?.()
-      if (setActive && data.orgId) {
-        await setActive({ organization: data.orgId })
-      }
-      toast.success(`Joined ${data.orgName || convexTarget.orgName}`)
-      setOpen(false)
-      router.push('/editor')
-    } catch {
-      toast.error('Could not accept invitation')
-    } finally {
-      setAcceptingInviteId(null)
     }
   }
 
@@ -276,39 +217,15 @@ export function GhostOrgSwitcher({ className }: { className?: string }) {
           )}
 
           {/* Pending Invites */}
-          {hasAnyPendingInvites && (
+          {pendingInvites.length > 0 && (
             <div className="pt-1.5 space-y-1">
               <div className="px-2 pb-0.5 text-[10px] font-semibold uppercase tracking-[0.12em] text-text-muted">
                 Invitations
               </div>
               <div className="space-y-1">
-                {clerkPendingInvites.map((inv) => (
+                {pendingInvites.map((inv) => (
                   <div
-                    key={inv.id}
-                    className="flex items-center justify-between gap-2 rounded-xl bg-white/[0.03] px-2.5 py-1.5"
-                  >
-                    <span className="text-xs text-text-primary truncate">
-                      {inv.publicOrganizationData?.name || 'Workspace invite'}
-                    </span>
-                    <EditorButton
-                      type="button"
-                      tone="primarySoft"
-                      size="xs"
-                      disabled={acceptingInviteId === inv.id}
-                      onClick={() => handleAcceptInvite(inv.id)}
-                      className="h-6 px-2 text-[11px]"
-                    >
-                      {acceptingInviteId === inv.id ? (
-                        <Loader2 className="h-3 w-3 animate-spin" />
-                      ) : (
-                        'Join'
-                      )}
-                    </EditorButton>
-                  </div>
-                ))}
-                {convexPendingInvites.map((inv) => (
-                  <div
-                    key={inv._id}
+                    key={inv.key}
                     className="flex items-center justify-between gap-2 rounded-xl bg-white/[0.03] px-2.5 py-1.5"
                   >
                     <span className="text-xs text-text-primary truncate">{inv.orgName}</span>
@@ -316,11 +233,11 @@ export function GhostOrgSwitcher({ className }: { className?: string }) {
                       type="button"
                       tone="primarySoft"
                       size="xs"
-                      disabled={acceptingInviteId === inv._id}
-                      onClick={() => handleAcceptInvite(inv._id)}
+                      disabled={acceptingKey === inv.key}
+                      onClick={() => void acceptPendingInvite(inv)}
                       className="h-6 px-2 text-[11px]"
                     >
-                      {acceptingInviteId === inv._id ? (
+                      {acceptingKey === inv.key ? (
                         <Loader2 className="h-3 w-3 animate-spin" />
                       ) : (
                         'Join'

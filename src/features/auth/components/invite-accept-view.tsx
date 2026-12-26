@@ -2,59 +2,31 @@
 
 import React, { useState } from 'react'
 import Link from 'next/link'
-import { useRouter } from 'next/navigation'
-import { useAuth, useOrganizationList } from '@clerk/nextjs'
+import { useAuth } from '@clerk/nextjs'
 import { useQuery } from 'convex/react'
 import { AlertCircle, Building2, Check, Loader2 } from 'lucide-react'
-import { toast } from 'sonner'
 import { api } from '@/convex/_generated/api'
+import { useOrgInviteAcceptance } from '@/hooks/use-org-invite-acceptance'
 import { EditorButton } from '@/components/ui/editor-button'
 import { editorButtonClass } from '@/components/ui/editor-button-styles'
 
 export function InviteAcceptView({ token }: { token: string }) {
-  const router = useRouter()
   const { isLoaded, isSignedIn } = useAuth()
-  const { setActive, userMemberships } = useOrganizationList({
-    userMemberships: { infinite: true },
-  })
   const invite = useQuery(api.orgInvites.getByToken, token ? { token } : 'skip')
+  const { acceptingKey, acceptByToken } = useOrgInviteAcceptance({ loadPending: false })
 
-  const [accepting, setAccepting] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [now] = useState(() => Date.now())
+  const accepting = acceptingKey === token
 
   const isExpired = invite ? invite.expiresAt <= now : false
   const redirectParam = encodeURIComponent(`/invite/${token}`)
 
   const handleAccept = async () => {
-    setAccepting(true)
     setError(null)
-    try {
-      const res = await fetch('/api/organizations/invites/accept', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ token }),
-      })
-      const data = (await res.json().catch(() => ({}))) as {
-        error?: string
-        orgId?: string
-        orgName?: string
-      }
-      if (!res.ok) {
-        setError(data.error || 'Could not accept invitation')
-        return
-      }
-
-      await userMemberships.revalidate?.()
-      if (setActive && data.orgId) {
-        await setActive({ organization: data.orgId })
-      }
-      toast.success(`Joined ${data.orgName || 'workspace'}`)
-      router.push('/editor')
-    } catch {
-      setError('Could not accept invitation')
-    } finally {
-      setAccepting(false)
+    const result = await acceptByToken(token)
+    if (!result.ok) {
+      setError(result.error)
     }
   }
 

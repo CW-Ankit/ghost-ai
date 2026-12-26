@@ -1,15 +1,12 @@
 'use client'
 
-import { useState } from 'react'
 import Link from 'next/link'
-import { useRouter } from 'next/navigation'
-import { useOrganizationList } from '@clerk/nextjs'
 import { Bell, Building2, Check, CheckCheck, Inbox, Loader2, X } from 'lucide-react'
 import { useMutation, useQuery } from 'convex/react'
 import type { FunctionReturnType } from 'convex/server'
-import { toast } from 'sonner'
 import { api } from '@/convex/_generated/api'
 import type { Id } from '@/convex/_generated/dataModel'
+import { useOrgInviteAcceptance } from '@/hooks/use-org-invite-acceptance'
 import { Skeleton } from '@/components/layouts/loading-skeleton'
 import { EditorButton } from '@/components/ui/editor-button'
 import { cn } from '@/lib/utils'
@@ -30,105 +27,18 @@ function formatNotificationTime(timestamp: number): string {
 }
 
 export function NotificationsPanel({ isOpen, onClose, data: propData }: NotificationsPanelProps) {
-  const router = useRouter()
   const queriedData = useQuery(
     api.notifications.listMine,
     propData === undefined ? {} : 'skip'
   )
   const data = propData ?? queriedData
-  const convexOrgInvites = useQuery(api.orgInvites.listMinePending)
   const markRead = useMutation(api.notifications.markRead)
   const markAllRead = useMutation(api.notifications.markAllRead)
-  const { setActive, userMemberships, userInvitations } = useOrganizationList({
-    userMemberships: { infinite: true },
-    userInvitations: { infinite: true },
+  const { acceptingKey, acceptForNotification, findPendingForOrg } = useOrgInviteAcceptance({
+    onAccepted: onClose,
   })
-  const [joiningNotifId, setJoiningNotifId] = useState<string | null>(null)
 
   const notifications = data?.notifications ?? []
-  const pendingOrgInvites = (userInvitations.data || []).filter((inv) => inv.status === 'pending')
-  const pendingConvexInvites = convexOrgInvites ?? []
-
-  const handleAcceptOrgInvite = async (
-    notificationId: Id<'notifications'>,
-    orgId?: string
-  ) => {
-    const clerkInvite = orgId
-      ? pendingOrgInvites.find((inv) => inv.publicOrganizationData?.id === orgId)
-      : pendingOrgInvites[0]
-
-    if (clerkInvite) {
-      setJoiningNotifId(notificationId)
-      try {
-        await clerkInvite.accept()
-        await userMemberships.revalidate?.()
-        await userInvitations.revalidate?.()
-        if (setActive && clerkInvite.publicOrganizationData?.id) {
-          await setActive({ organization: clerkInvite.publicOrganizationData.id })
-        }
-        await markRead({ notificationId }).catch(() => {})
-        toast.success(`Joined ${clerkInvite.publicOrganizationData?.name || 'workspace'}`)
-        onClose()
-        router.push('/editor')
-      } catch (err) {
-        toast.error(err instanceof Error ? err.message : 'Could not accept invitation')
-      } finally {
-        setJoiningNotifId(null)
-      }
-      return
-    }
-
-    const convexInvite = orgId
-      ? pendingConvexInvites.find((inv) => inv.orgId === orgId)
-      : pendingConvexInvites[0]
-
-    if (convexInvite) {
-      setJoiningNotifId(notificationId)
-      try {
-        const res = await fetch('/api/organizations/invites/accept', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ inviteId: convexInvite._id }),
-        })
-        const payload = (await res.json().catch(() => ({}))) as {
-          error?: string
-          orgId?: string
-          orgName?: string
-        }
-        if (!res.ok) {
-          toast.error(payload.error || 'Could not accept invitation')
-          return
-        }
-        await userMemberships.revalidate?.()
-        if (setActive && payload.orgId) {
-          await setActive({ organization: payload.orgId })
-        }
-        await markRead({ notificationId }).catch(() => {})
-        toast.success(`Joined ${payload.orgName || convexInvite.orgName}`)
-        onClose()
-        router.push('/editor')
-      } catch {
-        toast.error('Could not accept invitation')
-      } finally {
-        setJoiningNotifId(null)
-      }
-      return
-    }
-
-    await markRead({ notificationId }).catch(() => {})
-    if (orgId && setActive) {
-      const alreadyMember = (userMemberships.data || []).some(
-        (m) => m.organization.id === orgId
-      )
-      if (alreadyMember) {
-        await setActive({ organization: orgId })
-        onClose()
-        router.push('/editor')
-        return
-      }
-    }
-    toast.info('This workspace invitation is no longer pending.')
-  }
 
   return (
     <>
@@ -206,13 +116,9 @@ export function NotificationsPanel({ isOpen, onClose, data: propData }: Notifica
               <ul className="flex flex-col gap-1">
                 {notifications.map((notification) => {
                   const isOrgInvite = notification.type === 'organization_invited'
-                  const matchingPendingInvite =
-                    isOrgInvite && notification.orgId
-                      ? pendingOrgInvites.find(
-                          (inv) => inv.publicOrganizationData?.id === notification.orgId
-                        ) ??
-                        pendingConvexInvites.find((inv) => inv.orgId === notification.orgId)
-                      : undefined
+                  const matchingPendingInvite = isOrgInvite
+                    ? findPendingForOrg(notification.orgId)
+                    : undefined
 
                   const content = (
                     <>
@@ -303,13 +209,13 @@ export function NotificationsPanel({ isOpen, onClose, data: propData }: Notifica
                                 type="button"
                                 tone="primarySoft"
                                 size="xs"
-                                disabled={joiningNotifId === notification._id}
+                                disabled={acceptingKey === notification._id}
                                 onClick={() =>
-                                  void handleAcceptOrgInvite(notification._id, notification.orgId)
+                                  void acceptForNotification(notification._id, notification.orgId)
                                 }
                                 className="h-7 px-3 text-xs"
                               >
-                                {joiningNotifId === notification._id ? (
+                                {acceptingKey === notification._id ? (
                                   <Loader2 className="h-3 w-3 animate-spin" />
                                 ) : (
                                   'Accept & Join'

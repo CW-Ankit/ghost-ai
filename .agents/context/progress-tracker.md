@@ -24,6 +24,11 @@ Update this file whenever the current phase, active feature, or implementation s
 
 ## Completed
 
+- [x] Architecture Candidate 1 — Consolidated Org Invite Acceptance (`refactor/consolidate-org-invite-acceptance`):
+  - Added pure adapter-injected module `src/lib/org-invites.ts` (`reconcilePendingOrgInvites`, `resolveInviteTargetForOrg`, `findPendingInviteForOrg`, `acceptConvexInviteViaApi`, `acceptOrgInvite`) with unit tests in `src/lib/org-invites.test.ts` (6 tests covering dedupe, Clerk/Convex precedence, acceptance sequencing, non-fatal `markRead`, API error/network paths, and stale-invite membership fallback).
+  - Added shared React adapter hook `src/hooks/use-org-invite-acceptance.ts` crossing the `shared -> features` seam cleanly.
+  - Migrated `org-switcher.tsx`, `notifications-panel.tsx`, and `invite-accept-view.tsx` onto `useOrgInviteAcceptance`, removing ~170 lines of duplicated fetch/revalidation/switching logic and fixing the stale-invite/`markRead` drift.
+
 - [x] UI Deslop Pass — Part 2 (`refactor/deslop-ui-part-2`):
   - **#1 No glows or gradients**: Flattened `editor-button-styles.ts`, Clerk `formButtonPrimary` (`layout.tsx`), `invite-accept-view.tsx`, `features-bento.tsx` (removed all 5 `blur-2xl` radial glow orbs), `pricing-section.tsx`, `pixel-card.tsx`, `templates-modal.tsx` (removed blue ambient radial glows and sheen gradient), `presence-avatars.tsx` (removed blue box-shadow halo), and `prompt-bar.tsx` (removed corner radial glow).
   - **#2 Emoji are not icons & #9 Don't invent numbers**: Verified zero emojis and zero invented metrics/counts across `src/`.
